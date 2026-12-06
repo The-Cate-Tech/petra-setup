@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "petra-setup"
+version = "0.2.0"
+description = "The steps after a fresh Rocky Linux 10 install, each shown and explained before it runs."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD-PARTY.md", "TRADEMARKS.md"]
+authors = [{ name = "Dennis Godowsky (Cate-Tech)" }]
+requires-python = ">=3.11"
+dependencies = []          # the text mode needs nothing beyond Python itself
+keywords = ["rocky-linux", "el10", "desktop", "post-install", "rpmfusion", "flatpak", "restore-points"]
+classifiers = [
+    "Environment :: Console",
+    "Environment :: X11 Applications :: Qt",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: System :: Installation/Setup",
+]
+
+[project.urls]
+Homepage = "https://github.com/The-Cate-Tech/petra-setup"
+Documentation = "https://github.com/The-Cate-Tech/petra-setup/tree/main/docs"
+Issues = "https://github.com/The-Cate-Tech/petra-setup/issues"
+Changelog = "https://github.com/The-Cate-Tech/petra-setup/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials>=6.6"]
+dev = ["pytest>=8", "shellcheck-py"]
+
+[project.scripts]
+petra-setup = "petra_setup.__main__:main"
+
+[tool.setuptools]
+packages = ["petra_setup", "petra_setup.steps"]
+
+[tool.setuptools.package-data]
+petra_setup = ["assets/*", "helpers/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

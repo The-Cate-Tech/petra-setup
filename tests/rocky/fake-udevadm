@@ -1,0 +1,9 @@
+#!/bin/bash
+# For containers without udev: `udevadm settle` makes the device nodes the kernel has
+# announced but nobody created, which is what udev would have done. Test use only.
+for d in /sys/class/block/*; do
+    n=$(basename "$d")
+    IFS=: read -r major minor < "$d/dev"
+    [ -e "/dev/$n" ] || mknod "/dev/$n" b "$major" "$minor"
+done
+exit 0

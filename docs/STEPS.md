@@ -1,0 +1,2176 @@
+# Every step
+
+This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
+
+Petra Setup 0.2.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+
+Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
+
+## Start here
+
+A name, updates, and room for kernels.
+
+### Name this computer
+
+`hostname` · systemd (LGPL-2.1-or-later), already installed
+
+The live installer leaves the name 'localhost-live' behind. The name shows in your terminal, on your network and in Tailscale, so pick it once, early.
+
+You are asked for: Name (Lower-case letters, digits and hyphens.)
+
+```bash
+# Set the name.
+sudo hostnamectl set-hostname <hostname>
+```
+
+Counts as done when this succeeds:
+
+```bash
+[ "$(hostnamectl --static 2>/dev/null)" = @{hostname} ]
+```
+
+- Open a new terminal afterwards: the prompt keeps the old name until then.
+
+### Update everything
+
+`update` · Rocky Linux packages, each under its own free licence · in Add-ons
+
+A driver is built against the kernel that is running. If a newer kernel arrives after the driver, you rebuild; if it arrives first and you restart, the driver is built once, for the kernel you will keep using.
+
+```bash
+# Refresh the package lists and install every pending update.
+sudo dnf upgrade --refresh -y
+```
+
+- If this installs a new kernel, Petra Setup holds the driver steps until you restart, and says so.
+- After any later kernel update, run `sudo dkms status` before restarting: every module should say `installed` for the new kernel.
+- Rocky 10.2 shipped tmux 3.3a-13, where `tmux capture-pane -p` kills the tmux server and every session in it (RHEL-80294). This update fixes it.
+
+### Keep at most three kernels
+
+`kernel-cap` · dnf (GPL-2.0-or-later), already installed
+
+Each kernel and its driver build take space on /. The installer's automatic layout makes / only 70 GiB, and a full system volume is how updates start failing. Three kernels is Rocky's own default; this makes sure it is set.
+
+```bash
+# Write the limit into /etc/dnf/dnf.conf.
+sudo dnf config-manager --save --setopt=installonly_limit=3
+```
+
+Counts as done when this succeeds:
+
+```bash
+grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf
+```
+
+## Software sources
+
+Every repository beyond Rocky's own. Each is optional and says what it brings.
+
+### EPEL and CRB
+
+`epel` · EPEL and CRB packages are free software, each under its own licence · in Add-ons
+
+EPEL (Extra Packages for Enterprise Linux) is maintained by Fedora volunteers and carries thousands of packages Rocky leaves out: GNOME Tweaks, tray icons, 7-Zip, VLC, DKMS, Snap and more. CRB is Rocky's own repository of build dependencies, which many EPEL packages need.
+
+```bash
+# EPEL's release package, from Rocky's own extras repository, and the plugin that
+# provides `dnf config-manager`.
+sudo dnf install -y epel-release dnf-plugins-core
+# Check the signing key the release package installed against the fingerprint recorded
+# in Petra Setup.
+key=/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="7D8D15CBFC4E62688591FB2633D98517E37ED158"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+# Turn CRB on.
+sudo dnf config-manager --set-enabled crb
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -q '^crb'
+```
+
+To undo:
+
+```bash
+sudo dnf config-manager --set-disabled crb
+sudo dnf remove epel-release
+```
+
+### RPM Fusion free
+
+`rpmfusion-free` · RPM Fusion free: free software only; some of it patent-encumbered · in Add-ons
+
+Some free software implements formats covered by patents in some countries (H.264, HEVC, AAC and more), so Red Hat, Rocky and Fedora leave it out. RPM Fusion carries it. Enabling the repository installs nothing by itself: the codec steps say what they take from it.
+
+Needs first: EPEL and CRB.
+
+```bash
+# RPM Fusion's release package, from Rocky's own extras repository.
+sudo dnf install -y rpmfusion-free-release
+# Check the signing key the release package installed against the fingerprint recorded
+# in Petra Setup.
+key=/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="5FC4AE73FC2B08B9DFE7EB990C8489D8DB85DDD7"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q rpmfusion-free-release >/dev/null 2>&1
+```
+
+- RPM Fusion for Enterprise Linux builds against EPEL, so EPEL comes first.
+
+To undo:
+
+```bash
+sudo dnf remove rpmfusion-free-release
+```
+
+### RPM Fusion nonfree
+
+`rpmfusion-nonfree` · RPM Fusion nonfree: each package under its own, non-free, terms · in Add-ons
+
+Some software may be shared but not changed or studied. RPM Fusion keeps it apart from the free repository so you choose it knowingly. Rocky does not carry this release package, so Petra Setup fetches it from RPM Fusion and checks its signature against the key recorded here before installing it.
+
+Needs first: RPM Fusion free.
+
+```bash
+# cpio unpacks the key from inside the package.
+command -v cpio >/dev/null || sudo dnf install -y cpio
+# Fetch the release package from RPM Fusion and unpack the signing key inside it.
+curl -fsSL -o "$PETRA_WORK/nonfree.rpm" https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-10.noarch.rpm
+mkdir -p "$PETRA_WORK/nonfree" && cd "$PETRA_WORK/nonfree"
+rpm2cpio ../nonfree.rpm | cpio -idm --quiet ./etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
+# Compare the key inside the package with the fingerprint recorded in Petra Setup, and
+# trust it only if it matches.
+key="$PETRA_WORK"/nonfree/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="06DEE60AC32C1F081BD547DBF447105D1BC7B804"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Verify the package's signature with that key, and only then install it.
+rpm -K "$PETRA_WORK/nonfree.rpm" | grep -q "digests signatures OK" || { echo "The signature does not verify. Stopping."; exit 1; }
+sudo dnf install -y "$PETRA_WORK/nonfree.rpm"
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q rpmfusion-nonfree-release >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove rpmfusion-nonfree-release
+```
+
+### RPM Fusion tainted
+
+`rpmfusion-tainted` · RPM Fusion free tainted: free software whose use is restricted in some countries · in Add-ons
+
+'Tainted' holds software whose legality depends on where you live, chiefly libdvdcss, which reads the copy protection on commercial DVDs. Rocky's extras repository carries the release package for it.
+
+Needs first: RPM Fusion free.
+
+```bash
+# The tainted repository's release package, from Rocky's extras.
+sudo dnf install -y rpmfusion-free-release-tainted
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q rpmfusion-free-release-tainted >/dev/null 2>&1
+```
+
+- RPM Fusion also has a nonfree tainted repository. On Enterprise Linux 10 it holds only firmware for TV tuner cards, so it is not set up here: `sudo dnf install rpmfusion-nonfree-release-tainted` if you need it.
+
+To undo:
+
+```bash
+sudo dnf remove rpmfusion-free-release-tainted
+```
+
+### ELRepo
+
+`elrepo` · ELRepo: free software, mostly GPL-2.0 drivers
+
+ELRepo builds kernel drivers (kmod packages) for Enterprise Linux, each one signed so it loads with Secure Boot once ELRepo's key is enrolled. Enable it when a device does not work out of the box; `lspci -nn` and elrepo.org's device-ID search tell you which kmod a device needs.
+
+```bash
+# ELRepo's release package, from Rocky's own extras repository.
+sudo dnf install -y elrepo-release
+# Check the signing key the release package installed against the fingerprint recorded
+# in Petra Setup.
+key=/etc/pki/rpm-gpg/RPM-GPG-KEY-v2-elrepo.org
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="B8A755874DA240C9DAC4E71551600989EAA31D4A"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q elrepo-release >/dev/null 2>&1
+```
+
+- Only ELRepo's main repository is turned on. Its kernel repository (newer mainline kernels) stays off: those kernels have no NVIDIA packages, no Rocky support, and are not what this tool sets up.
+- ELRepo also builds a Secure Boot-signed NVIDIA driver (kmod-nvidia). Petra Setup uses NVIDIA's own repository instead; see docs/DECISIONS.md.
+
+To undo:
+
+```bash
+sudo dnf remove elrepo-release
+```
+
+### Flathub, for your user
+
+`flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons
+
+Flatpak apps installed system-wide live on /, which the installer makes small. Installed for your user they live in /home. Petra Setup uses the user scope for every Flatpak, so there is exactly one place to look.
+
+```bash
+# Install Flatpak if it is missing (Rocky Workstation has it).
+command -v flatpak >/dev/null || sudo dnf install -y flatpak
+# Add Flathub for your user.
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub
+```
+
+- If Flathub also exists system-wide, plain `flatpak` commands stop with 'No remote chosen ... exists in multiple installations'. Name the scope every time: `--user` or `--system`.
+- A Flatpak finds its extensions (the NVIDIA libraries, say) only in its own scope. Mixing scopes is how an app ends up without the graphics card.
+- GNOME Software shows these apps too, and updates them with everything else.
+
+To undo:
+
+```bash
+flatpak remote-delete --user flathub
+```
+
+### Snap
+
+`snap` · snapd is GPL-3.0-only. The Snap Store is a service run by Canonical; its server is not open source
+
+A few apps ship only as snaps. EPEL packages snapd for Enterprise Linux, with an SELinux policy for it. Flathub covers almost everything else, so this is off unless you need it.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install snapd and its SELinux policy (EPEL).
+sudo dnf install -y snapd
+# Start snapd when something asks for it, now and at every boot.
+sudo systemctl enable --now snapd.socket
+# Make /snap point where Rocky keeps snaps, for 'classic' snaps that expect it.
+[ -e /snap ] || sudo ln -s /var/lib/snapd/snap /snap
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q snapd >/dev/null 2>&1 && systemctl is-enabled --quiet snapd.socket
+```
+
+- Log out and back in once: the snap commands and app icons join your session at the next login.
+- On Ubuntu, AppArmor confines snaps. Rocky uses SELinux, so a snap here is held by snapd's own sandbox and SELinux, which is looser. Prefer the Flatpak or the RPM of an app when there is one.
+- Snaps update themselves, four times a day by default.
+- Try it: `snap install hello-world`, then `hello-world`.
+
+To undo:
+
+```bash
+sudo dnf remove snapd
+sudo rm -f /snap
+```
+
+## Storage
+
+See, mount, format and combine drives. The system drive is never offered for erasing.
+
+### See your drives clearly
+
+`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools)
+
+GNOME Files never shows device names, and a storage pool can make a disk seem to vanish. Disks shows each drive, its partitions and where they are mounted; `drives` prints the same map in a terminal, with serial numbers; smartctl reads a drive's own health report.
+
+```bash
+# Install GNOME Disks and the drive-health tools.
+sudo dnf install -y gnome-disk-utility smartmontools
+# Add the `drives` command to your shell. Open a new terminal to use it.
+grep -qs 'alias drives=' ~/.bashrc || printf '%s\n' "alias drives='lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS'" >> ~/.bashrc
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q gnome-disk-utility smartmontools >/dev/null 2>&1 && grep -qs 'alias drives=' ~/.bashrc
+```
+
+- Disks can format and delete. Before anything destructive, identify the drive by model and serial number, never by its sdX letter.
+- `sudo smartctl -H /dev/sdX` says whether a drive thinks it is failing.
+
+To undo:
+
+```bash
+sudo dnf remove gnome-disk-utility smartmontools
+sed -i '/alias drives=/d' ~/.bashrc
+```
+
+### Mount a drive that has files on it
+
+`mount-drive` · util-linux (GPL-2.0-or-later), ntfs-3g (GPL-2.0-or-later)
+
+Names like /dev/sdc are handed out afresh at every boot and really do move. A UUID names the filesystem itself. `nofail` stops a missing drive from dropping the boot into emergency mode, and `x-gvfs-show` makes GNOME Files list a drive that lives under /mnt, which it otherwise hides. Windows (NTFS and exFAT) drives are mounted with you as their owner, since they have no Linux permissions of their own.
+
+Needs first: EPEL and CRB.
+
+You are asked for: Drive (Only filesystems that are not mounted, not already in /etc/fstab, and not on the system drive are listed.), Mount at (A folder under /mnt.), Name in Files (Optional. Letters, digits, - _ and . only.)
+
+```bash
+# A Windows NTFS drive needs ntfs-3g (from EPEL); anything else needs nothing.
+fs=$(lsblk -no FSTYPE /dev/disk/by-uuid/<uuid>)
+if [ "$fs" = ntfs ]; then
+  rpm -q ntfs-3g >/dev/null 2>&1 || sudo dnf install -y ntfs-3g
+fi
+# Test the new /etc/fstab line by itself, keep a copy of fstab, add the line, check the
+# whole file still parses (or put the copy back), and mount it.
+sudo bash "$PETRA_HELPERS"/petra-disk mount <uuid> <mountpoint> <name>
+```
+
+Counts as done when this succeeds:
+
+```bash
+findmnt -n @{mountpoint} >/dev/null 2>&1
+```
+
+- A wrong line in /etc/fstab without `nofail` stops the boot at 'Cannot open access to console, the root account is locked'. The fix is from the live USB: mount the system volume and correct the line (docs/STORAGE.md).
+- This step never formats, partitions or resizes.
+- The UUID is read by Petra Setup and written out in full. Building the line with `$(blkid ...)` writes an empty UUID if blkid prints nothing.
+- `findmnt A B` does not check two mounts: it looks for device A mounted at B, and prints nothing. Check one path at a time, or use `mountpoint <path>`.
+
+To undo:
+
+```bash
+Use 'Stop mounting a drive'.
+```
+
+### Stop mounting a drive
+
+`unmount-drive` · util-linux (GPL-2.0-or-later), already installed
+
+Before a drive is unplugged for good, reformatted or given away, the system has to stop expecting it. This unmounts it, removes its line from /etc/fstab (keeping a copy), and removes the empty folder it was mounted on. Nothing on the drive itself changes.
+
+You are asked for: Drive (Only drives set to mount at boot are listed; the system's own (/, /boot, /home and the like) never are.)
+
+```bash
+# Unmount it (or say which programs are still using it), remove its /etc/fstab line with
+# a copy kept, and remove the empty folder.
+sudo bash "$PETRA_HELPERS"/petra-disk forget <mountpoint>
+```
+
+- If a program still has a file open on the drive, nothing is changed and the program is named. Close it and run this again.
+- The copy of fstab is /etc/fstab.petra-setup.bak.
+
+To undo:
+
+```bash
+Use 'Mount a drive that has files on it'.
+```
+
+### Format a drive
+
+`format-drive` · util-linux, parted, xfsprogs, e2fsprogs, exfatprogs (GPL-2.0 and later) · **ERASES DATA**
+
+A new or reused drive needs a partition table and a filesystem before it can hold files. This makes one partition across the whole drive, formats it, mounts it permanently by UUID, shows it in Files, and makes you its owner so you can write to it without sudo.
+
+You are asked for: Drive to erase (The system drive is never listed, nor any drive with something mounted or in use.), Filesystem, Label (Up to 11 letters, digits, - and _.), Mount at (A folder under /mnt.), Type ERASE to confirm (Everything on the drive is erased: every file, every partition. There is no undo, and file-recovery tools will not bring it back.)
+
+```bash
+# exFAT needs exfatprogs; XFS and ext4 tools are always installed.
+fs=<fs>
+if [ "$fs" = exfat ]; then
+  rpm -q exfatprogs >/dev/null 2>&1 || sudo dnf install -y exfatprogs
+fi
+# Look at the drive once more, right before erasing it. Stop if it holds the system, or
+# if anything on it is mounted, swap, or part of a pool.
+sudo bash "$PETRA_HELPERS"/petra-disk check <disk>
+# Erase every signature on it, write a new GPT partition table with one partition across
+# the whole drive, and make the filesystem.
+sudo bash "$PETRA_HELPERS"/petra-disk format <disk> <fs> <label>
+# Mount the new filesystem at every boot, by UUID, and make you its owner.
+sudo bash "$PETRA_HELPERS"/petra-disk mount-disk <disk> <mountpoint> <label>
+```
+
+- Everything on the drive is erased: every file, every partition. There is no undo, and file-recovery tools will not bring it back.
+- Check the model and serial number shown against the label on the drive.
+- exFAT is for a drive that also goes to Windows or a Mac. It has no Linux permissions, no SELinux labels, and cannot hold restore points.
+- XFS cannot be shrunk later; ext4 can, from the live USB.
+
+To undo:
+
+```bash
+Nothing brings the old contents back. To stop using the drive: 'Stop mounting a drive'.
+```
+
+### Combine drives into one
+
+`create-pool` · lvm2 (GPL-2.0-only), already installed · **ERASES DATA**
+
+Several drives under one folder are easier to fill than several folders. LVM is how Rocky itself joins disks; nothing extra is installed. Spanned and striped pools add the drives' sizes together, and losing any one drive loses everything in the pool. A mirror keeps the same data on two drives and survives either one failing, at the cost of half the space.
+
+You are asked for: Drives to erase and combine (Pick two or more. The system drive is never listed.), Layout, Pool name (Lower-case letters, digits and _.), Filesystem, Mount at (A folder under /mnt.), Type ERASE to confirm (Everything on the drive is erased: every file, every partition. There is no undo, and file-recovery tools will not bring it back. This applies to every drive picked.)
+
+```bash
+# Look at every drive once more, right before erasing. Stop at the first that holds the
+# system or has anything mounted or in use.
+for d in <disks>; do
+  sudo bash "$PETRA_HELPERS"/petra-disk check "$d"
+done
+# Give each drive one LVM partition, join them into a volume group, make one volume
+# across all of it in the chosen layout, and make the filesystem.
+sudo bash "$PETRA_HELPERS"/petra-disk pool-create <name> <layout> <fs> <disks>
+# Mount the pool at every boot, by UUID, and make you its owner.
+sudo bash "$PETRA_HELPERS"/petra-disk mount-pool <name> <mountpoint> <name>
+```
+
+- Everything on the drive is erased: every file, every partition. There is no undo, and file-recovery tools will not bring it back.
+- A pool is not a backup. Even a mirror protects against a drive dying, not against a deleted file, a bad update or a burglar.
+- Use drives of similar size and speed: a stripe runs at the pace of the slowest, a mirror is the size of the smallest.
+- `sudo lvs -a -o name,copy_percent,devices` shows a mirror's health.
+
+To undo:
+
+```bash
+Use 'Take apart a storage pool' (it erases the pool).
+```
+
+### Take apart a storage pool
+
+`remove-pool` · lvm2 (GPL-2.0-only), already installed · **ERASES DATA**
+
+To reuse the drives of a pool one by one, the pool has to go first. This removes its /etc/fstab line, its volumes, the volume group and the LVM labels, so each drive shows as blank again.
+
+You are asked for: Pool (Only pools that are not mounted and do not hold the system are listed.), Type ERASE to confirm (Every file in the pool is erased.)
+
+```bash
+# Check again that nothing in it is mounted or holds the system, drop its /etc/fstab
+# lines (keeping a copy), then remove volumes, group and labels.
+sudo bash "$PETRA_HELPERS"/petra-disk pool-remove <vg>
+```
+
+- Unmount it first with 'Stop mounting a drive' if it is mounted.
+
+### Give the system volume more room
+
+`grow-root` · lvm2 (GPL-2.0-only), xfsprogs, e2fsprogs, already installed · **CANNOT BE UNDONE**
+
+The installer's automatic layout makes / only 70 GiB. If the volume group that holds / has unused space, / can grow into it while the computer runs: LVM extends the volume and the filesystem grows to match. This is the only step that changes the system drive, and it adds space; it never moves or removes anything.
+
+You are asked for: How much to add (A size such as 50G, or 'all' for every bit of free space.), Type GROW to confirm (XFS can grow but never shrink. Space given to / cannot be taken back without reinstalling.)
+
+```bash
+# Find the volume holding /, check its volume group has the space, take a copy of the
+# LVM layout, then grow the volume and its filesystem together.
+sudo bash "$PETRA_HELPERS"/petra-disk grow-root <size>
+```
+
+- SERIOUS: this changes the drive the computer starts from. A power cut in the middle is unlikely to hurt (LVM and XFS both write in steps that survive one), but have a backup of anything you cannot lose before you start.
+- XFS cannot shrink. Whatever you add to / stays with /.
+- This never adds another drive to the system volume: if that drive died, the system would die with it (docs/STORAGE.md).
+- With no free space next to /, space has to come from /home, which cannot be done while you are logged in. docs/STORAGE.md walks through it from the live USB.
+- LVM keeps a copy of the layout before every change in /etc/lvm/archive.
+
+## Restore points
+
+A daily copy of the system on another drive, to go back to if something breaks.
+
+### Restore points
+
+`restore-points` · petra-restore-point (GPL-3.0-or-later, part of Petra Setup); rsync (GPL-3.0-or-later), already installed
+
+Timeshift is not available for Rocky 10, so Petra Setup carries its own: rsync copies the system to another drive every day, and every file that did not change is a hard link to the copy before, so a restore point costs only what changed. Single files come back from the 'Your restore points' page; a whole system comes back from the live USB with one command.
+
+You are asked for: Keep them on (A mounted drive that is not the system drive, with XFS, ext4 or Btrfs. They live in a root-only folder there.), How many to keep (The newest automatic ones are kept; older ones are removed. Ones you take by hand stay until you remove them.), Include
+
+```bash
+# Install the restore-point tool (a shell script you can read).
+sudo install -m 755 "$PETRA_HELPERS"/petra-restore-point /usr/local/sbin/petra-restore-point
+# Check the drive can hold restore points (owners, permissions, SELinux labels and hard
+# links all survive on it) and write the settings.
+sudo /usr/local/sbin/petra-restore-point configure <dest> <keep> <home>
+# Take one automatically every day; a missed day is caught up at the next start.
+sudo install -m 644 "$PETRA_HELPERS"/petra-restore-point.service "$PETRA_HELPERS"/petra-restore-point.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now petra-restore-point.timer
+# Take the first one now. It copies the whole system once, so it is the slow one; later
+# ones copy only what changed.
+sudo /usr/local/sbin/petra-restore-point create 'First restore point'
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -x /usr/local/sbin/petra-restore-point && test -e /etc/petra-restore-point.conf && systemctl is-enabled --quiet petra-restore-point.timer 2>/dev/null
+```
+
+- A restore point is not a backup of your files, even with 'everyone's personal files' picked: it lives in this computer, and a fire or a thief takes both. Keep a backup somewhere else as well.
+- By default /home is left out, as Timeshift does: going back to Tuesday's system should not take Wednesday's documents with it.
+- The folder on the drive is readable by root only. It holds a copy of /etc/shadow, among others.
+- To go back a whole system: docs/RESTORE-POINTS.md, from the live USB.
+- See them: 'Your restore points' in the window, or `petra-setup restore-points`.
+
+To undo:
+
+```bash
+sudo systemctl disable --now petra-restore-point.timer
+sudo rm /etc/systemd/system/petra-restore-point.* /etc/petra-restore-point.conf /usr/local/sbin/petra-restore-point
+The restore points themselves stay on the drive until you delete them.
+```
+
+### Take a restore point now
+
+`restore-point-now` · petra-restore-point (GPL-3.0-or-later)
+
+The daily one may be most of a day old. Petra Setup takes one before every run once restore points are set up; this is the same thing on demand.
+
+Needs first: Restore points.
+
+```bash
+# Take a restore point. Only what changed since the last one is copied.
+sudo /usr/local/sbin/petra-restore-point create 'Taken by hand'
+```
+
+## Graphics
+
+NVIDIA's driver, and hardware video decoding.
+
+### What drivers need to build
+
+`build-tools` · GPL-2.0 (kernel headers, DKMS, git), GPL-3.0-or-later (gcc, make) · in Add-ons
+
+NVIDIA's driver and the Xbox controller driver are compiled on this computer. `kernel-devel-matched` always pulls the headers for the exact kernel installed, which is what a build that fails on a mismatch needs.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install them.
+sudo dnf install -y kernel-devel-matched kernel-headers dkms gcc make git
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q kernel-devel-matched kernel-headers dkms gcc make git >/dev/null 2>&1
+```
+
+### NVIDIA driver
+
+`nvidia-driver` · NVIDIA Software License (user-space libraries); MIT/GPL-2.0 (kernel modules) · **non-free** · in Add-ons
+
+Rocky starts on nouveau, which cannot drive a current card properly: no CUDA, no NVENC, poor Wayland. NVIDIA's repository for Enterprise Linux 10 installs the driver as ordinary packages and DKMS rebuilds it for each kernel.
+
+Terms: <https://www.nvidia.com/en-us/drivers/nvidia-license/>
+
+Needs first: EPEL and CRB, What drivers need to build.
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="327FC5D76A76DC2099AEF71F7ABC4241CDF6BA43"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write NVIDIA's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/cuda-rhel10.repo >/dev/null <<'REPO'
+[cuda-rhel10-x86_64]
+name=cuda-rhel10-x86_64
+baseurl=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64
+enabled=1
+gpgcheck=1
+gpgkey=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub
+REPO
+# Install the driver. About 380 MB; DKMS builds the kernel module at the end.
+sudo dnf install -y nvidia-open
+# Confirm the module was built for the running kernel; build it if not.
+sudo dkms status | grep -E '^nvidia/.*: installed' || sudo dkms autoinstall
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q nvidia-open >/dev/null 2>&1
+```
+
+- On Enterprise Linux 10 the driver is plain packages. Guides that say `dnf module install nvidia-driver:...` are for versions 8 and 9: do not mix them.
+- The open kernel modules cover GeForce GTX 16 / RTX 20 series and newer. Older cards need NVIDIA's 580 legacy branch, which this step does not set up.
+- `nvidia-smi` saying it cannot talk to the driver before the restart is normal: nouveau still holds the card until then.
+- After the restart, `nvidia-smi` should list every card, `lsmod | grep nouveau` should print nothing, and /sys/module/nvidia_drm/parameters/modeset should read Y. If nouveau is still loaded: `sudo dracut --force`, then restart.
+- A card that is seated but has no power cable does not appear at all, in `lspci` or anywhere else. That is not a driver problem.
+- If the key check fails, NVIDIA may have rotated its key. Do not bypass it: compare against NVIDIA's documentation and update KEYS in stepkit.py.
+
+To undo:
+
+```bash
+sudo dnf remove 'nvidia*' 'kmod-nvidia*' 'libnvidia*'
+sudo rm /etc/yum.repos.d/cuda-rhel10.repo
+```
+
+### Video decoding on NVIDIA
+
+`nvidia-video` · MIT
+
+Firefox and most players ask for hardware decoding through VA-API, which NVIDIA's driver does not speak by itself. This small translator (EPEL) passes VA-API calls to the card's decoder, so a 4K video does not keep the processor busy.
+
+Needs first: EPEL and CRB, NVIDIA driver.
+
+```bash
+# Install the translator and `vainfo`, which shows what the card can decode.
+sudo dnf install -y libva-nvidia-driver libva-utils
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q libva-nvidia-driver >/dev/null 2>&1
+```
+
+- Check it: `NVD_BACKEND=direct vainfo` lists H.264, HEVC and AV1 profiles.
+- Firefox needs media.ffmpeg.vaapi.enabled set to true in about:config.
+
+To undo:
+
+```bash
+sudo dnf remove libva-nvidia-driver
+```
+
+### Video decoding on Intel
+
+`intel-video` · MIT and BSD-3-Clause; patent-encumbered formats · **patents** · in Add-ons
+
+Rocky's Intel video driver leaves out the patented formats. Intel's own media driver, from RPM Fusion nonfree, decodes and encodes them on the graphics chip, which saves battery and keeps fans quiet.
+
+Terms: <https://rpmfusion.org/FAQ#Free_repository>
+
+Needs first: RPM Fusion nonfree.
+
+```bash
+# Install Intel's media driver and `vainfo`.
+sudo dnf install -y intel-media-driver libva-utils
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q intel-media-driver >/dev/null 2>&1
+```
+
+- Check it: `vainfo` lists the formats the chip decodes.
+- Intel graphics before Broadwell (2014) use the older i965 driver instead.
+
+To undo:
+
+```bash
+sudo dnf remove intel-media-driver
+```
+
+## Codecs and media
+
+Play every common format, DVDs you own, and VLC.
+
+### Every common audio and video format
+
+`codecs` · GPL-2.0-or-later and LGPL-2.1-or-later; patent-encumbered formats · **patents** · in Add-ons
+
+Rocky leaves out the codecs for patented formats (H.264, HEVC, AAC, MP3 encoding and more), so Videos, Music and many websites fail on them. FFmpeg from RPM Fusion is the full build; the GStreamer plugins are what GNOME's own apps use to play them.
+
+Terms: <https://rpmfusion.org/FAQ#Free_repository>
+
+Needs first: RPM Fusion free.
+
+```bash
+# If EPEL's reduced FFmpeg is installed, swap it for the full one in one go.
+if rpm -q ffmpeg-free >/dev/null 2>&1; then
+  sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing
+fi
+# Install full FFmpeg and the GStreamer plugins for the patented formats.
+sudo dnf install -y ffmpeg gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav lame
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q ffmpeg gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav lame >/dev/null 2>&1
+```
+
+- Whether these patents bind you depends on where you live. RPM Fusion explains the situation; you decide.
+- Firefox plays H.264 through FFmpeg once this is in place. Restart it.
+
+To undo:
+
+```bash
+sudo dnf remove gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav lame
+```
+
+### Play DVDs you own
+
+`dvd` · GPL-2.0-or-later; restricted by law in some countries · **patents** · in Add-ons
+
+A commercial DVD is scrambled with CSS. Players on Linux unscramble it with libdvdcss, which RPM Fusion keeps in its 'tainted' repository because anti-circumvention laws make it unlawful in some countries.
+
+Terms: <https://rpmfusion.org/FAQ#Tainted_repositories>
+
+Needs first: RPM Fusion tainted.
+
+```bash
+# Install libdvdcss and the DVD reading libraries.
+sudo dnf install -y libdvdcss libdvdnav libdvdread
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q libdvdcss >/dev/null 2>&1
+```
+
+- In the United States, the DMCA's anti-circumvention rule may make using libdvdcss unlawful even for a disc you own. It is your decision; Petra Setup does not make it for you.
+- VLC plays DVDs once this is in place.
+
+To undo:
+
+```bash
+sudo dnf remove libdvdcss
+```
+
+### VLC media player
+
+`vlc` · GPL-2.0-or-later and LGPL-2.1-or-later; plugins patent-encumbered · **patents** · in Add-ons
+
+VLC from EPEL plays the free formats; the 'freeworld' plugins from RPM Fusion add the patented ones. Both come from dnf and update with the system.
+
+Terms: <https://rpmfusion.org/FAQ#Free_repository>
+
+Needs first: EPEL and CRB, RPM Fusion free.
+
+```bash
+# Install VLC and its freeworld plugins.
+sudo dnf install -y vlc vlc-plugins-freeworld
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q vlc vlc-plugins-freeworld >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove vlc vlc-plugins-freeworld
+```
+
+## Desktop comfort
+
+Tray icons, window buttons, archives and AppImages.
+
+### Tray icons
+
+`tray-icons` · GPL-2.0-or-later
+
+GNOME dropped the system tray years ago, and many apps still use one. Without it, an app that 'minimises to tray' simply disappears. Rocky's own GNOME carries this extension in EPEL; it is the one Ubuntu ships turned on.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install the extension (EPEL).
+sudo dnf install -y gnome-shell-extension-appindicator
+# Turn it on for your user, keeping any extensions already on.
+python3 - <<'PY'
+import ast, subprocess
+uuid = 'appindicatorsupport@rgcjonas.gmail.com'
+key = ['org.gnome.shell', 'enabled-extensions']
+now = subprocess.run(['gsettings', 'get', *key], capture_output=True,
+                     text=True, check=True).stdout.strip()
+names = [] if now.startswith('@as') else ast.literal_eval(now)
+if uuid not in names:
+    subprocess.run(['gsettings', 'set', *key, str(names + [uuid])], check=True)
+subprocess.run(['gsettings', 'set', 'org.gnome.shell',
+                'disable-user-extensions', 'false'], check=True)
+print('Turned on for your user.')
+PY
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q gnome-shell-extension-appindicator >/dev/null 2>&1 && gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -q appindicatorsupport@rgcjonas.gmail.com
+```
+
+- Log out and back in once: GNOME on Wayland loads a new extension only at login.
+
+To undo:
+
+```bash
+gnome-extensions disable appindicatorsupport@rgcjonas.gmail.com
+sudo dnf remove gnome-shell-extension-appindicator
+```
+
+### GNOME Tweaks and Extensions
+
+`gnome-tweaks` · GPL-3.0-or-later (Tweaks), GPL-2.0-or-later (Extensions)
+
+GNOME hides settings many people look for straight away: window buttons, font scaling, apps that start at login. Tweaks shows them; the Extensions app turns extensions on and off and opens their settings.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install both (Tweaks from EPEL, Extensions from Rocky).
+sudo dnf install -y gnome-tweaks gnome-extensions-app
+# Put minimise and maximise back next to close. Tweaks can change it back.
+gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q gnome-tweaks gnome-extensions-app >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove gnome-tweaks gnome-extensions-app
+gsettings reset org.gnome.desktop.wm.preferences button-layout
+```
+
+### Archives: 7z, RAR and more
+
+`archives` · LGPL-2.1-or-later (7-Zip), GPL-2.0-or-later (unrar-free, lzip, cabextract)
+
+GNOME Files opens .zip and .tar by itself. 7-Zip adds .7z and most other formats; unrar-free reads older RAR archives; all of it is free software from EPEL.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install them.
+sudo dnf install -y 7zip unrar-free lzip cabextract
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q 7zip unrar-free lzip cabextract >/dev/null 2>&1
+```
+
+- Right-click an archive in Files and choose 'Extract'. In a terminal: `7zz x file.7z`.
+- unrar-free cannot open RAR5 archives (WinRAR's default since 2013). 'RAR archives, every version' adds RARLAB's own unrar, which is not free software.
+
+To undo:
+
+```bash
+sudo dnf remove 7zip unrar-free lzip cabextract
+```
+
+### RAR archives, every version
+
+`unrar` · Proprietary: RARLAB's unRAR licence (free of charge, not free software) · **non-free** · in Add-ons
+
+RAR5 is WinRAR's default format, and only RARLAB's unrar opens it reliably. It may be shared but not changed, so it lives in RPM Fusion nonfree.
+
+Terms: <https://www.rarlab.com/license.htm>
+
+Needs first: RPM Fusion nonfree.
+
+```bash
+# Install unrar.
+sudo dnf install -y unrar
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q unrar >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove unrar
+```
+
+### AppImage support
+
+`appimage-support` · LGPL-2.1-or-later · in Add-ons
+
+An AppImage mounts itself with FUSE 2, which Rocky no longer installs by default. Without it, an AppImage stops with 'dlopen(): error loading libfuse.so.2'.
+
+```bash
+# Install FUSE 2's library.
+sudo dnf install -y fuse-libs
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q fuse-libs >/dev/null 2>&1
+```
+
+- Run an AppImage: make it executable (Properties, 'Executable as Program', or `chmod +x`), then open it.
+- Only run AppImages from publishers you trust: an AppImage is not sandboxed and can do anything you can.
+
+To undo:
+
+```bash
+sudo dnf remove fuse-libs
+```
+
+### Gear Lever
+
+`gear-lever` · GPL-3.0-or-later
+
+An AppImage is a loose file. Gear Lever moves it into one folder, adds it to the app menu with its icon, and checks for updates where the AppImage says how.
+
+Needs first: Flathub, for your user, AppImage support.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub it.mijorus.gearlever
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user it.mijorus.gearlever >/dev/null 2>&1
+```
+
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user it.mijorus.gearlever
+```
+
+### Never suspend
+
+`no-suspend` · GNOME settings (GPL-2.0-or-later), already installed
+
+GNOME suspends an idle desktop. A suspended computer drops off the network: streams stop, long copies die, remote sessions hang.
+
+```bash
+# No automatic suspend on mains power.
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
+# A stray press of the power button asks first.
+gsettings set org.gnome.settings-daemon.plugins.power power-button-action 'interactive'
+```
+
+Counts as done when this succeeds:
+
+```bash
+[ "$(gsettings get org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 2>/dev/null)" = "'nothing'" ]
+```
+
+- This is your user's setting and applies while you are logged in. The screen still blanks and locks as before.
+- To switch a screen off, use the monitor's own button. Forcing GNOME's power-save mode over D-Bus left an NVIDIA Wayland session with no way to wake the display short of a hard reset. That command is not in this tool.
+
+To undo:
+
+```bash
+gsettings reset org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type
+gsettings reset org.gnome.settings-daemon.plugins.power power-button-action
+```
+
+## Apps
+
+Office, Proton, Claude and Phosphor, each from its publisher.
+
+### Flatseal
+
+`flatseal` · GPL-3.0-or-later
+
+A sandbox is only as tight as its permissions. Flatseal shows every app's file, device and network access and lets you narrow it. EPEL packages it, so it updates with the system.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install it (EPEL).
+sudo dnf install -y flatseal
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q flatseal >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove flatseal
+```
+
+### LibreOffice
+
+`libreoffice` · MPL-2.0
+
+Red Hat removed LibreOffice from Enterprise Linux 10, so Rocky 10 has no package for it. The Flatpak is published by The Document Foundation itself and updates with your other apps.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub org.libreoffice.LibreOffice
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user org.libreoffice.LibreOffice >/dev/null 2>&1
+```
+
+- It opens and saves Microsoft Office files. For the closest layout match, install the fonts the document uses.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user org.libreoffice.LibreOffice
+```
+
+### Proton VPN
+
+`proton-vpn` · GPL-3.0 (the client). The VPN service is a hosted service
+
+Proton has no repository for Enterprise Linux (its RPM repository is built for Fedora), so the Flatpak is the route that updates itself here.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub com.protonvpn.www
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user com.protonvpn.www >/dev/null 2>&1
+```
+
+- With the kill switch on, the VPN can block your home network and Tailscale. Test a media server with it on before others rely on it.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user com.protonvpn.www
+```
+
+### Proton Pass
+
+`proton-pass` · GPL-3.0 (the client)
+
+Installed as a Flatpak so it updates with everything else.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub me.proton.Pass
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user me.proton.Pass >/dev/null 2>&1
+```
+
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user me.proton.Pass
+```
+
+### Proton Mail
+
+`proton-mail` · GPL-3.0 (the client)
+
+Installed as a Flatpak so it updates with everything else.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub me.proton.Mail
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user me.proton.Mail >/dev/null 2>&1
+```
+
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user me.proton.Mail
+```
+
+### Proton Mail Bridge
+
+`proton-bridge` · GPL-3.0
+
+Only needed if you use a separate mail program. Needs a paid Proton plan.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub ch.protonmail.protonmail-bridge
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user ch.protonmail.protonmail-bridge >/dev/null 2>&1
+```
+
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user ch.protonmail.protonmail-bridge
+```
+
+### Lumo
+
+`lumo` · GPL-3.0-only (the client). The assistant itself is a hosted service
+
+Proton publishes Lumo for Linux on Flathub. It updates with your other apps.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub me.proton.Lumo
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user me.proton.Lumo >/dev/null 2>&1
+```
+
+- The app is a window onto Proton's service: your questions go to Proton's servers to be answered.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user me.proton.Lumo
+```
+
+### Claude
+
+`claude-desktop` · Proprietary: Anthropic's terms. Bundles Electron (MIT) and others · **non-free** · in Add-ons
+
+Anthropic publishes the Claude app for Linux as a signed Debian package. This step checks that package the way apt would: Anthropic's key, recorded here, signs the repository index; the index gives the package list's checksum; the list gives the package's. Only a package that passes all three is unpacked, into /opt/claude-desktop, with a menu entry.
+
+> **Not supported by its publisher.** Anthropic supports the Claude app on Debian and Ubuntu only. This unpacks Anthropic's own signed package on Rocky, which Anthropic does not test. If it misbehaves, claude.ai in a browser always works.
+
+Terms: <https://www.anthropic.com/legal/consumer-terms>
+
+```bash
+# `ar` and `xz` unpack Debian packages; the rest are the libraries the app links
+# against. Rocky Workstation has nearly all of them already.
+sudo dnf install -y binutils xz alsa-lib at-spi2-atk at-spi2-core atk cairo cups-libs gtk3 libX11 libXcomposite libXdamage libXext libXfixes libXrandr libxcb mesa-libgbm nspr nss nss-util pango libnotify libsecret xdg-utils libXtst
+# Verify the repository's signature, then the package list, then the package; install it
+# under /opt/claude-desktop with a menu entry. A newer version replaces the old one; the
+# same version is left alone.
+sudo bash "$PETRA_HELPERS"/claude-desktop.sh install
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -x /opt/claude-desktop/claude-desktop
+```
+
+- Updates: run this step again, or `sudo /usr/local/sbin/petra-claude-desktop install`. The Claude app does not update itself on Linux, and Rocky's updates do not know about it.
+- Cowork needs hardware virtualisation: `sudo dnf install qemu-kvm edk2-ovmf virtiofsd` and `sudo usermod -aG kvm $USER`, then log out and back in.
+- Your sign-in is kept in GNOME's keyring, which Rocky Workstation has.
+- Claude Code, the command-line tool, has a Rocky repository of its own: see 'Claude Code' under Developer tools.
+
+To undo:
+
+```bash
+sudo /usr/local/sbin/petra-claude-desktop remove
+```
+
+### Phosphor
+
+`phosphor` · GPL-3.0-or-later
+
+Phosphor runs language models on this computer, with nothing sent anywhere. It ships as one AppImage; this fetches the newest release from GitHub, checks it against the release's published checksums, and puts it in ~/Applications.
+
+Needs first: AppImage support.
+
+```bash
+# Download the newest release and its checksums, compare, and keep the AppImage only if
+# they match.
+mkdir -p ~/Applications && cd ~/Applications
+curl -fL --progress-bar -o Phosphor-x86_64.AppImage.part https://github.com/The-Cate-Tech/phosphor/releases/latest/download/Phosphor-x86_64.AppImage
+curl -fsSL -o Phosphor.SHA256SUMS https://github.com/The-Cate-Tech/phosphor/releases/latest/download/SHA256SUMS
+want=$(awk '$2 ~ /^[*]?Phosphor-x86_64[.]AppImage$/ {print $1}' Phosphor.SHA256SUMS)
+have=$(sha256sum Phosphor-x86_64.AppImage.part | cut -d' ' -f1)
+rm -f Phosphor.SHA256SUMS
+if [ -z "$want" ] || [ "$want" != "$have" ]; then
+  rm -f Phosphor-x86_64.AppImage.part
+  echo "The download does not match the release's checksum. Stopping."; exit 1
+fi
+chmod +x Phosphor-x86_64.AppImage.part
+mv -f Phosphor-x86_64.AppImage.part Phosphor-x86_64.AppImage
+echo "Checksum matches. Phosphor is in ~/Applications."
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -x ~/Applications/Phosphor-x86_64.AppImage
+```
+
+- On its first start Phosphor offers to add itself to the app menu.
+- Run this step again to update to the newest release.
+- The checksum proves the download is the file GitHub published for the release. It is not a signature: it trusts GitHub and the Cate-Tech account.
+
+To undo:
+
+```bash
+rm ~/Applications/Phosphor-x86_64.AppImage
+```
+
+## Browsers
+
+Firefox is already here. These add the others.
+
+### LibreWolf
+
+`librewolf` · MPL-2.0
+
+LibreWolf publishes an RPM repository, so it updates with `dnf upgrade` like everything else and needs no Flatpak.
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://repo.librewolf.net/pubkey.gpg
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="662E3CDD6FE329002D0CA5BB40339DD82B12EF16"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write LibreWolf's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/librewolf.repo >/dev/null <<'REPO'
+[librewolf]
+name=LibreWolf Software Repository
+baseurl=https://repo.librewolf.net
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://repo.librewolf.net/pubkey.gpg
+enabled=1
+REPO
+# Install the browser.
+sudo dnf install -y librewolf
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q librewolf >/dev/null 2>&1
+```
+
+- If a later update fails with 'Import of the key didn't help, wrong key?', LibreWolf rotated its key and dnf on Enterprise Linux cannot swap it. Remove the old key first, then import the new one, in that order:
+
+  ```
+  sudo rpm -e --allmatches gpg-pubkey-662e3cdd6fe329002d0ca5bb40339dd82b12ef16
+  sudo rpm --import https://repo.librewolf.net/pubkey.gpg
+  sudo dnf clean all
+  ```
+
+To undo:
+
+```bash
+sudo dnf remove librewolf
+sudo rm /etc/yum.repos.d/librewolf.repo
+```
+
+### Brave
+
+`brave` · MPL-2.0 (the browser). Brave's optional services have their own terms
+
+Brave publishes an RPM repository that Rocky is listed for, so it updates with the rest of the system.
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://brave-browser-rpm-release.s3.brave.com/brave-core.asc
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="DBF1A116C220B8C7164F98230686B78420038257 47D32A74E9A9E013A4B4926C68D513D36A73CD96 B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Brave's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/brave-browser.repo >/dev/null <<'REPO'
+[brave-browser]
+name=Brave Browser
+enabled=1
+gpgcheck=1
+gpgkey=https://brave-browser-rpm-release.s3.brave.com/brave-core.asc
+baseurl=https://brave-browser-rpm-release.s3.brave.com/$basearch
+REPO
+# Install the browser.
+sudo dnf install -y brave-browser
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q brave-browser >/dev/null 2>&1
+```
+
+- Brave's key file holds three keys, for its release, beta and nightly channels; all three were recorded.
+- Brave Rewards, Wallet, VPN and Leo are off until you turn them on.
+
+To undo:
+
+```bash
+sudo dnf remove brave-browser
+sudo rm /etc/yum.repos.d/brave-browser.repo
+```
+
+### Google Chrome
+
+`chrome` · Proprietary: Google Chrome Terms of Service · **non-free** · in Add-ons
+
+Some sites and work tools are only tested on Chrome. Google's RPM repository keeps it updated with `dnf upgrade`.
+
+Terms: <https://www.google.com/chrome/terms/>
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://dl.google.com/linux/linux_signing_key.pub
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Google Chrome's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/google-chrome.repo >/dev/null <<'REPO'
+[google-chrome]
+name=google-chrome
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/x86_64
+enabled=1
+gpgcheck=1
+gpgkey=https://dl.google.com/linux/linux_signing_key.pub
+REPO
+# Install the browser.
+sudo dnf install -y google-chrome-stable
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q google-chrome-stable >/dev/null 2>&1
+```
+
+- Chrome sends usage statistics to Google unless you untick that on its first start.
+- Its package rewrites /etc/yum.repos.d/google-chrome.repo when it updates. The file it writes is the same as this one.
+
+To undo:
+
+```bash
+sudo dnf remove google-chrome-stable
+sudo rm /etc/yum.repos.d/google-chrome.repo
+```
+
+## Developer tools
+
+git, editors, containers and Claude Code.
+
+### Set your git name and address
+
+`git-identity` · git (GPL-2.0), already installed
+
+With no identity set, git invents one from your login and the computer's host name and writes it into every commit, permanently. An alias and a throwaway address work as well as real ones.
+
+You are asked for: Name, Address
+
+```bash
+# Install git if it is missing.
+command -v git >/dev/null || sudo dnf install -y git
+# New repositories start on `main`.
+git config --global init.defaultBranch main
+# Your name, or an alias.
+git config --global user.name <git_name>
+# Your address, or an alias.
+git config --global user.email <git_email>
+```
+
+Counts as done when this succeeds:
+
+```bash
+git config --global user.email >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+git config --global --unset user.name
+git config --global --unset user.email
+```
+
+### Visual Studio Code
+
+`vscode` · Proprietary: Microsoft Software License Terms (the build); the source is MIT · **non-free** · in Add-ons
+
+Microsoft publishes VS Code as an RPM repository, so it updates with `dnf upgrade`. Microsoft's build adds its extension marketplace and telemetry to the open-source code.
+
+Terms: <https://code.visualstudio.com/license>
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://packages.microsoft.com/keys/microsoft.asc
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="BC528686B50D79E339D3721CEB3E94ADBE1229CF"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Visual Studio Code's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'REPO'
+[code]
+name=Visual Studio Code
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+enabled=1
+autorefresh=1
+type=rpm-md
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc
+REPO
+# Install it.
+sudo dnf install -y code
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q code >/dev/null 2>&1
+```
+
+- Telemetry: File, Preferences, Settings, search 'telemetry', set it to off.
+- VSCodium is the same editor built without Microsoft's licence and telemetry; Flathub has it as com.vscodium.codium.
+
+To undo:
+
+```bash
+sudo dnf remove code
+sudo rm /etc/yum.repos.d/vscode.repo
+```
+
+### Docker Engine
+
+`docker` · Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd)
+
+Rocky ships Podman, which runs most containers the same way. Some projects need Docker itself: Compose files that rely on Docker's behaviour, or tools that talk to the Docker socket. Docker publishes a repository for Enterprise Linux 10, and Docker and Podman can live side by side.
+
+```bash
+# Remove podman-docker if present: it is Podman pretending to be the `docker` command,
+# and would collide with the real one. Podman stays.
+if rpm -q podman-docker >/dev/null 2>&1; then
+  sudo dnf remove -y podman-docker
+fi
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://download.docker.com/linux/rhel/gpg
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="060A61C51B558A7F742B77AAC52FEB6B621E9F35"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Docker's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/docker-ce.repo >/dev/null <<'REPO'
+[docker-ce-stable]
+name=Docker CE Stable - $basearch
+baseurl=https://download.docker.com/linux/rhel/$releasever/$basearch/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://download.docker.com/linux/rhel/gpg
+REPO
+# Install the engine, its command, containerd, Buildx and Compose.
+sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+# Start Docker now and at every boot.
+sudo systemctl enable --now docker
+# Check it works.
+sudo docker run --rm hello-world
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q docker-ce >/dev/null 2>&1 && systemctl is-enabled --quiet docker
+```
+
+- Petra Setup does not add you to the `docker` group: membership is the same as having root, without a password. Use `sudo docker`, or Docker's rootless mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/rootless/).
+- If dnf reports a conflict with `runc`, something installed needs runc, which containerd.io replaces. Remove that first, or use Podman.
+- Docker adds its own firewalld zone and rules for published ports.
+
+To undo:
+
+```bash
+sudo dnf remove docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo rm /etc/yum.repos.d/docker-ce.repo
+Images and volumes stay in /var/lib/docker until you delete it.
+```
+
+### Distrobox
+
+`distrobox` · GPL-3.0-only
+
+Some software is only packaged for one distribution. Distrobox runs that distribution in a Podman container that shares your home folder, devices and desktop, so its apps feel native and nothing touches Rocky itself.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install Distrobox and Podman (EPEL and Rocky).
+sudo dnf install -y distrobox podman
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q distrobox >/dev/null 2>&1
+```
+
+- Try: `distrobox create -i ubuntu:24.04 -n ubuntu`, then `distrobox enter ubuntu`. `distrobox-export --app NAME` puts an app from inside it in your menu.
+- A container shares your home folder: it is convenience, not a sandbox.
+
+To undo:
+
+```bash
+sudo dnf remove distrobox
+```
+
+### Claude Code
+
+`claude-code` · Proprietary: Anthropic's Commercial or Consumer Terms · **non-free** · in Add-ons
+
+Anthropic publishes a signed dnf repository for Fedora and RHEL, which covers Rocky. Installed from it, Claude Code updates with `dnf upgrade` and lives where every other program does, instead of in a script-managed folder.
+
+Terms: <https://www.anthropic.com/legal/consumer-terms>
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://downloads.claude.ai/keys/claude-code.asc
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Claude Code's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/claude-code.repo >/dev/null <<'REPO'
+[claude-code]
+name=Claude Code
+baseurl=https://downloads.claude.ai/claude-code/rpm/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://downloads.claude.ai/keys/claude-code.asc
+REPO
+# Install it.
+sudo dnf install -y claude-code
+# Check it runs.
+claude --version
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q claude-code >/dev/null 2>&1
+```
+
+- Run `claude` in a project folder and sign in in the browser it opens. It needs a Pro, Max, Team, Enterprise or Console account.
+- This is the 'stable' channel, about a week behind the newest release. For the newest: change `stable` to `latest` in /etc/yum.repos.d/claude-code.repo.
+- Installed from dnf, it does not update itself: `sudo dnf upgrade` does.
+
+To undo:
+
+```bash
+sudo dnf remove claude-code
+sudo rm /etc/yum.repos.d/claude-code.repo
+```
+
+## Network
+
+Tailscale, and a fixed address on your home network.
+
+### Tailscale
+
+`tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source
+
+Tailscale builds a private WireGuard network between your own devices. A media server or SSH becomes reachable from your phone anywhere, while nothing is exposed to the internet.
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://pkgs.tailscale.com/stable/rhel/10/repo.gpg
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="2596A99EAAB33821893C0A79458CA832957F5868"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Tailscale's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/tailscale.repo >/dev/null <<'REPO'
+[tailscale-stable]
+name=Tailscale stable
+baseurl=https://pkgs.tailscale.com/stable/rhel/10/$basearch
+enabled=1
+type=rpm
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey=https://pkgs.tailscale.com/stable/rhel/10/repo.gpg
+REPO
+# Install it.
+sudo dnf install -y tailscale
+# Start the service now and at every boot.
+sudo systemctl enable --now tailscaled
+# Sign this computer in. It prints a link: open it in a browser and approve the device.
+# --operator lets you run `tailscale` without sudo afterwards.
+sudo tailscale up --operator="$USER"
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q tailscale >/dev/null 2>&1 && systemctl is-enabled --quiet tailscaled
+```
+
+- In the Tailscale admin console, turn on key expiry and device approval, so a lost or stolen computer cannot stay on your tailnet.
+- A VPN kill switch (Proton VPN's, for one) can block tailnet traffic.
+- With 'Tray icons' on, `tailscale systray` puts a Tailscale menu in the top bar. Add it to Tweaks' startup apps to have it every time.
+
+To undo:
+
+```bash
+sudo tailscale logout
+sudo dnf remove tailscale
+sudo rm /etc/yum.repos.d/tailscale.repo
+```
+
+### Fixed address on your home network
+
+`static-ip` · NetworkManager (GPL-2.0-or-later), already installed
+
+A server whose address moves breaks every app that remembers it. A router reservation does the same job, but an ISP's router is often managed from the ISP's cloud app, which then learns this computer's name and hardware address. Setting it here tells the router nothing.
+
+You are asked for: Connection (The NetworkManager connection to change.), Address (With its prefix. Pick one high in the range, outside what the router hands out.), Router, DNS server (The router's address keeps lookups as they are now.)
+
+```bash
+# Make sure the address is free.
+if ping -c 2 -W 1 <ip_only> >/dev/null 2>&1; then echo "Something already answers on that address. Pick another."; exit 1; fi
+# Store the fixed address in the connection.
+sudo nmcli connection modify <connection> ipv4.method manual ipv4.addresses <address> ipv4.gateway <gateway> ipv4.dns <dns>
+# Apply it. The link drops for a second.
+sudo nmcli connection up <connection>
+# Show the new address and check the router still answers.
+ip -4 -brief addr show && ping -c 2 <gateway>
+```
+
+Counts as done when this succeeds:
+
+```bash
+ip -4 -o addr show | awk '{print $4}' | grep -qxF @{address}
+```
+
+- The router does not know about this address, so it could hand the same one to another device. Choosing one near the top of the range makes that unlikely.
+- Do not run this over SSH on the connection you are changing.
+- Every app that stored the old address needs the new one.
+
+To undo:
+
+```bash
+sudo nmcli connection modify "<connection>" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""
+sudo nmcli connection up "<connection>"
+```
+
+## Gaming
+
+Steam as a Flatpak, controllers, Proton builds, overlays.
+
+### Steam
+
+`steam` · Proprietary: Steam Subscriber Agreement · **non-free** · in Add-ons
+
+Enterprise Linux 10 dropped every 32-bit package, and Steam needs 32-bit libraries, so the RPM route is closed. The Flatpak carries its own 32-bit runtime inside the sandbox and touches nothing on the system.
+
+Terms: <https://store.steampowered.com/subscriber_agreement/>
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub com.valvesoftware.Steam
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user com.valvesoftware.Steam >/dev/null 2>&1
+```
+
+- Start Steam once after installing. It builds its folder (~/.var/app/com.valvesoftware.Steam) on the first start, and tools that add Proton builds have nowhere to put them before that.
+- On its first start Steam may print 'Failed to load module canberra-gtk-module' and similar. Those are harmless.
+- In Steam: Settings, Compatibility, enable Steam Play for all titles.
+- With an NVIDIA card, also run 'NVIDIA libraries for Flatpak apps'.
+- RPM Fusion nonfree has a `steam` package, but it needs the 32-bit libraries Enterprise Linux 10 no longer has. Use this one.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user com.valvesoftware.Steam
+```
+
+### NVIDIA libraries for Flatpak apps
+
+`nvidia-flatpak` · NVIDIA Software License · **non-free** · in Add-ons
+
+A Flatpak cannot see the system's NVIDIA libraries. It needs its own copy, the same version as the driver, or it silently falls back to software rendering. Flatpak usually fetches the 64-bit one by itself and misses the 32-bit one that Steam needs.
+
+Terms: <https://www.nvidia.com/en-us/drivers/nvidia-license/>
+
+Needs first: Flathub, for your user, NVIDIA driver.
+
+```bash
+# Read the driver's version, ask Flathub for the runtime with exactly that version, and
+# install what it lists.
+v=$(tr . - < /sys/module/nvidia/version)
+refs=$(flatpak remote-ls --user --runtime --columns=ref flathub | grep -E "Platform\.GL(32)?\.nvidia-$v/" || true)
+if [ -z "$refs" ]; then echo "Flathub has no NVIDIA runtime for driver $v yet."; exit 1; fi
+echo "$refs"
+# shellcheck disable=SC2086  # one ref per word, on purpose
+flatpak install --user -y flathub $refs
+```
+
+Counts as done when this succeeds:
+
+```bash
+v=$(tr . - < /sys/module/nvidia/version 2>/dev/null) && [ -n "$v" ] && flatpak info --user "org.freedesktop.Platform.GL.nvidia-$v" >/dev/null 2>&1 && flatpak info --user "org.freedesktop.Platform.GL32.nvidia-$v" >/dev/null 2>&1
+```
+
+- The branch is read from Flathub, never guessed. These runtimes sit on branch 1.4 whatever runtime the app uses, and Steam's own warning suggests a branch (its runtime's) that does not exist.
+- Run this again after a driver update, or run `flatpak update --user`.
+- A brand-new driver can reach NVIDIA's repository days before Flathub has the matching runtime. Until then Flatpak apps render in software.
+- To test: start a game, and `nvidia-smi` should list it as a process.
+
+### Controller access for Steam
+
+`steam-devices` · MIT
+
+Steam Input talks to controllers directly and creates a virtual gamepad through /dev/uinput. A Flatpak cannot install rules on the system, so without these Steam warns and gamepads misbehave. EPEL packages Valve's rules.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install Valve's rules (EPEL).
+sudo dnf install -y steam-devices
+# Make udev apply them now.
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q steam-devices >/dev/null 2>&1
+```
+
+- The rules grant `uaccess`: the person at the keyboard, and nobody else, may open the listed controllers. They add no group and open nothing wider.
+- Unplug and replug the controller, then restart Steam.
+- Petra Setup 0.1 copied these rules from Valve's git by hand. EPEL now carries them, at the same commit; remove the old copies with `sudo rm /etc/udev/rules.d/60-steam-*.rules` if you have them.
+
+To undo:
+
+```bash
+sudo dnf remove steam-devices
+```
+
+### Xbox controllers over Bluetooth
+
+`xpadneo` · GPL-3.0
+
+Over Bluetooth these controllers need xpadneo for correct buttons, rumble and battery level. It is a kernel module built here by DKMS.
+
+Needs first: What drivers need to build.
+
+```bash
+# Bluetooth tools (GNOME already has them).
+sudo dnf install -y bluez
+# Fetch xpadneo at the commit that was read and built on Rocky 10.2, and run its
+# installer, which registers the module with DKMS.
+src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git "$src" && git -C "$src" checkout -q 56b538d951300bf804f6631738603c5eb14c04f0
+(cd "$src" && sudo ./install.sh)
+sudo rm -rf "$src"
+# Confirm it built.
+sudo dkms status | grep hid-xpadneo
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -d /var/lib/dkms/hid-xpadneo
+```
+
+- The installer's warning 'Kernel uhid module not found' only means uhid is not loaded at that moment. `modinfo uhid` shows the kernel has it.
+- Running the installer twice prints 'DKMS tree already contains'. That is the first run having worked, not a failure. Do not run its uninstall hint.
+- Pair in Settings, Bluetooth: hold the pair button until the logo blinks fast.
+- Wired USB is a separate gap: this kernel has no `xpad` module at all, so a wired pad gets no driver. See docs/DECISIONS.md.
+- A kernel module is one more thing DKMS rebuilds at every kernel update.
+
+To undo:
+
+```bash
+sudo dkms remove hid-xpadneo --all
+```
+
+### ProtonPlus
+
+`protonplus` · GPL-3.0
+
+Some games need a newer or patched Proton than Steam ships. ProtonPlus downloads those builds into Steam's own folder.
+
+Needs first: Flathub, for your user, Steam.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub com.vysp3r.ProtonPlus
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user com.vysp3r.ProtonPlus >/dev/null 2>&1
+```
+
+- Start Steam once first, or ProtonPlus finds nowhere to install to.
+- Use this or Flathub's Proton-GE extension, not both: two copies.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user com.vysp3r.ProtonPlus
+```
+
+### MangoHud and gamescope for Steam
+
+`steam-overlays` · MIT (MangoHud), BSD-2-Clause (gamescope)
+
+Inside the sandbox these are Vulkan layers, and a layer loads only if its branch matches the runtime Steam itself runs on.
+
+Needs first: Flathub, for your user, Steam.
+
+```bash
+# Ask Steam which runtime it uses and install both layers on that branch.
+branch=$(flatpak info --user --show-runtime com.valvesoftware.Steam | cut -d/ -f3)
+echo "Steam runs on runtime $branch"
+flatpak install --user -y flathub "org.freedesktop.Platform.VulkanLayer.MangoHud//$branch" "org.freedesktop.Platform.VulkanLayer.gamescope//$branch"
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak list --user --runtime --columns=application 2>/dev/null | grep -q VulkanLayer.MangoHud
+```
+
+- These follow Steam's runtime branch (26.08, say). The NVIDIA runtime does not: it stays on 1.4. Those are the only two numbers to keep apart.
+- To use the overlay, set a game's launch options to: MANGOHUD=1 %command%
+
+### Heroic Games Launcher
+
+`heroic` · GPL-3.0
+
+An open launcher for the stores that have no Linux client of their own.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub com.heroicgameslauncher.hgl
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user com.heroicgameslauncher.hgl >/dev/null 2>&1
+```
+
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user com.heroicgameslauncher.hgl
+```
+
+## Media server
+
+Jellyfin serving one folder to your home network.
+
+### Jellyfin server
+
+`jellyfin` · GPL-2.0
+
+Jellyfin has no repository for Enterprise Linux 10; the guides that exist install hand-downloaded packages built for version 7. The Flatpak updates itself, and its whole state is one folder you can move to another machine.
+
+Needs first: Flathub, for your user.
+
+```bash
+# Install it for your user only, from Flathub.
+flatpak install --user -y flathub org.jellyfin.JellyfinServer
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak info --user org.jellyfin.JellyfinServer >/dev/null 2>&1
+```
+
+- Then open http://localhost:8096 and add libraries by their real paths. Paths are case-sensitive.
+- State lives in ~/.var/app/org.jellyfin.JellyfinServer: users, watch history, metadata. Back that folder up; it is not stored with the media.
+- While scanning, 'Unsupported codec with id 98304' is a font attached to an MKV for subtitles, not a missing codec.
+- For hardware transcoding on NVIDIA: run 'NVIDIA libraries for Flatpak apps', restart Jellyfin, then Dashboard, Playback, Transcoding, NVENC.
+- A Flatpak runs only while something starts it. See 'Start Jellyfin at boot'.
+- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+
+To undo:
+
+```bash
+flatpak uninstall --user org.jellyfin.JellyfinServer
+```
+
+### Give Jellyfin its media folder
+
+`jellyfin-access` · Flatpak (LGPL-2.1-or-later)
+
+By default the sandbox cannot see your drives. Read-only access means a bug or a bad plugin cannot change or delete your library.
+
+Needs first: Jellyfin server.
+
+You are asked for: Media folder (The folder holding your library.)
+
+```bash
+# Allow reading that folder, and only that.
+flatpak override --user org.jellyfin.JellyfinServer --filesystem=<media_ro>
+# Show the result.
+flatpak override --user --show org.jellyfin.JellyfinServer
+```
+
+Counts as done when this succeeds:
+
+```bash
+flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null | grep -qF -- @{media_ro}
+```
+
+- Drop the `:ro` (in Flatseal) only if you want Jellyfin to save artwork next to your files.
+
+To undo:
+
+```bash
+flatpak override --user --reset org.jellyfin.JellyfinServer
+```
+
+### Start Jellyfin at boot
+
+`jellyfin-service` · systemd (LGPL-2.1-or-later), already installed
+
+Without this, every restart takes the server down until someone logs in and launches it by hand, and every TV in the house loses it.
+
+Needs first: Jellyfin server.
+
+```bash
+# Write the service file into your own systemd folder.
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/jellyfin.service <<'UNIT'
+[Unit]
+Description=Jellyfin media server (Flatpak)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/flatpak run --user org.jellyfin.JellyfinServer
+ExecStop=/usr/bin/flatpak kill org.jellyfin.JellyfinServer
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+UNIT
+# Stop a copy started by hand (it holds port 8096), then start the service.
+flatpak kill org.jellyfin.JellyfinServer 2>/dev/null || true
+systemctl --user daemon-reload && systemctl --user enable --now jellyfin.service
+# Let your services run at boot, before and without a login.
+sudo loginctl enable-linger "$USER"
+# Check that it is running.
+sleep 5; systemctl --user is-active jellyfin.service
+```
+
+Counts as done when this succeeds:
+
+```bash
+systemctl --user is-enabled --quiet jellyfin.service 2>/dev/null
+```
+
+- Add `--no-pager` to systemctl, or press q: a status screen ending in (END) is the pager, and Ctrl+C does not leave it.
+- Also run 'Never suspend', or the server sleeps with the desktop.
+
+To undo:
+
+```bash
+systemctl --user disable --now jellyfin.service
+rm ~/.config/systemd/user/jellyfin.service
+sudo loginctl disable-linger "$USER"
+```
+
+### Open Jellyfin to your home network
+
+`jellyfin-firewall` · firewalld (GPL-2.0-or-later), already installed
+
+Rocky's firewall blocks the port, so the server answers on the computer itself and nowhere else: phones and TVs just time out. This rule admits your home network and still refuses everything else.
+
+You are asked for: Home network (Addresses allowed to connect.)
+
+```bash
+# Allow TCP 8096 from that network, permanently.
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8096" protocol="tcp" accept'
+# Apply it and show the rules now in force.
+sudo firewall-cmd --reload && sudo firewall-cmd --list-rich-rules
+```
+
+- Test from a phone's browser first, on Wi-Fi: http://<this computer>:8096. A phone on mobile data is outside your network and will always fail.
+- A device on a guest network or a second router has an address in a different range, and this rule does not cover it.
+- Remote access belongs to Tailscale, not to a port opened on your router.
+
+To undo:
+
+```bash
+sudo firewall-cmd --permanent --remove-rich-rule='<the rule shown above>'
+sudo firewall-cmd --reload
+```
+

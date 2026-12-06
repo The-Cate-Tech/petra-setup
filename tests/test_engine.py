@@ -1,0 +1,364 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+import json
+import shlex
+import subprocess
+
+import pytest
+
+from petra_setup import engine, system
+from petra_setup.catalog import BY_ID, Param
+from petra_setup.engine import (BLOCKED, DONE, INPUT, NA, READY, RESTART, ParamError,
+                                Planner, validate)
+
+NASTY = ["x; rm -rf /", "$(reboot)", "`id`", "a'b", 'a"b', "a\nb", "a b", "../../etc", "x|y",
+         "x&&y", "\x00", "é", ""]
+
+
+@pytest.mark.parametrize("bad", NASTY)
+def test_hostname_rejects_everything_but_a_hostname(bad, info):
+    with pytest.raises(ParamError):
+        validate(Param("hostname", "Name", kind="hostname"), bad, info)
+
+
+def test_network_values(info):
+    assert validate(Param("a", "A", kind="ipv4_prefix"), " 192.168.1.240/24 ", info) == "192.168.1.240/24"
+    assert validate(Param("a", "A", kind="cidr"), "192.168.1.77/24", info) == "192.168.1.0/24"
+    for kind, bad in [("ipv4", "192.168.1"), ("ipv4", "1.2.3.4; id"), ("ipv4_prefix", "192.168.1.5"),
+                      ("ipv4_prefix", "192.168.1.5/32"), ("cidr", "0.0.0.0/0"), ("cidr", "::/0")]:
+        with pytest.raises(ParamError):
+            validate(Param("a", "A", kind=kind), bad, info)
+
+
+def test_mountpoint_and_choice_are_strict(planner):
+    step = BY_ID["mount-drive"]
+    for bad in ["/", "/home", "/mnt/../etc", "/mnt/a b", "/mnt/a;b", "mnt/x", "/mnt/"]:
+        planner.set("mount-drive", "mountpoint", bad)
+        with pytest.raises(ParamError):
+            planner.resolved(step)
+    planner.set("mount-drive", "mountpoint", "/mnt/ok")
+    planner.set("mount-drive", "uuid", "not-a-listed-uuid")
+    with pytest.raises(ParamError):
+        planner.resolved(step)
+
+
+@pytest.mark.parametrize("bad", [b for b in NASTY if b and "\x00" not in b and "\n" not in b])
+def test_a_free_text_value_reaches_the_shell_as_one_literal_word(bad, planner):
+    """git's name is the loosest value there is. Whatever is typed must come out of the
+    shell exactly as typed: one argument, nothing executed."""
+    planner.set("git-identity", "git_name", bad)
+    cmd = [c.run for c in planner.commands(BY_ID["git-identity"]) if "user.name" in c.run][0]
+    assert shlex.split(cmd)[-1] == bad
+    out = subprocess.run(["bash", "-c", "printf %s " + cmd.rsplit(" user.name ", 1)[1]],
+                         capture_output=True, text=True)
+    assert out.stdout == bad
+
+
+def test_mounted_and_fstab_drives_are_not_offered(info):
+    offered = [uuid for uuid, _ in info.mountable()]
+    # the USB stick and the old pool's volume; not /, /home, /boot, EFI, the mounted
+    # 8 TB drive, or a blank one
+    assert offered == ["5E2A-11F0", "0d6c0b0e-6a51-4c47-9d1c-1f1b8a3c2e77"]
+
+
+def test_states_follow_the_machine(info):
+    p = Planner(info, "full")
+    assert p.state(BY_ID["nvidia-driver"]).code == READY
+    assert p.state(BY_ID["nvidia-flatpak"]).code == BLOCKED          # driver not loaded yet
+    assert p.state(BY_ID["hostname"]).code == INPUT
+    info.secure_boot = True
+    p.refresh()
+    assert p.state(BY_ID["nvidia-driver"]).code == BLOCKED
+    info.secure_boot, info.gpus = False, [system.Gpu("AMD", "Radeon")]
+    p.refresh()
+    assert p.state(BY_ID["nvidia-driver"]).code == NA
+    assert p.state(BY_ID["nvidia-flatpak"]).code == NA
+    info.kernel_newest = "6.12.0-999.el10.x86_64"
+    p.refresh()
+    assert p.state(BY_ID["build-tools"]).code == BLOCKED
+    assert p.state(BY_ID["xpadneo"]).code == BLOCKED
+    assert p.state(BY_ID["steam-devices"]).code == READY             # a package now, no build
+    assert any("Restart" in w for w in info.warnings())
+
+
+def test_done_and_restart_come_from_the_checks(info):
+    info.demo = False
+    seen = []
+
+    def checker(text):
+        seen.append(text)
+        return "nvidia-open" in text or "epel-release" in text
+    p = Planner(info, "full", checker=checker)
+    assert p.state(BY_ID["epel"]).code == DONE
+    assert p.state(BY_ID["nvidia-driver"]).code == RESTART            # installed, not loaded
+    assert p.state(BY_ID["update"]).code == READY                     # repeatable: never "done"
+    assert [s.id for s in p.plan(["nvidia-driver"])] == ["build-tools", "nvidia-driver"]
+    assert all("sudo" not in text for text in seen)
+
+
+def test_plan_adds_what_is_needed_in_catalog_order(planner):
+    assert [s.id for s in planner.plan(["protonplus"])] == ["flathub", "steam", "protonplus"]
+    assert [s.title for s in planner.added_by_plan(["nvidia-driver"])] == \
+        ["EPEL and CRB", "What drivers need to build"]
+    assert [s.id for s in planner.plan(["dvd"])] == ["epel", "rpmfusion-free",
+                                                      "rpmfusion-tainted", "dvd"]
+    with pytest.raises(ParamError):
+        planner.plan(["no-such-step"])
+
+
+def test_addons_planner_cannot_reach_free_steps(info):
+    p = Planner(info, "addons")
+    assert "tailscale" not in p.ids and "format-drive" not in p.ids
+    with pytest.raises(ParamError):
+        p.plan(["tailscale"])
+    assert {s.id for s in p.needs_terms(p.steps)} == {
+        "nvidia-driver", "intel-video", "codecs", "dvd", "vlc", "unrar", "claude-desktop",
+        "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak"}
+
+
+def test_blockers(info):
+    assert info.blockers() == []
+    info.is_live = True
+    info.is_root = True
+    info.platform_id = "platform:f42"
+    assert len(info.blockers()) == 3
+
+
+def test_natural_kernel_order():
+    kernels = ["6.12.0-211.9.1.el10_2.x86_64", "6.12.0-211.74.1.el10_2.x86_64",
+               "6.12.0-211.16.1.el10_2.x86_64"]
+    assert max(kernels, key=system.natural_key) == "6.12.0-211.74.1.el10_2.x86_64"
+
+
+def test_profile_round_trip(tmp_path, planner):
+    path = str(tmp_path / "lab.toml")
+    engine.save_profile(path, ["epel", "steam"], {**planner.values, "x.y": 'quo"te\\'})
+    steps, values = engine.load_profile(path)
+    assert steps == ["epel", "steam"] and values["x.y"] == 'quo"te\\'
+    assert values["hostname.hostname"] == "petra"
+    (tmp_path / "bad.toml").write_text("steps = 3")
+    with pytest.raises(ParamError):
+        engine.load_profile(str(tmp_path / "bad.toml"))
+
+
+def test_script_skips_done_steps_and_stops_on_failure(tmp_path, info):
+    """Run a real exported script against a tiny stand-in catalog."""
+    from petra_setup.catalog import Cmd, Step
+    marker = tmp_path / "ran"
+    steps = [
+        Step("a", "start", "A", "s", "w" * 50, "MIT", (Cmd(f"echo a >> {marker}", "n"),),
+             check=f"test -e {tmp_path}/a-done"),
+        Step("b", "start", "B", "s", "w" * 50, "MIT",
+             (Cmd(f"echo b >> {marker}\nfalse\necho never >> {marker}", "n"),)),
+        Step("c", "start", "C", "s", "w" * 50, "MIT", (Cmd(f"echo c >> {marker}", "n"),)),
+    ]
+    p = Planner(info, "full")
+    p.steps, p.ids = steps, {"a", "b", "c"}
+    import petra_setup.engine as e
+    old = dict(e.BY_ID)
+    e.BY_ID.update({s.id: s for s in steps})
+    try:
+        (tmp_path / "a-done").write_text("")
+        script = tmp_path / "s.sh"
+        script.write_text(p.script(["a", "b", "c"]).replace(
+            'if [ "$(id -u)" -eq 0 ]; then echo "Run this as your own user, not root."; exit 1; fi', ""))
+        out = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+    finally:
+        e.BY_ID.clear()
+        e.BY_ID.update(old)
+    assert out.returncode != 0
+    assert marker.read_text() == "b\n"          # a skipped (done), b stopped at `false`, c never ran
+    assert "Already in place." in out.stdout
+
+
+def test_a_built_copy_ignores_the_environment(monkeypatch):
+    from petra_setup import edition
+    monkeypatch.setenv("PETRA_SETUP_EDITION", "addons")
+    monkeypatch.setattr(edition, "BUILT", "")
+    assert edition.current() == "addons"               # a source checkout may try it out
+    monkeypatch.setattr(edition, "BUILT", "full")
+    assert edition.current() == "full"                 # a release is what its name says
+
+
+# ------------------------------------------------------------------ storage and safety
+def test_the_system_disk_is_never_erasable(info):
+    paths = [p for p, _ in info.erasable()]
+    assert all("nvme" not in p for p in paths)                       # holds / and /home
+    assert all("ST8000" not in p for p in paths)                     # mounted
+    assert all("WD20EZRZ" not in p for p in paths)                   # part of a pool
+    assert "This is the system drive" in info.drives[0].why_not_erasable()
+    planner = Planner(info, "full")
+    planner.set("format-drive", "disk", "/dev/disk/by-id/nvme-WDC_PC_SN530_20431X400123")
+    with pytest.raises(ParamError):
+        planner.resolved(BY_ID["format-drive"])
+
+
+def test_a_disk_counts_as_system_through_lvm_and_swap():
+    """Real lsblk output (-J -b), cut down: / and swap on LVM on nvme0n1p3."""
+    raw = json.dumps({"blockdevices": [
+        {"name": "nvme0n1", "size": 1024209543168, "type": "disk", "model": "X", "serial": "1",
+         "tran": "nvme", "rm": False, "ro": False, "fstype": None, "mountpoints": [None],
+         "children": [
+             {"name": "nvme0n1p1", "size": 629145600, "type": "part", "fstype": "vfat",
+              "uuid": "A", "mountpoints": ["/boot/efi"]},
+             {"name": "nvme0n1p3", "size": 1021, "type": "part", "fstype": "LVM2_member",
+              "mountpoints": [None], "children": [
+                  {"name": "rl-root", "size": 75161927680, "type": "lvm", "fstype": "xfs",
+                   "uuid": "R", "mountpoints": ["/"]},
+                  {"name": "rl-swap", "size": 34359738368, "type": "lvm", "fstype": "swap",
+                   "mountpoints": ["[SWAP]"]}]}]},
+        {"name": "sda", "size": 512, "type": "disk", "model": "Data", "serial": "2",
+         "tran": "sata", "rm": False, "ro": False, "mountpoints": [None],
+         "children": [{"name": "my--vg-my--lv", "size": 512, "type": "lvm", "fstype": "swap",
+                       "mountpoints": ["[SWAP]"]}]},
+        {"name": "sr0", "size": 1, "type": "rom", "mountpoints": [None]},
+        {"name": "loop0", "size": 1, "type": "loop", "mountpoints": [None]},
+    ]})
+    drives = system.parse_lsblk(raw)
+    assert [d.name for d in drives] == ["nvme0n1", "sda"]            # no optical, no loop
+    nvme, sda = drives
+    assert nvme.is_system and nvme.vgs == ["rl"]
+    assert sda.is_system                                             # it holds active swap
+    assert sda.volumes[0].vg == "my-vg" and sda.volumes[0].lv == "my-lv"
+
+
+def test_split_dm_names():
+    assert system.split_dm_name("rl-root") == ("rl", "root")
+    assert system.split_dm_name("my--vg-my--lv") == ("my-vg", "my-lv")
+    assert system.split_dm_name("plain") == ("", "")
+
+
+def test_typed_confirmation_is_exact(planner):
+    step = BY_ID["format-drive"]
+    for bad in ["erase", "ERASE ", "ERASED", "yes", ""]:
+        planner.set("format-drive", "confirm", bad.strip() if bad == "ERASE " else bad)
+        if bad == "ERASE ":
+            continue                                                 # surrounding spaces are trimmed
+        with pytest.raises(ParamError):
+            planner.resolved(step)
+    planner.set("format-drive", "confirm", "ERASE")
+    assert planner.resolved(step)["confirm"] == "ERASE"
+
+
+def test_multichoice_renders_one_word_per_drive(planner):
+    from conftest import SSD1, SSD2
+    cmds = planner.commands(BY_ID["create-pool"])
+    assert f"pool-create pool span xfs {SSD1} {SSD2}" in cmds[1].run
+    assert cmds[0].run.startswith(f"for d in {SSD1} {SSD2}; do")
+    for bad in [SSD1, f"{SSD1} {SSD1}", f"{SSD1} /dev/nvme0n1", f"{SSD1} {SSD2}; reboot"]:
+        planner.set("create-pool", "disks", bad)
+        with pytest.raises(ParamError):
+            planner.resolved(BY_ID["create-pool"])
+
+
+def test_a_mirror_is_two_drives(planner, info):
+    planner.set("create-pool", "layout", "mirror")
+    planner.resolved(BY_ID["create-pool"])                           # two: fine
+    planner.set("create-pool", "name", "oldpool")
+    with pytest.raises(ParamError):                                  # the name is taken
+        planner.resolved(BY_ID["create-pool"])
+
+
+def test_sizes(info):
+    size = Param("s", "Size", kind="size")
+    assert validate(size, "50G", info) == "50G"
+    assert validate(size, "1.5 TiB", info) == "1.5T"
+    assert validate(size, "ALL", info) == "all"
+    for bad in ["0G", "-5G", "50", "50M", "5G; reboot", "1e3G"]:
+        with pytest.raises(ParamError):
+            validate(size, bad, info)
+
+
+def test_grow_root_needs_free_space_beside_root(info):
+    p = Planner(info, "full")
+    assert p.state(BY_ID["grow-root"]).code == NA                    # the installer used it all
+    info.drives[0].volumes[2].bytes += 100 * 1024 ** 3               # 100 GiB more PV than LVs
+    p.refresh()
+    p.set("grow-root", "confirm", "GROW")
+    assert p.state(BY_ID["grow-root"]).code == READY
+    p.set("grow-root", "size", "500G")
+    with pytest.raises(ParamError):
+        p.resolved(BY_ID["grow-root"])
+    p.set("grow-root", "size", "60G")
+    assert "grow-root 60G" in p.commands(BY_ID["grow-root"])[0].run
+
+
+def test_helpers_are_named_by_path_and_staged(planner, tmp_path):
+    run = planner.commands(BY_ID["format-drive"])[1].run
+    assert run == f'sudo bash "$PETRA_HELPERS"/petra-disk check {planner.resolved(BY_ID["format-drive"])["disk"]}'
+    out = engine.stage_helpers(tmp_path)
+    assert (out / "petra-disk").stat().st_mode & 0o777 == 0o755
+    assert (out / "petra-restore-point.timer").stat().st_mode & 0o777 == 0o644
+
+
+def test_exported_script_carries_its_helpers(planner, tmp_path):
+    script = planner.script(["format-drive", "restore-points"])
+    assert "cat > \"$PETRA_HELPERS/petra-disk\" <<'PETRA_HELPER_END'" in script
+    assert "cat > \"$PETRA_HELPERS/petra-restore-point.timer\"" in script
+    assert "DANGER: this script contains steps that ERASE DATA" in script
+    assert "claude-desktop.sh" not in script                         # only what is used
+    # the embedded copy is byte for byte the shipped one
+    body = script.split("<<'PETRA_HELPER_END'\n", 1)[1].split("\nPETRA_HELPER_END", 1)[0]
+    assert body == (engine.HELPERS / "petra-disk").read_text().rstrip("\n")
+
+
+def test_profiles_never_hold_dangerous_steps(tmp_path, planner):
+    path = str(tmp_path / "p.toml")
+    engine.save_profile(path, ["epel", "format-drive", "grow-root"], planner.values)
+    steps, values = engine.load_profile(path)
+    assert steps == ["epel"]
+    assert not any(k.startswith(("format-drive.", "create-pool.", "grow-root.")) for k in values)
+    (tmp_path / "evil.toml").write_text('steps = ["format-drive"]\n[values]\n'
+                                        '"format-drive.confirm" = "ERASE"\n')
+    with pytest.raises(ParamError):
+        engine.load_profile(str(tmp_path / "evil.toml"))
+
+
+def test_presets_tick_only_what_applies(info):
+    p = Planner(info, "full")
+    everyday = p.preset("everyday")
+    assert "codecs" in everyday and "libreoffice" in everyday
+    assert "restore-points" in everyday                              # the 8 TB drive can hold them
+    gaming = p.preset("gaming")
+    assert "nvidia-flatpak" not in gaming                            # blocked until the driver runs
+    assert "nvidia-driver" in gaming
+    info.gpus = [system.Gpu("AMD", "Radeon")]
+    p.refresh()
+    assert "nvidia-driver" not in p.preset("gaming")
+    with pytest.raises(ParamError):
+        p.preset("nope")
+
+
+def test_recommended_never_includes_danger(planner):
+    rec = planner.recommended()
+    assert not any(BY_ID[s].destructive for s in rec)
+    assert "epel" in rec and "codecs" in rec
+
+
+def test_a_restore_point_comes_first_when_set_up(info):
+    p = Planner(info, "full")
+    steps = p.plan(["vlc"])
+    assert p.safety_first(steps) == steps                            # demo: never
+    info.demo, info.restore_points = False, True
+    p = Planner(info, "full", checker=lambda _t: False)
+    first = p.safety_first(p.plan(["vlc"]))
+    assert first[0].id == "restore-point-now" and first[1:] == p.plan(["vlc"])
+    only_user = p.plan(["no-suspend"])                               # no sudo in it
+    assert p.safety_first(only_user) == only_user
+
+
+def test_encumbered_steps_need_terms(planner):
+    need = planner.needs_terms(planner.plan(["codecs"]))
+    assert [s.id for s in need] == ["codecs"]
+    planner.accepted.add("codecs")
+    assert planner.needs_terms(planner.plan(["codecs"])) == []
+
+
+def test_inside_a_container_no_drive_is_offered(info):
+    info.in_container = True
+    assert info.erasable() == [] and info.mountable() == [] and info.pools() == []
+    assert info.root_lvm() == {}
+    assert any("container" in w for w in info.warnings())
+    p = Planner(info, "full")
+    for sid in ("format-drive", "create-pool", "mount-drive", "remove-pool", "grow-root"):
+        assert p.state(BY_ID[sid]).code == NA, sid

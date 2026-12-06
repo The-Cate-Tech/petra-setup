@@ -1,0 +1,415 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# petra-disk: the storage steps of Petra Setup, in one script you can read.
+#
+#   petra-disk check DISK                        refuse unless DISK may be erased
+#   petra-disk format DISK FS LABEL              erase DISK: GPT, one partition, FS
+#   petra-disk mount UUID MOUNTPOINT [NAME]      mount an existing filesystem at boot
+#   petra-disk mount-disk DISK MOUNTPOINT NAME   mount the partition `format` made
+#   petra-disk mount-pool VG MOUNTPOINT NAME     mount the volume `pool-create` made
+#   petra-disk forget MOUNTPOINT                 unmount, and drop it from /etc/fstab
+#   petra-disk pool-create NAME LAYOUT FS DISK...  join erased disks into one LVM volume
+#   petra-disk pool-remove VG                    take a pool apart, leaving blank disks
+#   petra-disk grow-root SIZE|all                grow / into free space in its group
+#
+# Rules it keeps (docs/STORAGE.md):
+#   * The disk holding the running system is never erased, whatever it is called. Every
+#     command that erases runs `check` on the disk immediately before, so a disk that
+#     changed since Petra Setup looked (plugged in, mounted, renamed) is refused.
+#   * /etc/fstab is copied before it is changed, a new line is tested on its own first,
+#     and if the whole file no longer parses afterwards the copy is put back.
+#   * Every mount added has `nofail`, so a missing drive never stops the computer booting.
+set -euo pipefail
+export LC_ALL=C
+
+FSTAB=/etc/fstab
+BACKUP=/etc/fstab.petra-setup.bak
+SYSTEM_MOUNTS="/ /boot /boot/efi /efi /home /usr /var /var/log /var/tmp /tmp /opt /srv /root"
+MOUNTPOINT_RE='^/mnt/[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$'
+NAME_RE='^([A-Za-z0-9][A-Za-z0-9_.-]{0,30})?$'
+LABEL_RE='^[A-Za-z0-9][A-Za-z0-9_-]{0,10}$'
+VG_RE='^[a-z][a-z0-9_]{0,15}$'
+
+# Device types that count as a whole disk. Loop devices only in the container tests.
+DISK_TYPES="disk"
+[ "${PETRA_SETUP_TEST_LOOP:-}" != 1 ] || DISK_TYPES="disk loop"
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "petra-disk changes disks and /etc/fstab: run it with sudo."
+# Inside a container the real system's mounts are invisible, so its disks look unused.
+# Only the container tests, on their own loop devices, may run here.
+in_container() {
+    [ -e /run/.containerenv ] || [ -e /.dockerenv ] || \
+        { command -v systemd-detect-virt >/dev/null && systemd-detect-virt -cq; }
+}
+if in_container && [ "${PETRA_SETUP_TEST_LOOP:-}" != 1 ]; then
+    die "this is a container: the computer's real drives can look unused from in here."
+fi
+have_systemd() { [ -d /run/systemd/system ]; }
+settle() { udevadm settle 2>/dev/null || sleep 2; }
+
+# ------------------------------------------------------------------ what a disk is
+# The whole disk DEV, given /dev/sdX or a /dev/disk/by-id/ path. Refuses anything else.
+disk_of() {
+    local dev type
+    dev=$(readlink -f -- "$1")
+    [ -b "$dev" ] || die "$1 is not a disk on this computer (any more)."
+    type=$(lsblk -dno TYPE "$dev")
+    case " $DISK_TYPES " in *" $type "*) ;; *) die "$1 is a $type, not a whole disk." ;; esac
+    printf '%s\n' "$dev"
+}
+
+# Every whole disk under the running system: whatever holds /, /boot, /home and the
+# other system mounts, and every active swap, followed down through LVM, RAID and
+# encryption to the disks themselves.
+system_disks() {
+    local m src
+    {
+        for m in $SYSTEM_MOUNTS; do
+            src=$(findmnt -nvo SOURCE --mountpoint "$m" 2>/dev/null) || continue
+            [ -b "$src" ] && lsblk -nsrpo NAME,TYPE "$src"
+        done
+        swapon --show=NAME --noheadings 2>/dev/null | while read -r src; do
+            [ -b "$src" ] && lsblk -nsrpo NAME,TYPE "$src"
+        done
+    } | disks_only | sort -u
+}
+
+# From `lsblk -nsrpo NAME,TYPE` lines, the names that are whole disks.
+disks_only() { awk -v t=" $DISK_TYPES " 'index(t, " " $2 " ") {print $1}'; }
+
+# The whole disk under DEV (a partition, a volume, or the disk itself).
+parent_disk() { lsblk -nsrpo NAME,TYPE "$1" | disks_only | head -n 1; }
+
+# The partitions of DEV, one path per line.
+parts_of() { lsblk -nrpo NAME,TYPE "$1" | awk '$2 == "part" {print $1}'; }
+
+cmd_check() {
+    local dev name model serial size
+    dev=$(disk_of "$1")
+    name=$(basename "$dev")
+    model=$(lsblk -dno MODEL "$dev" | sed 's/ *$//')
+    serial=$(lsblk -dno SERIAL "$dev" | sed 's/ *$//')
+    size=$(lsblk -dno SIZE "$dev" | tr -d ' ')
+    say "Looking at $dev: ${model:-unknown model}, $size, serial ${serial:-unknown}"
+    # captured first, never piped into grep -q: with pipefail, grep leaving early could
+    # fail the pipeline and turn "this is the system disk" into "it is not"
+    local sys swaps
+    sys=$(system_disks)
+    if grep -qxF "$dev" <<< "$sys"; then
+        die "$dev holds the running system. Petra Setup never erases it."
+    fi
+    [ "$(blockdev --getro "$dev")" = 0 ] || die "$dev is read-only."
+    [ "$(blockdev --getsize64 "$dev")" -gt 0 ] || die "$dev has no medium in it."
+    local mounted
+    mounted=$(lsblk -nrpo NAME,MOUNTPOINTS "$dev" | awk 'NF > 1 {print $1 " at " $2}')
+    [ -z "$mounted" ] || die "something on $dev is in use: $mounted. Stop mounting it first."
+    swaps=$(swapon --show=NAME --noheadings 2>/dev/null || true)
+    if grep -q "^$dev" <<< "$swaps"; then
+        die "part of $dev is in use as swap."
+    fi
+    local holders
+    holders=$(lsblk -nrpo NAME,TYPE "$dev" | awk -v d="$dev" '$1 != d && $2 != "part" {print $1 " (" $2 ")"}')
+    [ -z "$holders" ] || die "$dev is in use by: $holders."
+    local p kind
+    for p in "$dev" $(parts_of "$dev"); do
+        kind=$(blkid -p -s TYPE -o value "$p" 2>/dev/null || true)
+        case "$kind" in
+            LVM2_member) die "$p belongs to a storage pool (LVM). Take the pool apart first." ;;
+            linux_raid_member) die "$p belongs to a RAID array." ;;
+            crypto_LUKS) die "$p is an encrypted volume. Petra Setup does not erase those." ;;
+        esac
+    done
+    say "$name is not the system disk and nothing on it is in use."
+}
+
+# --------------------------------------------------------------------- partitions
+# Wipe DEV and give it a GPT table with one partition across it. Prints the partition.
+one_partition() {
+    local dev="$1" name="$2" flag="$3" p part
+    for p in $(parts_of "$dev"); do wipefs -q -a "$p" >&2; done
+    wipefs -q -a "$dev" >&2
+    # this function's output is the partition's name, so the tools' chatter goes to stderr
+    parted -s -a optimal "$dev" -- mklabel gpt mkpart "$name" 1MiB 100% >&2
+    [ -z "$flag" ] || parted -s "$dev" -- set 1 "$flag" on >&2
+    partprobe "$dev" >&2 2>/dev/null || true
+    settle
+    part=$(parts_of "$dev" | head -n 1)
+    [ -n "$part" ] && [ -b "$part" ] || die "the new partition on $dev did not appear."
+    wipefs -q -a "$part" >&2
+    printf '%s\n' "$part"
+}
+
+make_fs() {
+    local fs="$1" label="$2" target="$3"
+    case "$fs" in
+        xfs) mkfs.xfs -q -f -L "$label" "$target" ;;
+        ext4) mkfs.ext4 -q -F -L "$label" "$target" ;;
+        exfat) mkfs.exfat -L "$label" "$target" >/dev/null ;;
+        *) die "unknown filesystem $fs." ;;
+    esac
+}
+
+cmd_format() {
+    local dev fs="$2" label="$3" part flag=""
+    [[ "$label" =~ $LABEL_RE ]] || die "the label '$label' is not allowed."
+    case "$fs" in xfs|ext4) ;; exfat) flag=msftdata ;; *) die "unknown filesystem $fs." ;; esac
+    command -v "mkfs.$fs" >/dev/null || die "mkfs.$fs is missing."
+    cmd_check "$1"
+    dev=$(disk_of "$1")
+    say "Erasing $dev and writing a new partition table"
+    part=$(one_partition "$dev" "$label" "$flag")
+    say "Making $fs on $part, labelled $label"
+    make_fs "$fs" "$label" "$part"
+    say "Done: $part is $fs, UUID $(blkid -s UUID -o value "$part")"
+}
+
+# ------------------------------------------------------------------------- fstab
+fstab_has_uuid() { awk -v u="UUID=$1" '$1 == u {found=1} END {exit !found}' "$FSTAB"; }
+fstab_has_mountpoint() { awk -v m="$1" '$1 !~ /^#/ && $2 == m {found=1} END {exit !found}' "$FSTAB"; }
+# findmnt --verify ends with "Success, no errors or warnings detected" or with
+# "N parse errors, N errors, N warnings". Its exit status also counts a source that is not
+# attached right now, which is fine for a `nofail` drive, so the summary line is read.
+verify_counts() {
+    local out
+    out=$(findmnt --verify --tab-file "$1" 2>&1 || true)
+    VERIFY_OUT=$out
+    if grep -q "^Success, no errors" <<< "$out"; then echo "0 0"; return; fi
+    sed -n 's/^\([0-9]*\) parse errors*, \([0-9]*\) errors*.*/\1 \2/p' <<< "$out"
+}
+parse_errors() { verify_counts "$1" | cut -d' ' -f1; }
+
+# Test LINE on its own, keep a copy of fstab, add LINE, and put the copy back if the
+# whole file no longer parses.
+fstab_add() {
+    local line="$1" try counts
+    try=$(mktemp)
+    printf '%s\n' "$line" > "$try"
+    counts=$(verify_counts "$try")
+    rm -f "$try"
+    if [ "$counts" != "0 0" ]; then
+        printf '%s\n' "$VERIFY_OUT"
+        die "that line would not mount at boot. /etc/fstab was not changed."
+    fi
+    cp -a "$FSTAB" "$BACKUP"
+    printf '%s\n' "$line" >> "$FSTAB"
+    if [ "$(parse_errors "$FSTAB")" != 0 ]; then
+        cp -a "$BACKUP" "$FSTAB"
+        die "/etc/fstab no longer parsed, so the copy was put back."
+    fi
+    ! have_systemd || systemctl daemon-reload
+    say "Added to /etc/fstab (the old one is $BACKUP): $line"
+}
+
+# Mount the filesystem with UUID at MOUNTPOINT, now and at every boot. OWN=1 makes the
+# person who ran sudo its owner: for a filesystem just made, never for one with files.
+add_mount() {
+    local uuid="$1" mp="$2" name="$3" own="$4" dev fs type opts pass=0 uid gid
+    [[ "$mp" =~ $MOUNTPOINT_RE ]] || die "mount points live under /mnt: '$mp' is not allowed."
+    [[ "$name" =~ $NAME_RE ]] || die "the name '$name' is not allowed."
+    [[ "$uuid" =~ ^[A-Za-z0-9-]+$ ]] || die "'$uuid' is not a filesystem UUID."
+    dev=$(blkid -U "$uuid" 2>/dev/null) || die "no filesystem with UUID $uuid is attached."
+    local sys parent
+    sys=$(system_disks)
+    parent=$(parent_disk "$dev")
+    [ -n "$parent" ] || die "could not tell which disk $dev is on."
+    if grep -qxF "$parent" <<< "$sys"; then
+        die "$dev is on the system disk; its mounts are the installer's business."
+    fi
+    fstab_has_uuid "$uuid" && die "/etc/fstab already has this filesystem."
+    fstab_has_mountpoint "$mp" && die "/etc/fstab already mounts something at $mp."
+    mountpoint -q "$mp" 2>/dev/null && die "something is already mounted at $mp."
+    if [ -e "$mp" ] && [ -n "$(ls -A "$mp" 2>/dev/null)" ]; then
+        die "$mp is not empty; mounting over it would hide what is there."
+    fi
+    uid=${SUDO_UID:-0}
+    gid=${SUDO_GID:-0}
+    fs=$(blkid -s TYPE -o value "$dev")
+    type=$fs
+    opts="defaults,nofail,x-systemd.device-timeout=10s,x-gvfs-show"
+    case "$fs" in
+        xfs|btrfs) ;;
+        ext4) pass=2 ;;
+        exfat|vfat) opts="$opts,uid=$uid,gid=$gid,umask=022" ;;
+        ntfs) type=ntfs-3g
+              command -v ntfs-3g >/dev/null || die "NTFS needs ntfs-3g: sudo dnf install ntfs-3g"
+              opts="$opts,uid=$uid,gid=$gid,umask=022,windows_names" ;;
+        *) die "Petra Setup does not mount $fs filesystems." ;;
+    esac
+    [ -z "$name" ] || opts="$opts,x-gvfs-name=$name"
+    mkdir -p "$mp"
+    fstab_add "UUID=$uuid $mp $type $opts 0 $pass"
+    mount "$mp"
+    if [ "$own" = 1 ] && [ "$uid" != 0 ]; then
+        case "$fs" in
+            xfs|ext4|btrfs) chown "$uid:$gid" "$mp"
+                            say "Made $(id -nu "$uid" 2>/dev/null || echo "$uid") its owner" ;;
+        esac
+    fi
+    if command -v restorecon >/dev/null && [ "$own" = 1 ]; then restorecon "$mp" || true; fi
+    findmnt "$mp"
+}
+
+cmd_mount() { add_mount "$1" "$2" "${3:-}" 0; }
+
+cmd_mount_disk() {
+    local dev part
+    dev=$(disk_of "$1")
+    part=$(parts_of "$dev" | head -n 1)
+    [ -n "$part" ] || die "$dev has no partition to mount."
+    add_mount "$(blkid -s UUID -o value "$part")" "$2" "$3" 1
+}
+
+cmd_mount_pool() {
+    [[ "$1" =~ $VG_RE ]] || die "'$1' is not a pool name."
+    local dev="/dev/$1/data"
+    [ -b "$dev" ] || die "the pool $1 has no volume called data."
+    add_mount "$(blkid -s UUID -o value "$dev")" "$2" "$3" 1
+}
+
+cmd_forget() {
+    local mp="$1" m esc
+    for m in $SYSTEM_MOUNTS; do
+        [ "$mp" != "$m" ] || die "$mp belongs to the system. Petra Setup never removes it."
+    done
+    [[ "$mp" == /* ]] || die "'$mp' is not a mount point."
+    esc=${mp// /\\040}
+    fstab_has_mountpoint "$esc" || die "/etc/fstab has nothing mounted at $mp."
+    if mountpoint -q "$mp"; then
+        if ! umount "$mp"; then
+            fuser -vm "$mp" 2>&1 || true
+            die "$mp is in use by the programs above. Close them and try again."
+        fi
+        say "Unmounted $mp"
+    fi
+    cp -a "$FSTAB" "$BACKUP"
+    awk -v m="$esc" '/^[[:space:]]*(#|$)/ {print; next} $2 == m {next} {print}' \
+        "$BACKUP" > "$FSTAB.petra-setup.new"
+    chmod --reference="$BACKUP" "$FSTAB.petra-setup.new"
+    mv -f "$FSTAB.petra-setup.new" "$FSTAB"
+    command -v restorecon >/dev/null && restorecon "$FSTAB" || true
+    if [ "$(parse_errors "$FSTAB")" != 0 ]; then
+        cp -a "$BACKUP" "$FSTAB"
+        die "/etc/fstab no longer parsed, so the copy was put back."
+    fi
+    ! have_systemd || systemctl daemon-reload
+    rmdir "$mp" 2>/dev/null || true
+    say "Removed $mp from /etc/fstab (the old one is $BACKUP). The drive's files are untouched."
+}
+
+# ------------------------------------------------------------------------- pools
+cmd_pool_create() {
+    local vg="$1" layout="$2" fs="$3" dev part n
+    shift 3
+    [[ "$vg" =~ $VG_RE ]] || die "'$vg' is not allowed as a pool name."
+    case "$fs" in xfs|ext4) ;; *) die "a pool holds XFS or ext4." ;; esac
+    n=$#
+    [ "$n" -ge 2 ] || die "a pool needs at least two drives."
+    case "$layout" in
+        span|stripe) ;;
+        mirror) [ "$n" -eq 2 ] || die "a mirror is exactly two drives." ;;
+        *) die "unknown layout $layout." ;;
+    esac
+    vgs "$vg" >/dev/null 2>&1 && die "a volume group called $vg already exists."
+    local -a disks=() pvs=()
+    for d in "$@"; do disks+=("$(disk_of "$d")"); done
+    [ "$(printf '%s\n' "${disks[@]}" | sort -u | wc -l)" -eq "$n" ] || die "a drive was picked twice."
+    for dev in "${disks[@]}"; do cmd_check "$dev"; done
+    for dev in "${disks[@]}"; do
+        say "Erasing $dev and giving it one LVM partition"
+        part=$(one_partition "$dev" "$vg" lvm)
+        pvs+=("$part")
+    done
+    pvcreate -q -ff -y "${pvs[@]}"
+    vgcreate -q "$vg" "${pvs[@]}"
+    case "$layout" in
+        span) lvcreate -q -y -n data -l 100%FREE "$vg" ;;
+        stripe) lvcreate -q -y -n data -i "$n" -I 64k -l 100%FREE "$vg" ;;
+        mirror) lvcreate -q -y -n data --type raid1 -m 1 -l 100%FREE "$vg" ;;
+    esac
+    say "Making $fs on /dev/$vg/data"
+    make_fs "$fs" "$vg" "/dev/$vg/data"
+    lvs -o lv_name,vg_name,lv_size,segtype,devices "$vg"
+}
+
+cmd_pool_remove() {
+    local vg="$1" root_vg lv dev uuid pv disk others
+    [[ "$vg" =~ ^[A-Za-z0-9_.+-]+$ ]] || die "'$vg' is not a pool name."
+    vgs "$vg" >/dev/null 2>&1 || die "there is no volume group called $vg."
+    for m in $SYSTEM_MOUNTS; do
+        dev=$(findmnt -nvo SOURCE --mountpoint "$m" 2>/dev/null) || continue
+        root_vg=$(lvs --noheadings -o vg_name "$dev" 2>/dev/null | tr -d ' ') || true
+        [ "$root_vg" != "$vg" ] || die "$vg holds $m. Petra Setup never removes the system."
+    done
+    for lv in $(lvs --noheadings -o lv_name "$vg" | tr -d ' '); do
+        dev="/dev/$vg/$lv"
+        if findmnt -rno TARGET --source "$dev" >/dev/null 2>&1 || \
+           findmnt -rno TARGET --source "/dev/mapper/${vg//-/--}-${lv//-/--}" >/dev/null 2>&1; then
+            die "$dev is mounted. Use 'Stop mounting a drive' first."
+        fi
+        uuid=$(blkid -s UUID -o value "$dev" 2>/dev/null || true)
+        if [ -n "$uuid" ] && fstab_has_uuid "$uuid"; then
+            cp -a "$FSTAB" "$BACKUP"
+            awk -v u="UUID=$uuid" '$1 != u' "$BACKUP" > "$FSTAB.petra-setup.new"
+            chmod --reference="$BACKUP" "$FSTAB.petra-setup.new"
+            mv -f "$FSTAB.petra-setup.new" "$FSTAB"
+            say "Removed its line from /etc/fstab (the old one is $BACKUP)"
+        fi
+    done
+    ! have_systemd || systemctl daemon-reload
+    mapfile -t pvlist < <(pvs --noheadings -o pv_name -S "vg_name=$vg" | tr -d ' ')
+    vgchange -q -an "$vg"
+    lvremove -q -y "$vg"
+    vgremove -q -y "$vg"
+    for pv in "${pvlist[@]}"; do
+        pvremove -q -y "$pv"
+        wipefs -q -a "$pv"
+        disk=$(parent_disk "$pv")
+        others=$(parts_of "$disk" | grep -vxF "$pv" || true)
+        if [ "$disk" != "$pv" ] && [ -z "$others" ]; then
+            wipefs -q -a "$disk"
+            say "$disk is blank again"
+        fi
+    done
+    say "The pool $vg is gone."
+}
+
+# ------------------------------------------------------------------- grow the root
+cmd_grow_root() {
+    local size="$1" src vg lv fs free
+    src=$(findmnt -nvo SOURCE --mountpoint /)
+    fs=$(findmnt -nvo FSTYPE --mountpoint /)
+    case "$fs" in xfs|ext4) ;; *) die "/ is $fs; only XFS and ext4 are grown here." ;; esac
+    read -r vg lv < <(lvs --noheadings -o vg_name,lv_name "$src" 2>/dev/null) \
+        || die "/ is not an LVM volume."
+    free=$(vgs --noheadings --units b --nosuffix -o vg_free "$vg" | tr -d ' ')
+    [ "$free" -ge 1073741824 ] || die "the volume group $vg has less than 1 GiB free."
+    say "/ is $vg/$lv ($fs). Free in $vg: $((free / 1073741824)) GiB"
+    df -h /
+    vgcfgbackup -q "$vg" >/dev/null
+    if [ "$size" = all ]; then
+        lvextend -r -l +100%FREE "$vg/$lv"
+    else
+        [[ "$size" =~ ^[0-9]+(\.[0-9]{1,2})?[GT]$ ]] || die "'$size' is not a size."
+        lvextend -r -L "+$size" "$vg/$lv"
+    fi
+    df -h /
+    say "Done. / has grown; nothing else changed."
+}
+
+case "${1:-}" in
+    check) [ $# -eq 2 ] || die "usage: check DISK"; cmd_check "$2" ;;
+    format) [ $# -eq 4 ] || die "usage: format DISK FS LABEL"; cmd_format "$2" "$3" "$4" ;;
+    mount) [ $# -ge 3 ] || die "usage: mount UUID MOUNTPOINT [NAME]"; cmd_mount "$2" "$3" "${4:-}" ;;
+    mount-disk) [ $# -eq 4 ] || die "usage: mount-disk DISK MOUNTPOINT NAME"; cmd_mount_disk "$2" "$3" "$4" ;;
+    mount-pool) [ $# -eq 4 ] || die "usage: mount-pool VG MOUNTPOINT NAME"; cmd_mount_pool "$2" "$3" "$4" ;;
+    forget) [ $# -eq 2 ] || die "usage: forget MOUNTPOINT"; cmd_forget "$2" ;;
+    pool-create) [ $# -ge 6 ] || die "usage: pool-create NAME LAYOUT FS DISK DISK..."
+                 shift; cmd_pool_create "$@" ;;
+    pool-remove) [ $# -eq 2 ] || die "usage: pool-remove VG"; cmd_pool_remove "$2" ;;
+    grow-root) [ $# -eq 2 ] || die "usage: grow-root SIZE|all"; cmd_grow_root "$2" ;;
+    *) sed -n '5,15p' "$0"; exit 2 ;;
+esac

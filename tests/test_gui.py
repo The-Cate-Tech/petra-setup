@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+"""The window, driven without a screen. Demo mode: nothing can run."""
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+
+def settle(ms=300):
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+@pytest.fixture
+def window(monkeypatch):
+    monkeypatch.setenv("PETRA_SETUP_DEMO", "1")
+    from petra_setup import edition, gui, theme
+    monkeypatch.setattr(edition, "BUILT", "full")   # whichever edition this copy was built as
+    app = QApplication.instance() or QApplication([])
+    app.setStyleSheet(theme.stylesheet(str(gui.DATA)))
+    w = gui.Window()
+    w.show()
+    for _ in range(40):
+        settle(100)
+        if not w._first_states:
+            break
+    yield w
+    w.close()
+
+
+def test_opens_with_recommended_steps_ticked_and_runs_off_in_demo(window):
+    assert set(window.selected()) == {
+        "hostname", "update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "drive-tools",
+        "restore-points", "codecs", "tray-icons", "gnome-tweaks", "archives",
+        "appimage-support", "flatseal", "libreoffice"}
+    assert not window.go.isEnabled() and window.preview.isEnabled()
+    assert window.cards["nvidia-flatpak"].state.code == "blocked"
+    assert not window.cards["nvidia-flatpak"].tick.isEnabled()
+
+
+def test_preview_stops_for_a_missing_value_then_walks_the_plan(window):
+    window.start(preview=True)
+    assert not window.running and "Name is needed" in window.status.text()
+    assert window.cards["hostname"].detail.isVisible()
+    window.cards["hostname"].fields["hostname"].setText("petra")
+    window.cards["hostname"].set_value("hostname", "petra")
+    window.clear_ticks()
+    window.cards["hostname"].tick.setChecked(True)
+    window.cards["nvidia-driver"].tick.setChecked(True)
+    window.start(preview=True)
+    for _ in range(40):
+        settle(100)
+        if not window.running:
+            break
+    text = window.term.toPlainText()
+    assert "sudo hostnamectl set-hostname petra" in text
+    assert text.index("epel-release") < text.index("kernel-devel-matched") < text.index("nvidia-open")
+    assert "Preview finished: nothing was changed." in text
+    assert window.session.proc is None            # a preview never starts a shell
+
+
+def test_carriage_return_redraws_a_line(window):
+    window.term.clear()
+    window.write("10%\r50%\r100%\ndone\n")
+    assert window.term.toPlainText() == "100%\ndone\n"
+
+
+def test_addons_edition_shows_only_its_steps(monkeypatch):
+    monkeypatch.setenv("PETRA_SETUP_DEMO", "1")
+    from petra_setup import catalog, edition, gui
+    monkeypatch.setattr(edition, "BUILT", "addons")
+    QApplication.instance() or QApplication([])
+    w = gui.Window()
+    assert set(w.cards) == {s.id for s in catalog.for_edition("addons")}
+    assert "format-drive" not in w.cards and "tailscale" not in w.cards
+    assert [b.text() for b in w.nav_buttons] == [
+        "This computer", "Start here", "Software sources", "Graphics", "Codecs and media",
+        "Desktop comfort", "Apps", "Browsers", "Developer tools", "Gaming", "Drives",
+        "Your restore points"]
+    w.close()
+
+
+def test_a_step_that_erases_opens_its_warning_and_wants_the_word(window):
+    card = window.cards["format-drive"]
+    assert not card.tick.isChecked()                              # never ticked for anyone
+    card.tick.setChecked(True)
+    assert not card.detail.isHidden()                             # its warning is shown
+    disks = card.fields["disk"]
+    labels = [disks.itemText(i) for i in range(disks.count())]
+    assert not any("SN530" in text for text in labels)            # the system drive
+    assert any("CT1000MX500" in text for text in labels)
+    disks.setCurrentIndex(1)
+    card.fields["label"].setText("Fast")
+    card.set_value("label", "Fast")
+    card.fields["mountpoint"].setText("/mnt/fast")
+    card.set_value("mountpoint", "/mnt/fast")
+    assert card.state.code == "input"
+    card.fields["confirm"].setText("erase")
+    assert card.state.code == "input"
+    card.fields["confirm"].setText("ERASE")
+    assert card.state.code == "ready"
+    assert "petra-disk check" in card.code.text()
+
+
+def test_combining_drives_offers_a_checkbox_per_drive(window):
+    from PySide6.QtWidgets import QCheckBox
+    card = window.cards["create-pool"]
+    card.toggle(True)
+    boxes = card.fields["disks"].findChildren(QCheckBox)
+    assert len(boxes) == 3                                        # two SSDs and the USB stick
+    boxes[0].setChecked(True)
+    boxes[1].setChecked(True)
+    assert len(window.planner.values["create-pool.disks"].split()) == 2
+
+
+def test_presets_tick_without_erasing(window):
+    window.clear_ticks()
+    window.tick_preset("server", "Home media server")
+    assert set(window.selected()) == {"no-suspend", "tailscale", "jellyfin", "jellyfin-access",
+                                      "jellyfin-service", "jellyfin-firewall"}
+    for key in ("everyday", "gaming", "privacy", "developer"):
+        window.tick_preset(key, key)
+    assert not any(window.cards[s].step.destructive for s in window.selected())
+
+
+def test_restore_points_page_explains_itself(window):
+    window.select_page(len(window.nav_buttons) - 1)
+    text = " ".join(w.text() for w in window.pages.currentWidget().findChildren(
+        type(window.status)))
+    assert "Not set up on this computer" in text
+    assert "petra-restore-point restore --from" in text
+
+
+def test_password_box_prints_only_what_was_typed(monkeypatch, capsys):
+    from PySide6.QtWidgets import QDialog, QLineEdit
+
+    from petra_setup import askpass
+    QApplication.instance() or QApplication([])
+    monkeypatch.setattr(QDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(QLineEdit, "text", lambda self: "s3cret word")
+    monkeypatch.setattr("sys.argv", ["askpass", "[sudo] password for someone: "])
+    askpass.main()
+    assert capsys.readouterr().out == "s3cret word\n"
+    monkeypatch.setattr(QDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
+    with pytest.raises(SystemExit) as stop:
+        askpass.main()
+    assert stop.value.code == 1 and capsys.readouterr().out == ""

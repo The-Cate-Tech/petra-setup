@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# petra-restore-point: restore points for Rocky Linux, the way Timeshift makes them in
+# rsync mode. Part of Petra Setup; docs/RESTORE-POINTS.md explains it in full.
+#
+#   petra-restore-point configure DEST KEEP system|all   check DEST, write the settings
+#   petra-restore-point create [--auto] [COMMENT]          take one now
+#   petra-restore-point list [--json]                      show them, newest first
+#   petra-restore-point delete NAME                        remove one
+#   petra-restore-point restore-file NAME PATH [--to DIR]  copy something back out
+#   petra-restore-point restore --from SNAPSHOT --to ROOT  a whole system, from a live USB
+#
+# Each restore point is a folder that looks like a full copy of the system. A file that
+# did not change since the restore point before is a hard link to it, so it takes no new
+# space: only what changed is copied. Owners, permissions, ACLs, SELinux labels and hard
+# links all come along (rsync -aAXH), which is why the drive must be XFS, ext4 or Btrfs.
+set -euo pipefail
+export LC_ALL=C
+
+CONF=/etc/petra-restore-point.conf
+LOCK=/run/petra-restore-point.lock
+ME=$(readlink -f -- "$0")
+NAME_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'
+MIN_FREE_GB=${MIN_FREE_GB:-10}
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "restore points hold a copy of the whole system: run with sudo."
+
+# What a restore point leaves out of the system: things rebuilt at every boot, caches
+# that refill themselves, other drives, and container and VM storage, which is large and
+# belongs in a backup of its own.
+ROOT_EXCLUDES=(
+    /dev/ /proc/ /sys/ /run/ /tmp/ /var/tmp/ /mnt/ /media/ /lost+found /swapfile
+    /var/cache/dnf/ /var/cache/PackageKit/ /var/cache/libdnf5/ /var/lib/snapd/cache/
+    /var/lib/docker/ /var/lib/containers/ /var/lib/libvirt/images/
+    /root/.cache/ /.autorelabel
+)
+# ...and out of personal files, when they are included: caches, the bin, and games,
+# which Steam downloads again by itself.
+HOME_EXCLUDES=(
+    '/*/.cache/' '/*/.local/share/Trash/' '/*/.var/app/*/cache/'
+    '/*/.local/share/Steam/steamapps/'
+    '/*/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/'
+    '/*/.local/share/containers/'
+)
+
+load_conf() {
+    [ -r "$CONF" ] || die "restore points are not set up: run Petra Setup's 'Restore points' step."
+    # shellcheck source=/dev/null
+    . "$CONF"
+    : "${DEST:?}" "${KEEP:?}" "${INCLUDE:?}"
+    REPO="$DEST/petra-restore-points/$(cat /etc/machine-id)"
+}
+
+# Refuse to write anywhere but a mounted drive other than the system's: if the drive is
+# not plugged in, /mnt/x is just a folder on /, and filling it would fill the system.
+dest_ready() {
+    mountpoint -q "$DEST" || die "$DEST is not mounted. Is the drive connected?"
+    [ "$(stat -c %d "$DEST")" != "$(stat -c %d /)" ] || die "$DEST is on the system volume."
+    case "$(findmnt -nvo FSTYPE --mountpoint "$DEST")" in
+        xfs|ext4|btrfs) ;;
+        *) die "$DEST must be XFS, ext4 or Btrfs, which keep owners, links and labels." ;;
+    esac
+}
+
+# The separate filesystems a restore point copies, as "name source" lines.
+sources() {
+    echo "root /"
+    if mountpoint -q /boot; then echo "boot /boot"; fi
+    if mountpoint -q /boot/efi; then echo "efi /boot/efi"; fi
+    if [ "$INCLUDE" = all ] && mountpoint -q /home; then echo "home /home"; fi
+}
+
+newest() { find "$REPO" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended \
+               -regex ".*/[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}" \
+               -printf '%f\n' 2>/dev/null | sort -r; }
+
+free_gb() { df -P --block-size=1G "$DEST" | awk 'NR == 2 {print $4}'; }
+
+info_value() { sed -n "s/^$2=//p" "$REPO/$1/info" 2>/dev/null | head -n 1; }
+
+prune() {
+    local n=0 name
+    for name in $(newest); do
+        [ "$(info_value "$name" kind)" = auto ] || continue
+        n=$((n + 1))
+        if [ "$n" -gt "$KEEP" ]; then
+            say "Removing the old restore point $name (keeping the newest $KEEP)"
+            rm -rf --one-file-system "${REPO:?}/$name"
+        fi
+    done
+}
+
+cmd_configure() {
+    local dest="$1" keep="$2" include="$3" probe
+    [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -ge 1 ] && [ "$keep" -le 60 ] || die "keep 1 to 60."
+    case "$include" in system|all) ;; *) die "include is 'system' or 'all'." ;; esac
+    DEST="$dest" INCLUDE="$include"
+    dest_ready
+    probe=$(mktemp -d "$DEST/.petra-probe.XXXXXX")
+    touch "$probe/a" && ln "$probe/a" "$probe/b" && chown 1:1 "$probe/a" \
+        && [ "$(stat -c %h "$probe/a")" = 2 ] || { rm -rf "$probe"; die "$DEST cannot hold hard links and owners."; }
+    rm -rf "$probe"
+    mkdir -p "$DEST/petra-restore-points"
+    chmod 700 "$DEST/petra-restore-points"
+    { echo "# Written by Petra Setup. Change it by running the 'Restore points' step again."
+      printf 'DEST=%q\nKEEP=%q\nINCLUDE=%q\n' "$dest" "$keep" "$include"; } > "$CONF"
+    chmod 644 "$CONF"
+    # a copy of this script beside the restore points, for the live USB
+    install -m 755 "$ME" "$DEST/petra-restore-points/petra-restore-point"
+    cat > "$DEST/petra-restore-points/README.txt" <<'TEXT'
+Restore points made by Petra Setup (petra-restore-point). One folder per computer,
+named after its /etc/machine-id; inside, one folder per restore point.
+
+To put a whole system back, start the computer from the Rocky Linux live USB and
+follow docs/RESTORE-POINTS.md, or run, as root:
+
+    bash petra-restore-point restore --from THIS_FOLDER/MACHINE/NAME --to /mnt/sysroot
+
+after mounting the system's volumes at /mnt/sysroot (and /mnt/sysroot/boot,
+/mnt/sysroot/boot/efi). The README in the documentation shows every command.
+TEXT
+    say "Restore points will be kept on $dest, the newest $keep automatic ones, $include."
+}
+
+cmd_create() {
+    local kind=manual comment="" name dir tmp prev src part
+    if [ "${1:-}" = --auto ]; then kind=auto; shift; fi
+    comment="${*:-}"
+    load_conf
+    dest_ready
+    exec 9> "$LOCK"
+    flock -n 9 || die "another restore point is being taken right now."
+    mkdir -p "$REPO"
+    chmod 700 "$DEST/petra-restore-points" "$REPO"
+    if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
+        KEEP=1 prune
+        [ "$(free_gb)" -ge "$MIN_FREE_GB" ] || die "$DEST has less than ${MIN_FREE_GB} GB free."
+    fi
+    name=$(date +%Y-%m-%d_%H-%M-%S)
+    dir="$REPO/$name"
+    tmp="$REPO/.$name.partial"
+    prev=$(newest | head -n 1)
+    rm -rf "$REPO"/.*.partial
+    mkdir -p "$tmp"
+    say "Taking restore point $name${comment:+ ($comment)}${prev:+, against $prev}"
+    while read -r part src; do
+        local -a args=(-aAXHx --numeric-ids --delete)
+        if [ -n "$prev" ] && [ -d "$REPO/$prev/$part" ]; then args+=(--link-dest="$REPO/$prev/$part"); fi
+        case "$part" in
+            root) for e in "${ROOT_EXCLUDES[@]}"; do args+=(--exclude="$e"); done
+                  [ "$INCLUDE" = all ] || args+=(--exclude=/home/)
+                  args+=(--exclude="$DEST/") ;;
+            home) for e in "${HOME_EXCLUDES[@]}"; do args+=(--exclude="$e"); done ;;
+        esac
+        say "  copying $src"
+        mkdir -p "$tmp/$part"
+        rc=0
+        rsync "${args[@]}" "$src/" "$tmp/$part/" || rc=$?
+        # 24: files vanished while being copied (a log rotated, say): normal on a live system
+        [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ] || { rm -rf "$tmp"; die "rsync stopped (exit $rc)."; }
+    done < <(sources)
+    {
+        echo "name=$name"
+        echo "kind=$kind"
+        echo "comment=${comment//$'\n'/ }"
+        echo "host=$(hostname)"
+        echo "kernel=$(uname -r)"
+        echo "include=$INCLUDE"
+        echo "parts=$(sources | cut -d' ' -f1 | tr '\n' ' ')"
+    } > "$tmp/info"
+    mv "$tmp" "$dir"
+    prune
+    say "Restore point $name taken. $(free_gb) GB free on $DEST."
+}
+
+cmd_list() {
+    load_conf
+    local json=0 name first=1
+    [ "${1:-}" != --json ] || json=1
+    if ! mountpoint -q "$DEST"; then
+        [ "$json" = 0 ] || { echo '{"error": "not-mounted", "restore_points": []}'; return; }
+        die "$DEST is not mounted, so its restore points cannot be read."
+    fi
+    if [ "$json" = 1 ]; then
+        printf '{"dest": "%s", "keep": %s, "include": "%s", "free_gb": %s, "restore_points": [' \
+            "$DEST" "$KEEP" "$INCLUDE" "$(free_gb)"
+        for name in $(newest); do
+            [ "$first" = 1 ] || printf ','
+            first=0
+            printf '{"name": "%s", "kind": "%s", "comment": "%s", "kernel": "%s"}' "$name" \
+                "$(info_value "$name" kind)" \
+                "$(info_value "$name" comment | sed 's/\\/\\\\/g; s/"/\\"/g')" \
+                "$(info_value "$name" kernel)"
+        done
+        echo ']}'
+        return
+    fi
+    echo "Restore points on $DEST (newest $KEEP automatic ones kept, $INCLUDE), $(free_gb) GB free:"
+    for name in $(newest); do
+        printf '  %s  %-6s  %s\n' "$name" "$(info_value "$name" kind)" "$(info_value "$name" comment)"
+    done
+}
+
+cmd_delete() {
+    [[ "$1" =~ $NAME_RE ]] || die "'$1' is not the name of a restore point."
+    load_conf
+    dest_ready
+    [ -d "$REPO/$1" ] || die "there is no restore point $1."
+    rm -rf --one-file-system "${REPO:?}/$1"
+    say "Removed restore point $1."
+}
+
+cmd_restore_file() {
+    local name="$1" path="$2" to="" part rel src owner
+    shift 2
+    if [ "${1:-}" = --to ]; then to="$2"; fi
+    [[ "$name" =~ $NAME_RE ]] || die "'$name' is not the name of a restore point."
+    [[ "$path" == /* ]] || die "give the full path, starting with /."
+    case "/$path/" in */../*|*/./*) die "the path may not contain . or .. parts." ;; esac
+    load_conf
+    dest_ready
+    [ -d "$REPO/$name" ] || die "there is no restore point $name."
+    # which part of the restore point holds it
+    part=root; rel="$path"
+    if [[ "$path" == /home/* ]] && [ -d "$REPO/$name/home" ]; then part=home; rel="${path#/home}"
+    elif [[ "$path" == /boot/efi/* ]] && [ -d "$REPO/$name/efi" ]; then part=efi; rel="${path#/boot/efi}"
+    elif [[ "$path" == /boot/* ]] && [ -d "$REPO/$name/boot" ]; then part=boot; rel="${path#/boot}"
+    fi
+    src="$REPO/$name/$part$rel"
+    [ -e "$src" ] || [ -L "$src" ] || die "$path is not in restore point $name."
+    if [ -z "$to" ]; then
+        owner=${SUDO_USER:-root}
+        to="$(getent passwd "$owner" | cut -d: -f6)/Restored/$name"
+    fi
+    mkdir -p "$to$(dirname "$path")"
+    rsync -aAXH "$src" "$to$(dirname "$path")/"
+    # restored into someone's home: make it theirs, or they could not open it
+    if [ -n "${SUDO_UID:-}" ] && [[ "$to" == "$(getent passwd "${SUDO_USER:-}" | cut -d: -f6)"/* ]]; then
+        chown -R "$SUDO_UID:$SUDO_GID" "$(getent passwd "$SUDO_USER" | cut -d: -f6)/Restored"
+        command -v restorecon >/dev/null && restorecon -R "$to" || true
+    fi
+    say "Copied $path from $name to $to$path"
+}
+
+# A whole system back, from the live USB. ROOT is where the system's / is mounted, with
+# its /boot and /boot/efi mounted inside it. Files left out of restore points (see the
+# lists at the top) are left alone on ROOT, not deleted.
+cmd_restore() {
+    local from="" to="" part target
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --from) from="$2"; shift 2 ;;
+            --to) to="$2"; shift 2 ;;
+            *) die "usage: restore --from SNAPSHOT_FOLDER --to ROOT" ;;
+        esac
+    done
+    [ -f "$from/info" ] && [ -d "$from/root" ] || die "$from is not a restore point."
+    [ -n "$to" ] && [ "$to" != / ] || die "--to must be where the system is mounted, not /."
+    mountpoint -q "$to" || die "$to is not mounted. Mount the system's / there first."
+    [ -e "$to/etc/os-release" ] || die "$to does not look like a system's / (no etc/os-release)."
+    for part in boot efi; do
+        target="$to/boot"; [ "$part" = boot ] || target="$to/boot/efi"
+        if [ -d "$from/$part" ] && ! mountpoint -q "$target"; then
+            die "$target is not mounted. Mount the system's ${target#"$to"} there first."
+        fi
+    done
+    say "Putting $(sed -n 's/^name=//p' "$from/info") back onto $to"
+    local -a args=(-aAXHx --numeric-ids --delete)
+    for e in "${ROOT_EXCLUDES[@]}"; do args+=(--exclude="$e"); done
+    grep -q '^include=all' "$from/info" || args+=(--exclude=/home/)
+    rsync "${args[@]}" "$from/root/" "$to/"
+    [ ! -d "$from/boot" ] || rsync -aAXHx --numeric-ids --delete "$from/boot/" "$to/boot/"
+    [ ! -d "$from/efi" ] || rsync -aAXHx --numeric-ids --delete "$from/efi/" "$to/boot/efi/"
+    if [ -d "$from/home" ] && mountpoint -q "$to/home"; then
+        local -a home=(-aAXHx --numeric-ids --delete)
+        for e in "${HOME_EXCLUDES[@]}"; do home+=(--exclude="$e"); done
+        rsync "${home[@]}" "$from/home/" "$to/home/"
+    fi
+    touch "$to/.autorelabel"
+    sync
+    say "Done. The first start relabels files for SELinux, which takes a few minutes."
+}
+
+case "${1:-}" in
+    configure) [ $# -eq 4 ] || die "usage: configure DEST KEEP system|all"; cmd_configure "$2" "$3" "$4" ;;
+    create) shift; cmd_create "$@" ;;
+    list) shift; cmd_list "$@" ;;
+    delete) [ $# -eq 2 ] || die "usage: delete NAME"; cmd_delete "$2" ;;
+    restore-file) [ $# -ge 3 ] || die "usage: restore-file NAME PATH [--to DIR]"; shift; cmd_restore_file "$@" ;;
+    restore) shift; cmd_restore "$@" ;;
+    *) sed -n '5,13p' "$0"; exit 2 ;;
+esac

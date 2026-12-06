@@ -1,0 +1,9 @@
+[Unit]
+Description=Take a Petra Setup restore point
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/petra-restore-point create --auto Daily
+Nice=19
+IOSchedulingClass=idle

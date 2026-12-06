@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Petra Setup
+GenericName=After-install setup
+Comment=The steps after a fresh Rocky Linux install, each shown before it runs (by Cate-Tech)
+Exec=petra-setup
+Icon=petra-setup
+Terminal=false
+Categories=System;Settings;
+Keywords=setup;install;NVIDIA;driver;Steam;Flatpak;Tailscale;Jellyfin;Rocky;Petra;
+StartupNotify=true
+StartupWMClass=petra-setup

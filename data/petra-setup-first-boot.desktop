@@ -1,0 +1,10 @@
+# Put this file in /etc/xdg/autostart to open Petra Setup once, at a person's first login.
+# It does nothing after the window has been closed once (docs/FIRST-LOGIN.md).
+[Desktop Entry]
+Type=Application
+Name=Petra Setup (first login)
+Exec=petra-setup --first-boot
+Icon=petra-setup
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

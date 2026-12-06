@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run Petra Setup straight from this folder, nothing installed. Text mode needs only
+# python3; the window also needs PySide6 (./install.sh sets that up for you).
+here=$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m petra_setup "$@"

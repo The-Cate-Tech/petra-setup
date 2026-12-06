@@ -1,0 +1,93 @@
+# Changelog
+
+## 0.2.0 (2026-12-06)
+
+Petra Setup is now a tool for anyone making Rocky Linux 10 with GNOME desktop-ready, not
+the first-boot screen of a derivative (docs/DECISIONS.md, D-01). 30 steps became 63, in
+13 groups. Every decision is recorded and numbered in docs/DECISIONS.md.
+
+**Software sources, each optional.** RPM Fusion free, nonfree and tainted; ELRepo; Snap;
+plus EPEL, CRB and Flathub as before. Release packages Rocky ships in its own `extras`
+repository are installed from there; RPM Fusion nonfree is fetched, its embedded key
+checked and its signature verified before installing, instead of RPM Fusion's own
+`--nogpgcheck` instruction.
+
+**Vendor repositories, each key pinned.** Google Chrome, Brave, Visual Studio Code,
+Docker Engine, Claude Code; LibreWolf, NVIDIA and Tailscale moved to the same pattern.
+A key download that holds any key not recorded is refused. Repository files are written
+from the catalog, never downloaded. Tailscale's key is now pinned (it was trusted on
+first use in 0.1).
+
+**Desktop-ready steps.** Codecs (full FFmpeg and GStreamer plugins), DVDs, VLC, hardware
+video decoding on NVIDIA and Intel, tray icons, GNOME Tweaks with minimise and maximise,
+archives (7z, RAR), AppImage support and Gear Lever, LibreOffice (Red Hat removed it from
+Enterprise Linux 10), Lumo, Distrobox.
+
+**The Claude app** on Rocky, from Anthropic's signed Debian repository, checked the way
+apt would and unpacked into /opt (marked as not supported by Anthropic). **Phosphor**,
+the newest release, checked against its published checksums.
+
+**Storage became a guarded disk manager.** Format a drive (XFS, ext4, exFAT), mount a
+drive with files on it (now including NTFS and exFAT), stop mounting a drive, combine
+drives into an LVM pool (spanned, striped, mirror), take a pool apart, and grow `/` into
+free space beside it. The system drive is never offered for erasing; every erase needs a
+typed word and a last-look dialog, and the drive is checked again immediately before.
+All of it runs through one reviewed script, `helpers/petra-disk`, which the window shows.
+Disk work is refused inside containers.
+
+**Restore points**, Timeshift's idea rebuilt with rsync and hard links (Timeshift is not
+available for Rocky 10): daily, before every run, single files back from the window, a
+whole system back from the live USB.
+
+**Patent-encumbered software** is told apart from non-free software and asks for its own
+acceptance, worded for what it is.
+
+**Presets**: Everyday desktop, Gaming, Privacy, Developer, Home media server.
+
+**Editions**: "Proprietary Add-ons" is now "Add-ons", and holds every step that is not
+free software or is patent-encumbered (12) and what they need (20 in all).
+
+Smaller changes:
+
+- `steam-devices` comes from EPEL now, at the same commit 0.1 pinned. Remove 0.1's hand
+  copies with `sudo rm /etc/udev/rules.d/60-steam-*.rules`.
+- Flatseal comes from EPEL.
+- `petra-setup` accepts steps and options in any order, and has `presets` and
+  `restore-points` commands, `--preset` and `--no-restore-point`.
+- Profiles never hold a step that erases data; loading one that does is refused.
+- Filesystem types of mounted drives are read from the kernel when udev has none.
+- The text mode prints its own lines before a command's output, not after.
+- docs/PETRAOS-FIRSTBOOT.md became docs/FIRST-LOGIN.md.
+- New: docs/PURPOSE.md (why an installer and not a fork, which systems) and
+  docs/FEATURES.md (every feature: what it is for, what it does, why it is built that
+  way).
+- Releases build themselves: pushing a `v*` tag runs `.github/workflows/release.yml`.
+
+Known gaps, all in docs/TESTING.md: the window has not been seen on a real GNOME
+display; LVM pools and growing `/` could not run in the test container (no
+device-mapper); NVIDIA steps need real NVIDIA hardware; a whole-system restore has been
+tested into a scratch copy, not onto a real installed system.
+
+## 0.1.0 (2026-11-15)
+
+First release. Written straight after rebuilding a Rocky Linux 10.2 workstation by hand
+(Ryzen 5900X, RTX 4070 Ti Super, GNOME), from the commands that worked and the notes on
+the ones that did not.
+
+- Thirty steps in eight groups, as data in one file, in the order they should run.
+- A window in Phosphor's Modern look and a text mode, drawn from the same catalog.
+- Each command is shown and waits for you; Preview runs nothing; a plan exports as a
+  bash script.
+- Read-only "already done" checks, so a second run carries on.
+- Two editions from one source: full, and Proprietary Add-ons (the three non-free steps
+  and the four they need).
+- Per-step licence, with terms acceptance for non-free software.
+- Key fingerprints recorded for NVIDIA and LibreWolf. Valve's udev rules and xpadneo
+  pinned to commits.
+- Profiles for setting up several machines.
+- Storage is helpers only: mount an existing drive by UUID. Nothing formats or resizes.
+- AppImage and tarball for each edition.
+
+Known gaps, all in `docs/TESTING.md`: the program has not been run end to end on a real
+Rocky machine; Tailscale's key is not pinned; wired Xbox controllers, Secure Boot key
+enrolment, DaVinci Resolve and growing the root volume are documented, not automated.

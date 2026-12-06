@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Copyright (C) 2026 Dennis Godowsky.
+     The Petra Setup mark: a cut stone (petra, "rock") with a prompt chevron. See TRADEMARKS.md. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#0d0f13"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#262b35"/>
+  <!-- the stone: four facets, lightest where the light lands -->
+  <polygon points="128,44 196,92 128,118 60,92" fill="#d6e4ff"/>
+  <polygon points="60,92 128,118 128,212 76,172" fill="#8ab4ff"/>
+  <polygon points="196,92 180,172 128,212 128,118" fill="#5f8fe6"/>
+  <polygon points="128,44 196,92 128,118 60,92" fill="none" stroke="#0d0f13" stroke-width="3" stroke-linejoin="round"/>
+  <polyline points="60,92 128,118 196,92" fill="none" stroke="#0d0f13" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="128" y1="118" x2="128" y2="212" stroke="#0d0f13" stroke-width="3"/>
+  <!-- the prompt: every step is a command you can read -->
+  <polyline points="92,138 110,154 92,170" fill="none" stroke="#0d0f13" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

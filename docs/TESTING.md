@@ -1,0 +1,121 @@
+# What was tested, and what was not
+
+Petra Setup runs commands as root, and some of its steps erase drives. You should know
+exactly how much of it has been proven, so here it is without rounding up. Status as of
+0.2.0, 2026-12-06.
+
+## 1. Automated, on every change
+
+`python3 -m pytest`: **152 tests**, all passing.
+
+- **The catalog's rules**: unique ids; groups in order; prerequisites before the steps
+  that need them; an explanation, licence and a note on every command; terms exactly on
+  the non-free and patent-encumbered steps (both lists pinned); the Add-ons edition's
+  exact contents; no check uses sudo; every key in `KEYS` is used and every repository
+  file's key was checked first; no step turns signature checking off; every Flatpak is
+  installed `--user`.
+- **Erasing is fenced**: exactly four steps carry `danger`, each with a typed
+  confirmation word; none is recommended, repeatable or in a preset; no step command
+  anywhere contains `mkfs`, `wipefs`, `parted`, `lvremove` or the like, and every erasing
+  step starts with `petra-disk check`.
+- **Shell**: every command and check of every step parses (`bash -n`); every helper
+  parses and passes `shellcheck -S warning`; the exported script for both editions,
+  with the helpers embedded, passes `shellcheck`.
+- **Values**: hostile input (`; rm -rf /`, `$(reboot)`, backticks, quotes, newlines)
+  is rejected or reaches the shell as one literal word. Multi-drive picks render one
+  quoted word per drive and refuse duplicates, the system drive, and anything not offered.
+  Sizes, typed confirmations (exact, capitals), mirror = two drives, pool names in use.
+- **Drive detection**: from real `lsblk -J -b` output, the system drive is found
+  through LVM and through swap; device-mapper names with doubled dashes are split right;
+  optical drives and loop devices are ignored; in a container no drive is offered.
+- **Keys**: a made-up key, and a missing key file, are refused with "Stopping" and never
+  imported.
+- **Profiles** drop dangerous steps and their values on save and refuse them on load.
+- **Presets** tick only what applies (no NVIDIA steps without an NVIDIA card).
+- **Restore point first**: added before a plan that uses sudo, only when set up, never in
+  demo mode.
+- **The window**, off-screen: opens with the recommended steps; a step that erases opens
+  its warning when ticked, never lists the system drive, and becomes ready only with the
+  exact word; one checkbox per drive for a pool; presets never tick a dangerous step; the
+  Add-ons edition shows exactly its steps; a real run of stand-in steps asks before each
+  command, redraws progress lines, stops at a failure and logs it.
+- **The shell session**: output, exit codes, strict mode, Stop, helper staging, and that
+  its private folder is removed.
+
+## 2. On Rocky Linux 10.3, in a container
+
+A privileged `rockylinux/rockylinux:10` container (Rocky 10.3, dnf 4.20), as an ordinary
+user with sudo. What a container cannot have: systemd as PID 1, udev, device-mapper (so
+no LVM volumes), a GPU, a GNOME session, Secure Boot. Everything below ran for real.
+
+**Repositories and installs, through `petra-setup run --yes --accept-terms`:**
+
+| Steps | Result |
+|---|---|
+| kernel-cap, epel, rpmfusion-free, rpmfusion-nonfree (fetched, key checked, `rpm -K`, installed), rpmfusion-tainted, elrepo | all ran; repositories enabled |
+| codecs, dvd, vlc, archives, unrar, appimage-support, flatseal | all packages installed (FFmpeg 7.1 and GStreamer plugins from RPM Fusion; libdvdcss 1.5.0 from tainted) |
+| librewolf, brave, chrome, vscode, claude-code, distrobox, steam-devices | key checked, repository written, package installed; `claude --version` runs |
+| docker, tailscale | key, repository and packages installed (Docker beside Podman, which stayed); stopped at `systemctl enable`, as expected without systemd |
+| flathub, git-identity, phosphor | ran as the user; Phosphor's AppImage downloaded and matched its checksums |
+| claude-desktop | the helper verified Anthropic's key, the `Release` signature and date, the package list and the package; installed 18.35363.2 under /opt; every library it links resolved after the step's package list; `--version` runs; a second run leaves the same version alone |
+
+**All twelve recorded key fingerprints** were checked against the live keys, and a
+made-up key, alone and hidden beside EPEL's, was refused.
+
+**`tests/rocky/test-petra-disk.sh`: 45 checks, all passing**, on loop devices: format
+XFS, ext4 and exFAT (exFAT's partition typed for Windows); mount at boot by UUID with
+`nofail`, ownership for the person on a new filesystem and not on one with files; refuse
+a mounted drive, a partition, a made-up path, a bad label or filesystem, a mount point
+outside `/mnt` or with `..`, the same filesystem twice, a system mount, a drive in use
+(naming what holds it); stop mounting removes the line and the empty folder and leaves
+the files; a drive mounted at `/boot` is refused as the system drive; an LVM member is
+refused; pool arguments are checked (two drives, mirror of exactly two, no duplicates,
+valid name); `/etc/fstab` ends up exactly as it started.
+
+**`tests/rocky/test-restore-point.sh`: 34 checks, all passing**, against a 7.4 GB system:
+configure refuses an unmounted folder and bad numbers; root-only folder and a copy of the
+tool for the live USB; unchanged files shared by hard link between restore points;
+owners kept; `/home`, `/proc` and the restore drive itself left out; `list --json`;
+pruning to the number kept while keeping hand-made ones; a file back into `~/Restored`
+owned by its person, the live file untouched; `..` and bad names refused; a whole-system
+restore into a scratch system (later files removed, `.autorelabel` set); delete; and
+nothing written to the empty folder of an unplugged drive.
+
+**End to end through the program**: format and mount a loop drive with
+`petra-setup run format-drive` (and refused without the typed word), set up restore
+points with `petra-setup run restore-points` (stopped at `systemctl`, as expected), and
+the same format-and-unmount through the **built AppImage**. `systemd-analyze verify`
+passes the restore-point service and timer.
+
+**The built releases**: checksums verify; both AppImages start on Rocky 10.3 and report
+the right edition and step count (63 and 20); the window opens inside the AppImage
+off-screen with its bundled Qt.
+
+## 3. Not tested
+
+- **A real Rocky desktop, end to end.** The window has not been seen on GNOME Wayland,
+  the password box has not had a real person type into it on Rocky, and no step has run
+  with systemd, udev, SELinux enforcing and a real session together. First run on a real
+  machine: Preview first, keep "Ask before each command" on, one group at a time.
+- **LVM**: creating a pool (`lvcreate` spanned, striped, `raid1`), taking one apart, and
+  growing `/` (`lvextend -r`) could not run without device-mapper. Their checks and
+  arguments are tested; the LVM commands themselves are not. Try them on a spare
+  machine or VM before trusting them with data.
+- **GNOME-only steps**: tray icons (the `gsettings` edit), Tweaks' button layout, never
+  suspend; and Snap (needs systemd).
+- **Graphics**: the NVIDIA driver, its Flatpak runtime, hardware video decoding, and
+  xpadneo need real hardware. They are unchanged from 0.1, where they were typed by hand
+  on a real RTX 4070 Ti Super machine, except that the NVIDIA repository file is now
+  written by the step rather than added with `config-manager`.
+- **A whole-system restore onto a real installed system from the live USB**, and the
+  daily timer firing.
+- **The Claude app's window on a real desktop** (it installs and reports its version;
+  sign-in, Cowork and the GNOME search provider were not tried).
+- **Jellyfin, Steam and other Flatpaks** this release (unchanged from 0.1).
+- **AlmaLinux and RHEL 10**, and anything but x86_64.
+
+## Before calling a step tested
+
+Run it on real hardware from a clean state, run it a second time (it must say "Already
+in place"), restart, and confirm the check still passes. Then add the machine and the
+date to the pull request.
