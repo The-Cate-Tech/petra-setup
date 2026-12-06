@@ -32,16 +32,26 @@ cleanup() {
 loop() { truncate -s "$2" "$W/$1.img"; local l; l=$(losetup -f --show "$W/$1.img"); LOOPS+=("$l"); echo "$l"; }
 
 # --- the old system: minimal Rocky 10 with the two newest kernels --------------------
-mapfile -t KV < <(dnf -q list --showduplicates kernel-core 2>/dev/null \
-                  | awk '$1 ~ /^kernel-core/ {print $2}' | sort -uV | tail -n 2)
-[ "${#KV[@]}" = 2 ] || { echo "need two kernel-core versions in the repositories"; exit 1; }
+mapfile -t ALL < <(dnf -q list --showduplicates kernel-core 2>/dev/null \
+                   | awk '$1 ~ /^kernel-core/ {print $2}' | sort -uV)
+[ "${#ALL[@]}" -ge 2 ] || { echo "need two kernel-core versions in the repositories"; exit 1; }
 base=${PETRA_TEST_BASE:-$W/base}        # a base made earlier can be reused, to save time
 if [ ! -d "$base/usr/lib/modules" ]; then
-    echo "Installing a minimal Rocky 10 with kernels ${KV[*]} (a few minutes)"
-    dnf -q -y --installroot="$base" --releasever=10 --setopt=install_weak_deps=False install \
-        "kernel-core-${KV[0]}" "kernel-core-${KV[1]}" dracut grubby grub2-tools systemd \
-        systemd-udev rocky-release coreutils bash util-linux xfsprogs lvm2 rsync kmod \
-        >"$W/dnf.log" 2>&1 || { tail -20 "$W/dnf.log"; exit 1; }
+    # The newest pair, or the pair before it: a kernel released minutes ago can be listed
+    # by one mirror and missing from the next.
+    for n in 0 1 2; do
+        i=$(( ${#ALL[@]} - 2 - n ))
+        [ "$i" -ge 0 ] || break
+        KV=("${ALL[$i]}" "${ALL[$((i + 1))]}")
+        echo "Installing a minimal Rocky 10 with kernels ${KV[*]} (a few minutes)"
+        rm -rf "$base"
+        if dnf -q -y --installroot="$base" --releasever=10 --setopt=install_weak_deps=False \
+            install "kernel-core-${KV[0]}" "kernel-core-${KV[1]}" dracut grubby grub2-tools \
+            systemd systemd-udev rocky-release coreutils bash util-linux xfsprogs lvm2 rsync \
+            kmod >"$W/dnf.log" 2>&1; then break; fi
+        tail -3 "$W/dnf.log"
+    done
+    [ -d "$base/usr/lib/modules" ] || { echo "could not install a minimal Rocky"; exit 1; }
 fi
 mapfile -t KV < <(ls "$base/usr/lib/modules" | sort -V)
 K1="${KV[0]}" K2="${KV[1]}"

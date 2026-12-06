@@ -93,7 +93,7 @@ umount "$W/home"
 sed -i 's/^machine_id=.*/machine_id=ffffffffffffffffffffffffffffffff/' "$D/plan"
 expect_stop "another machine id stops it"             "another machine id" bash "$D/petra-home-move" finish
 sed -i 's/^machine_id=.*/machine_id=0123456789abcdef0123456789abcdef/' "$D/plan"
-L lvcreate -qy -Wy -Zy -L 200M -n inside "$VG" >/dev/null && mkfs.xfs -q "/dev/$VG/inside"
+L lvcreate -qy -Wy -Zy -L 320M -n inside "$VG" >/dev/null && mkfs.xfs -q "/dev/$VG/inside"   # XFS needs 300 MB
 mkdir -p "$W/inside" && mount "/dev/$VG/inside" "$W/inside" && mkdir -p "$W/inside/petra-home-move"
 cp -a "$D/." "$W/inside/petra-home-move/" 2>/dev/null
 expect_stop "a copy inside the same volume group is refused" "part of the system's volume group" bash "$W/inside/petra-home-move/petra-home-move" finish
