@@ -10,7 +10,7 @@ disagree.
 
 from __future__ import annotations
 
-from .stepkit import KEYS, PINS, Cmd, Param, Step  # noqa: F401  (re-exported)
+from .stepkit import KEYS, PINS, Cmd, Param, Step, alternatives  # noqa: F401
 from .steps import (apps, browsers, desktop, dev, gaming, graphics, media, network,
                     restore, server, sources, start, storage)
 
@@ -52,7 +52,8 @@ PRESETS = (
       "appimage-support", "flatseal", "libreoffice", "vlc")),
     ("gaming", "Gaming",
      "Steam, the NVIDIA driver and its Flatpak libraries, controllers, Proton builds.",
-     ("nvidia-driver", "nvidia-video", "steam", "nvidia-flatpak", "steam-devices",
+     ("nvidia-driver", "nvidia-elrepo", "nvidia-video", "steam", "nvidia-flatpak",
+      "steam-devices",
       "protonplus", "steam-overlays", "heroic")),
     ("privacy", "Privacy",
      "LibreWolf, the Proton apps, Flatseal and Tailscale.",
@@ -80,8 +81,9 @@ def for_edition(edition: str) -> list[Step]:
     while grew:
         grew = False
         for sid in list(keep):
-            for need in BY_ID[sid].requires:
-                if need not in keep:
-                    keep.add(need)
-                    grew = True
+            for req in BY_ID[sid].requires:
+                for need in alternatives(req):
+                    if need not in keep:
+                        keep.add(need)
+                        grew = True
     return [s for s in STEPS if s.id in keep]

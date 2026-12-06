@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **NVIDIA with Secure Boot on**: a second NVIDIA step installs ELRepo's prebuilt,
+  signed open driver and enrols ELRepo's key at the next restart with a one-time code,
+  so Secure Boot can stay on. The two NVIDIA steps exclude each other; steps that need
+  "an NVIDIA driver" accept either (a requirement can now be `a|b`).
+
 ## 0.2.0 (2026-12-06)
 
 Petra Setup is now a tool for anyone making Rocky Linux 10 with GNOME desktop-ready, not

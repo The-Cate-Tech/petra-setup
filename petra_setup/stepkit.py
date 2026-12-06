@@ -114,7 +114,8 @@ class Step:
     terms_url: str = ""
     source_url: str = ""
     params: tuple[Param, ...] = ()
-    requires: tuple[str, ...] = ()
+    requires: tuple[str, ...] = ()   # "a|b" means either one will do
+    conflicts: tuple[str, ...] = ()  # steps that cannot be ticked or installed alongside
     notes: tuple[str, ...] = ()
     undo: tuple[str, ...] = ()
     reboot: bool = False
@@ -137,6 +138,11 @@ class Step:
     @property
     def danger_words(self) -> str:
         return {"erases": "ERASES DATA", "permanent": "CANNOT BE UNDONE"}.get(self.danger, "")
+
+
+def alternatives(requirement: str) -> list[str]:
+    """The step ids one requirement accepts: "a|b" is satisfied by either."""
+    return requirement.split("|")
 
 
 # ------------------------------------------------------------------------ conditions

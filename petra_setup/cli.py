@@ -117,7 +117,8 @@ def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
     if step.source_url:
         print("  " + c("Source:  ", "dim") + step.source_url)
     if step.requires:
-        needs = ", ".join(BY_ID[r].title for r in step.requires)
+        needs = ", ".join(" or ".join(BY_ID[a].title for a in r.split("|"))
+                          for r in step.requires)
         print("  " + c("Needs:   ", "dim") + needs)
     for p in step.params:
         value = planner.raw(step, p) or c("(not set)", "you")
@@ -212,8 +213,13 @@ def cmd_docs(planner: Planner) -> int:
                 out += [f"> **Not supported by its publisher.** {s.unsupported}", ""]
             if s.needs_terms:
                 out += [f"Terms: <{s.terms_url}>", ""]
+            if s.conflicts:
+                out += ["Cannot be installed alongside: "
+                        + ", ".join(BY_ID[c].title for c in s.conflicts) + ".", ""]
             if s.requires:
-                out += ["Needs first: " + ", ".join(BY_ID[r].title for r in s.requires) + ".", ""]
+                out += ["Needs first: " + ", ".join(" or ".join(BY_ID[a].title
+                                                               for a in r.split("|"))
+                                                      for r in s.requires) + ".", ""]
             if s.params:
                 out += ["You are asked for: " + ", ".join(
                     p.label + (f" ({p.help})" if p.help else "") for p in s.params), ""]

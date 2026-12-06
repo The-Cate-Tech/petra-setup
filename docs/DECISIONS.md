@@ -360,11 +360,25 @@ for 8 and 9 do not apply. The open kernel modules cover GTX 16 / RTX 20 and newe
 cards need the 580 legacy branch, which is not set up. Before the restart,
 "cannot communicate with the NVIDIA driver" is normal: nouveau still holds the card.
 
-**D-48. Secure Boot blocks the NVIDIA step.** DKMS builds the module on the machine, so
-the firmware does not trust it, and with Secure Boot on the driver installs and then
-does nothing. The step is blocked with the reason. ELRepo's `kmod-nvidia` is signed with
-a key that can be enrolled once, which would make Secure Boot work; it is not used yet
-because it follows ELRepo's driver version rather than NVIDIA's (see Open questions).
+**D-48. Two NVIDIA routes, and Secure Boot picks between them.** A driver DKMS
+compiles on the computer is unsigned, so with Secure Boot on it installs and then never
+loads. Two routes are offered, and they exclude each other (ticking one unticks the
+other; a plan with both is refused):
+- *NVIDIA driver* (NVIDIA's own repository): newest version, compiled here by DKMS.
+  Blocked while Secure Boot is on, with the reason.
+- *NVIDIA driver, Secure Boot-ready (ELRepo)*: the same open kernel modules, prebuilt
+  for Enterprise Linux 10 and signed by ELRepo. Its certificate arrives with
+  `elrepo-release` from Rocky's extras repository and is checked against a recorded
+  SHA-256 before use. If Secure Boot is on and the key is not yet enrolled, the step asks
+  the firmware to enrol it at the next restart with `mokutil --import --hash-file`, using
+  a one-time code it prints: the run pane has no keyboard input, so `mokutil`'s own
+  password prompt cannot be used. Its version follows ELRepo, usually a little behind
+  NVIDIA's. ELRepo's 580 legacy branch for older cards is one command away and named in
+  the notes.
+Steps that need "an NVIDIA driver" (video decoding, the Flatpak libraries) accept either:
+a requirement written `a|b` is met by whichever is installed, and a plan adds the first
+one this computer can use. With Secure Boot on, that is ELRepo's. Dennis chose to offer
+both and let the person pick, over defaulting everyone to either.
 
 **D-49. Hardware video decoding.** NVIDIA's driver does not speak VA-API, which browsers
 and players use; `libva-nvidia-driver` (EPEL, MIT) translates. Intel's full media driver
@@ -553,8 +567,7 @@ do in its own test container:
 2. **Pools, removing pools and growing `/` on real LVM.** Their argument and safety checks
    are tested; `lvcreate`, `lvextend` and `raid1` themselves need a machine or VM with
    device-mapper.
-3. **Secure Boot with NVIDIA** through ELRepo's signed `kmod-nvidia` (D-48).
-4. **Wired Xbox controllers** (D-74).
-5. **Restoring onto new disks** (D-46): keeping the new system's `fstab`, BLS entries and
+3. **Wired Xbox controllers** (D-74).
+4. **Restoring onto new disks** (D-46): keeping the new system's `fstab`, BLS entries and
    kernel command line while restoring everything else.
-6. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.
+5. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.

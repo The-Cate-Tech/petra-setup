@@ -33,9 +33,13 @@ def test_steps_are_grouped_in_group_order():
 def test_requirements_exist_and_come_first():
     position = {s.id: i for i, s in enumerate(STEPS)}
     for s in STEPS:
-        for need in s.requires:
-            assert need in BY_ID, f"{s.id} needs unknown step {need}"
-            assert position[need] < position[s.id], f"{need} must come before {s.id}"
+        for req in s.requires:
+            for need in req.split("|"):
+                assert need in BY_ID, f"{s.id} needs unknown step {need}"
+                assert position[need] < position[s.id], f"{need} must come before {s.id}"
+        for other in s.conflicts:
+            assert other in BY_ID and s.id in BY_ID[other].conflicts, \
+                f"{s.id} and {other} must name each other as conflicts"
 
 
 def test_every_step_explains_itself_and_names_a_licence():
@@ -49,8 +53,8 @@ def test_every_step_explains_itself_and_names_a_licence():
 
 def test_terms_go_with_nonfree_and_encumbered():
     nonfree = {s.id for s in STEPS if s.nonfree}
-    assert nonfree == {"nvidia-driver", "unrar", "claude-desktop", "chrome", "vscode",
-                       "claude-code", "steam", "nvidia-flatpak"}
+    assert nonfree == {"nvidia-driver", "nvidia-elrepo", "unrar", "claude-desktop", "chrome",
+                       "vscode", "claude-code", "steam", "nvidia-flatpak"}
     encumbered = {s.id for s in STEPS if s.encumbered}
     assert encumbered == {"intel-video", "codecs", "dvd", "vlc"}
     for s in STEPS:
@@ -63,11 +67,12 @@ def test_terms_go_with_nonfree_and_encumbered():
 def test_addons_edition_is_terms_steps_plus_what_they_need():
     ids = [s.id for s in catalog.for_edition("addons")]
     assert ids == ["update", "epel", "rpmfusion-free", "rpmfusion-nonfree", "rpmfusion-tainted",
-                   "flathub", "build-tools", "nvidia-driver", "intel-video", "codecs", "dvd",
+                   "elrepo", "flathub", "build-tools", "nvidia-driver", "nvidia-elrepo",
+                   "intel-video", "codecs", "dvd",
                    "vlc", "unrar", "appimage-support", "claude-desktop", "chrome", "vscode",
                    "claude-code", "steam", "nvidia-flatpak"]
-    for sid in ids:  # closed under "requires"
-        assert set(BY_ID[sid].requires) <= set(ids)
+    for sid in ids:  # closed under "requires", every alternative included
+        assert {a for r in BY_ID[sid].requires for a in r.split("|")} <= set(ids)
     assert [s.id for s in catalog.for_edition("full")] == [s.id for s in STEPS]
     assert not any(s.destructive for s in catalog.for_edition("addons"))
 
@@ -200,11 +205,17 @@ def test_exported_script_passes_shellcheck(which, info):
     from conftest import VALUES
     p = engine.Planner(info, which)
     p.values.update(VALUES)
-    script = p.script([s.id for s in p.steps])
-    assert subprocess.run(["bash", "-n"], input=script, text=True).returncode == 0
-    out = subprocess.run(["shellcheck", "-S", "warning", "-"], input=script, text=True,
-                         capture_output=True)
-    assert out.returncode == 0, out.stdout
+    first, second = [], []          # one side of each conflicting pair in each script
+    for s in p.steps:
+        (second if any(c in first for c in s.conflicts) else first).append(s.id)
+    for ids in (first, second):
+        if not ids:
+            continue
+        script = p.script(ids)
+        assert subprocess.run(["bash", "-n"], input=script, text=True).returncode == 0
+        out = subprocess.run(["shellcheck", "-S", "warning", "-"], input=script, text=True,
+                             capture_output=True)
+        assert out.returncode == 0, out.stdout
 
 
 @pytest.mark.skipif(not shutil.which("gpg"), reason="gpg is not installed")

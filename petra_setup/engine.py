@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import __version__, edition
 from .catalog import BY_ID, GROUPS, PRESET_BY_KEY, Cmd, Param, Step, for_edition
+from .stepkit import alternatives
 from .system import SysInfo
 
 SHELL = ["bash", "-e", "-o", "pipefail"]   # every command runs as: bash -e -o pipefail -c
@@ -284,28 +285,43 @@ class Planner:
         if own.code not in (READY, INPUT):
             return own
         for need in step.requires:
-            if need not in self.ids:
+            alts = [a for a in alternatives(need) if a in self.ids]
+            if not alts:
                 continue
-            other = self.state(BY_ID[need])
-            if other.code in (BLOCKED, NA):
-                return State(BLOCKED, f"Needs '{BY_ID[need].title}' first. {other.reason}")
+            others = [self.state(BY_ID[a]) for a in alts]
+            if all(o.code in (BLOCKED, NA) for o in others):
+                names = " or ".join(f"'{BY_ID[a].title}'" for a in alts)
+                return State(BLOCKED, f"Needs {names} first. {others[0].reason}")
         return own
 
     # --------------------------------------------------------------------- plans
     def plan(self, wanted: list[str]) -> list[Step]:
         """The wanted steps plus whatever they need that is not done, in catalog order."""
         need: set[str] = set()
+        for sid in wanted:
+            if sid not in self.ids:
+                raise ParamError(f"There is no step called '{sid}' in this edition.")
+        for a in wanted:
+            for b in BY_ID[a].conflicts:
+                if b in wanted:
+                    raise ParamError(f"'{BY_ID[a].title}' and '{BY_ID[b].title}' cannot both "
+                                     "be installed. Pick one.")
 
         def add(sid: str) -> None:
             if sid in need or sid not in self.ids:
                 return
             need.add(sid)
-            for dep in BY_ID[sid].requires:
-                if dep in self.ids and self.own_state(BY_ID[dep]).code not in (DONE, RESTART):
-                    add(dep)
+            for req in BY_ID[sid].requires:
+                alts = [a for a in alternatives(req) if a in self.ids]
+                if not alts or any(a in need or a in wanted or
+                                   self.own_state(BY_ID[a]).code in (DONE, RESTART)
+                                   for a in alts):
+                    continue
+                # the first one this computer can use: NVIDIA's own driver, say, unless
+                # Secure Boot blocks it and ELRepo's signed one can go in instead
+                usable = [a for a in alts if self.state(BY_ID[a]).code not in (BLOCKED, NA)]
+                add((usable or alts)[0])
         for sid in wanted:
-            if sid not in self.ids:
-                raise ParamError(f"There is no step called '{sid}' in this edition.")
             add(sid)
         return [s for s in self.steps if s.id in need]
 
@@ -331,7 +347,8 @@ class Planner:
         for s in self.steps:
             hostname = s.id == "hostname" and self.info.needs_hostname
             if (s.recommended or hostname) and not s.destructive and \
-                    self.state(s).code in (READY, INPUT):
+                    self.state(s).code in (READY, INPUT) and \
+                    not any(c in out for c in s.conflicts):
                 out.append(s.id)
         return out
 
@@ -342,8 +359,12 @@ class Planner:
             raise ParamError(f"There is no preset called '{key}'. Presets: "
                              + ", ".join(PRESET_BY_KEY) + ".")
         wanted = set(PRESET_BY_KEY[key][3])
-        return [s.id for s in self.steps if s.id in wanted and not s.destructive
-                and self.state(s).code in (READY, INPUT)]
+        out: list[str] = []
+        for s in self.steps:
+            if (s.id in wanted and not s.destructive and self.state(s).code in (READY, INPUT)
+                    and not any(c in out for c in s.conflicts)):
+                out.append(s.id)
+        return out
 
     def needs_terms(self, steps: list[Step]) -> list[Step]:
         return [s for s in steps if s.needs_terms and s.id not in self.accepted]

@@ -111,6 +111,10 @@ off-screen with its bundled Qt.
   machine or VM before trusting them with data.
 - **GNOME-only steps**: tray icons (the `gsettings` edit), Tweaks' button layout, never
   suspend; and Snap (needs systemd).
+- **The ELRepo NVIDIA route**: its packages resolve on Rocky 10.3 (`kmod-nvidia-open`
+  and `nvidia-x11-drv` 595.112.07, 53 packages in all), its certificate's SHA-256 was
+  recorded, and the enrolment command is shell-checked. Installing it, enrolling the key
+  at the blue MOK screen and booting with Secure Boot on need a real NVIDIA machine.
 - **Graphics**: the NVIDIA driver, its Flatpak runtime, hardware video decoding, and
   xpadneo need real hardware. They are unchanged from 0.1, where they were typed by hand
   on a real RTX 4070 Ti Super machine, except that the NVIDIA repository file is now

@@ -104,6 +104,7 @@ class RootTask(QThread):
 # ------------------------------------------------------------------------------ cards
 class StepCard(QFrame):
     changed = Signal()
+    ticked_on = Signal(str)     # this step was just ticked: untick what conflicts with it
 
     def __init__(self, step: Step, planner: Planner) -> None:
         super().__init__()
@@ -268,6 +269,8 @@ class StepCard(QFrame):
     def _ticked(self, on: bool) -> None:
         if on and self.step.destructive:
             self.toggle(True)    # a step that erases is never ticked without its warning
+        if on and self.step.conflicts:
+            self.ticked_on.emit(self.step.id)
         self.apply(self.state)   # a ticked step that still needs a value says so
         self.changed.emit()
 
@@ -475,6 +478,7 @@ class Window(QMainWindow):
             for step in steps:
                 card = StepCard(step, self.planner)
                 card.changed.connect(self.selection_changed)
+                card.ticked_on.connect(self.untick_conflicts)
                 self.cards[step.id] = card
                 lay.addWidget(card)
             lay.addStretch(1)
@@ -860,6 +864,15 @@ class Window(QMainWindow):
 
     def selected(self) -> list[str]:
         return [s.id for s in self.planner.steps if self.cards[s.id].tick.isChecked()]
+
+    def untick_conflicts(self, sid: str) -> None:
+        """Two NVIDIA drivers cannot both be installed: ticking one unticks the other."""
+        for other in BY_ID[sid].conflicts:
+            card = self.cards.get(other)
+            if card is not None and card.tick.isChecked():
+                card.tick.setChecked(False)
+                self.set_status(f"Unticked '{card.step.title}': it cannot be installed "
+                                f"alongside '{BY_ID[sid].title}'.")
 
     def selection_changed(self) -> None:
         wanted = self.selected()

@@ -58,7 +58,7 @@ STEPS = (
                 "Read the driver's version, ask Flathub for the runtime with exactly that "
                 "version, and install what it lists."),
         ),
-        requires=("flathub", "nvidia-driver"), when=_nvidia_loaded,
+        requires=("flathub", "nvidia-driver|nvidia-elrepo"), when=_nvidia_loaded,
         notes=(
             "The branch is read from Flathub, never guessed. These runtimes sit on "
             "branch 1.4 whatever runtime the app uses, and Steam's own warning suggests "

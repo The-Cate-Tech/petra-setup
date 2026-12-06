@@ -40,7 +40,7 @@ see [PURPOSE.md](docs/PURPOSE.md#which-systems).
 
 ## What it does
 
-Sixty-three steps in thirteen groups, in the order they should run. Pick a starting
+Sixty-four steps in thirteen groups, in the order they should run. Pick a starting
 point (Everyday desktop, Gaming, Privacy, Developer, Home media server), add or remove
 anything, press Run.
 
@@ -50,7 +50,7 @@ anything, press Run.
 | Software sources | EPEL and CRB, RPM Fusion free / nonfree / tainted, ELRepo, Flathub, Snap |
 | Storage | see drives, mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume |
 | Restore points | daily copies of the system on another drive, like Timeshift; one before every run |
-| Graphics | NVIDIA driver, hardware video decoding on NVIDIA and Intel |
+| Graphics | NVIDIA driver from NVIDIA, or ELRepo's signed one for Secure Boot; hardware video decoding on NVIDIA and Intel |
 | Codecs and media | every common audio and video format, DVDs, VLC |
 | Desktop comfort | tray icons, GNOME Tweaks with minimise/maximise, archives (7z, RAR), AppImages and Gear Lever, never suspend |
 | Apps | Flatseal, LibreOffice, Proton VPN / Pass / Mail / Bridge, Lumo, the Claude app, Phosphor |

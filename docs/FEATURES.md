@@ -247,12 +247,16 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 
 ## Graphics
 
-### NVIDIA driver
-- **For**: a modern NVIDIA card working properly (games, video encoding, Wayland).
-- **Does**: NVIDIA's own repository for Enterprise Linux 10, open kernel modules,
-  rebuilt by DKMS for each kernel.
-- **Why this way**: the supported route on version 10; held until the running kernel is
-  current, and blocked with an explanation when Secure Boot is on (D-47, D-48).
+### NVIDIA driver, two ways
+- **For**: a modern NVIDIA card working properly (games, video encoding, Wayland),
+  whether Secure Boot is on or off.
+- **Does**: either NVIDIA's own repository (newest driver, compiled here by DKMS, needs
+  Secure Boot off) or ELRepo's prebuilt, signed driver (works with Secure Boot on after
+  enrolling ELRepo's key once, with a code the step prints).
+- **Why this way**: a compiled-here driver is unsigned, so Secure Boot refuses it. Rather
+  than make everyone turn Secure Boot off, the signed route exists; rather than force
+  everyone onto ELRepo's slightly older version, NVIDIA's route stays. You pick, and the
+  two can never be ticked together (D-47, D-48).
 
 ### Video decoding on NVIDIA and Intel
 - **For**: smooth 4K video without the processor working hard.

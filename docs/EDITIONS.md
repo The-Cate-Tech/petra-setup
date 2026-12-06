@@ -5,7 +5,7 @@ Petra Setup is built twice from the same source.
 | | **Petra Setup** (`full`) | **Petra Setup: Add-ons** (`addons`) |
 |---|---|---|
 | Who it is for | Anyone setting up Rocky Linux 10 as a desktop | Anyone who wants exactly the parts that go beyond free software, kept apart |
-| Steps | Every step | The 12 steps that need terms accepted, and what they need first (20 in all) |
+| Steps | Every step | The 13 steps that need terms accepted, and what they need first (22 in all) |
 | File names | `Petra-Setup-…`, `petra-setup-…` | `Petra-Setup-Add-ons-…`, `petra-setup-addons-…` |
 
 ## What is in Add-ons
@@ -20,9 +20,11 @@ pins the list, so it never changes by accident.
 | Update everything | opted in: a driver should be built for the kernel you will keep |
 | EPEL and CRB | needed by RPM Fusion and by the NVIDIA driver (DKMS) |
 | RPM Fusion free, nonfree, tainted | where the codecs, DVD support, unrar and Intel's driver come from |
+| ELRepo | where the Secure Boot-ready NVIDIA driver comes from |
 | Flathub, for your user | Steam and the NVIDIA runtime come from Flathub |
 | What drivers need to build | kernel headers, DKMS, compiler |
 | **NVIDIA driver** | non-free |
+| **NVIDIA driver, Secure Boot-ready (ELRepo)** | non-free |
 | **Video decoding on Intel** | patents |
 | **Every common audio and video format** | patents |
 | **Play DVDs you own** | patents, and DVD copy-protection law |

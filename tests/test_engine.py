@@ -113,7 +113,7 @@ def test_addons_planner_cannot_reach_free_steps(info):
         p.plan(["tailscale"])
     assert {s.id for s in p.needs_terms(p.steps)} == {
         "nvidia-driver", "intel-video", "codecs", "dvd", "vlc", "unrar", "claude-desktop",
-        "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak"}
+        "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak", "nvidia-elrepo"}
 
 
 def test_blockers(info):
@@ -362,3 +362,40 @@ def test_inside_a_container_no_drive_is_offered(info):
     p = Planner(info, "full")
     for sid in ("format-drive", "create-pool", "mount-drive", "remove-pool", "grow-root"):
         assert p.state(BY_ID[sid]).code == NA, sid
+
+
+
+# --------------------------------------------------------------- two NVIDIA routes
+def test_secure_boot_picks_the_signed_driver(info):
+    p = Planner(info, "full")
+    assert p.state(BY_ID["nvidia-driver"]).code == READY
+    assert "nvidia-driver" in [s.id for s in p.plan(["nvidia-video"])]
+    assert "nvidia-elrepo" not in [s.id for s in p.plan(["nvidia-video"])]
+    info.secure_boot = True
+    p.refresh()
+    assert p.state(BY_ID["nvidia-driver"]).code == BLOCKED
+    assert "Secure Boot-ready" in p.state(BY_ID["nvidia-driver"]).reason
+    assert p.state(BY_ID["nvidia-elrepo"]).code == READY
+    plan = [s.id for s in p.plan(["nvidia-video"])]
+    assert "nvidia-elrepo" in plan and "nvidia-driver" not in plan
+    assert plan.index("elrepo") < plan.index("nvidia-elrepo")
+    assert p.state(BY_ID["nvidia-video"]).code == READY              # one route is enough
+
+
+def test_the_two_routes_never_go_together(info):
+    p = Planner(info, "full")
+    with pytest.raises(ParamError):
+        p.plan(["nvidia-driver", "nvidia-elrepo"])
+    assert p.preset("gaming").count("nvidia-driver") + p.preset("gaming").count("nvidia-elrepo") == 1
+    info.nvidia_route = "elrepo"
+    p.refresh()
+    assert p.state(BY_ID["nvidia-driver"]).code == BLOCKED
+    info.nvidia_route = "nvidia"
+    p.refresh()
+    assert p.state(BY_ID["nvidia-elrepo"]).code == BLOCKED
+
+
+def test_elrepo_route_checks_its_certificate_and_never_prompts(planner):
+    run = planner.commands(BY_ID["nvidia-elrepo"])[1].run
+    assert "sha256sum -c" in run and "8614be58" in run
+    assert "--hash-file" in run and "--generate-hash" in run        # no password prompt

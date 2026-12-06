@@ -149,3 +149,12 @@ def test_password_box_prints_only_what_was_typed(monkeypatch, capsys):
     with pytest.raises(SystemExit) as stop:
         askpass.main()
     assert stop.value.code == 1 and capsys.readouterr().out == ""
+
+
+def test_ticking_one_nvidia_route_unticks_the_other(window):
+    a, b = window.cards["nvidia-driver"], window.cards["nvidia-elrepo"]
+    a.tick.setChecked(True)
+    b.tick.setChecked(True)
+    assert b.tick.isChecked() and not a.tick.isChecked()
+    a.tick.setChecked(True)
+    assert a.tick.isChecked() and not b.tick.isChecked()

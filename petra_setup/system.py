@@ -188,6 +188,7 @@ class SysInfo:
     gpus: list[Gpu] = field(default_factory=list)
     nvidia_loaded: bool = False
     nvidia_version: str = ""
+    nvidia_route: str = ""        # "nvidia" (NVIDIA's repository) or "elrepo", if installed
     has_flatpak: bool = False
     root_total_gb: float = 0.0
     root_free_gb: float = 0.0
@@ -608,6 +609,10 @@ def detect() -> SysInfo:
     info.gpus = _gpus()
     info.nvidia_version = _read("/sys/module/nvidia/version").strip()
     info.nvidia_loaded = bool(info.nvidia_version)
+    if _run(["rpm", "-q", "kmod-nvidia-open"]) or _run(["rpm", "-q", "kmod-nvidia"]):
+        info.nvidia_route = "elrepo"
+    elif _run(["rpm", "-q", "nvidia-open"]) or _run(["rpm", "-q", "nvidia-kmod-common"]):
+        info.nvidia_route = "nvidia"
     for attr, path in (("root", "/"), ("home", "/home")):
         try:
             usage = shutil.disk_usage(path)

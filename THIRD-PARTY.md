@@ -52,6 +52,7 @@ project's own page is the authority, and each step links to it.
 | Step | Software | Terms | Fetched from |
 |---|---|---|---|
 | NVIDIA driver | NVIDIA driver, user-space libraries | NVIDIA Software License: <https://www.nvidia.com/en-us/drivers/nvidia-license/>. The kernel modules (`nvidia-open`) are dual MIT/GPL-2.0 | NVIDIA's repository for Enterprise Linux 10 |
+| NVIDIA driver, Secure Boot-ready (ELRepo) | the same driver and libraries, packaged and signed by ELRepo | NVIDIA Software License; kernel modules MIT/GPL-2.0 | ELRepo |
 | NVIDIA libraries for Flatpak apps | the same libraries, as a Flatpak runtime extension | NVIDIA Software License | Flathub |
 | RAR archives, every version | RARLAB `unrar` | unRAR licence: <https://www.rarlab.com/license.htm> | RPM Fusion nonfree |
 | Claude | Anthropic's Claude desktop app (bundles Electron, MIT) | Anthropic's terms: <https://www.anthropic.com/legal/consumer-terms> | Anthropic's signed Debian repository |
@@ -142,6 +143,12 @@ itself; "compared with" is the independent place the same fingerprint was found.
 | Microsoft (VS Code) | `BC52 8686 B50D 79E3 39D3 721C EB3E 94AD BE12 29CF` | <https://learn.microsoft.com/linux/packages> |
 | Docker | `060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35` | <https://docs.docker.com/engine/install/rhel/> |
 | Anthropic (Claude Code, Claude app) | `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE` | <https://code.claude.com/docs/en/setup> |
+
+**ELRepo's Secure Boot certificate**, which the ELRepo NVIDIA step asks the firmware to
+trust, is checked by its SHA-256 before use:
+`8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89`
+(`/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der`, installed by `elrepo-release` from
+Rocky's own extras repository).
 
 Microsoft also has a 2025 key (`AA86 F75E …`) for repositories created after April 2025.
 VS Code's repository is older and is signed with the key above; installing from it with
