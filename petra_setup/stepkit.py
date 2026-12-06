@@ -24,7 +24,7 @@ The rules for writing a step (tests/test_catalog.py enforces them):
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from .system import SysInfo
@@ -130,6 +130,18 @@ class Step:
     untested: str = ""       # said plainly when a step has not yet run on a real computer
     when: Callable[[SysInfo], tuple[str, str]] | None = None
     derive: Callable[[dict, SysInfo], dict] | None = None
+    # The systems a step is written and tested for (D-83): "el10" (Rocky, AlmaLinux, RHEL
+    # 10) and "fedora". Elsewhere it is shown as not applicable, with the reason.
+    platforms: tuple[str, ...] = ("el10",)
+    # Fields that differ on one platform, made with on(): commands, check, notes...
+    overrides: tuple[tuple[str, tuple[tuple[str, object], ...]], ...] = ()
+
+    def on_platform(self, platform: str) -> "Step":
+        """This step as it runs on one platform: its overrides for it applied."""
+        for name, fields in self.overrides:
+            if name == platform:
+                return replace(self, **dict(fields))
+        return self
 
     @property
     def needs_terms(self) -> bool:
@@ -142,6 +154,19 @@ class Step:
     @property
     def danger_words(self) -> str:
         return {"erases": "ERASES DATA", "permanent": "CANNOT BE UNDONE"}.get(self.danger, "")
+
+
+def on(platform: str, **fields) -> tuple[str, tuple[tuple[str, object], ...]]:
+    """One entry of Step.overrides: on("fedora", commands=(...), check="...")."""
+    return (platform, tuple(fields.items()))
+
+
+PLATFORM_NAMES = {"el10": "Rocky Linux and other Enterprise Linux 10 systems",
+                  "fedora": "Fedora"}
+
+# Steps that exist on Enterprise Linux only to bring in what Fedora already has. A step
+# written for both may require them: on Fedora the requirement simply falls away.
+EL_BACKFILL = ("epel",)
 
 
 def alternatives(requirement: str) -> list[str]:

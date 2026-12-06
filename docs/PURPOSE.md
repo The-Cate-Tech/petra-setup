@@ -105,6 +105,7 @@ over: Flathub and every Flatpak step, RPM Fusion (which started on Fedora), the 
 Docker and Claude Code repositories (all publish for Fedora), restore points, storage.
 Some would change: there is no EPEL or CRB, package names differ, dnf 5 replaces dnf 4,
 and Steam can be an RPM there. Some would disappear (Fedora still packages LibreOffice itself).
-Each step already says when it applies to a computer, so a Fedora edition is a set of
-new or adjusted steps rather than a rewrite. It is not in 0.2; it is listed in
-[DECISIONS.md](DECISIONS.md#open-questions).
+Each step already says when it applies to a computer, so Fedora support is a set of
+new or adjusted steps rather than a rewrite. It started after 0.2, in parallel: 45 steps
+run on Fedora 45 now, and the rest say they are not for Fedora yet
+([FEDORA.md](FEDORA.md), D-83).

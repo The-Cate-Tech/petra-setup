@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Start here: a name, updates, and room for kernels."""
 
-from ..stepkit import Cmd, Param, Step
+from ..stepkit import Cmd, Param, Step, on
 
 STEPS = (
     Step(
@@ -45,5 +45,12 @@ STEPS = (
         commands=(Cmd("sudo dnf config-manager --save --setopt=installonly_limit=3",
                       "Write the limit into /etc/dnf/dnf.conf."),),
         recommended=True,
+        overrides=(on("fedora",
+                      # dnf 5 has its own config-manager syntax, and depending on its
+                      # version writes dnf.conf or a drop-in file: the check reads both
+                      check="grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf "
+                            "/etc/dnf/libdnf5.conf.d/*.conf",
+                      commands=(Cmd("sudo dnf config-manager setopt installonly_limit=3",
+                                    "Write the limit into dnf 5's settings."),)),),
     ),
 )

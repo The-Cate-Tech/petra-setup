@@ -33,8 +33,9 @@ a computer you already have. [docs/PURPOSE.md](docs/PURPOSE.md) has the full rea
 and why it is built that way.
 
 **Where it runs:** Rocky Linux 10 (every 10.x release), and AlmaLinux and RHEL 10 on the
-same platform, on x86_64. Fedora-based systems may follow for the parts that carry over;
-see [PURPOSE.md](docs/PURPOSE.md#which-systems).
+same platform, on x86_64. That is the focus. **Fedora** support has started: 45 of the
+66 steps run on Fedora 45 too, and the rest say plainly that they are not for Fedora yet
+([docs/FEDORA.md](docs/FEDORA.md)).
 
 ![Petra Setup showing the NVIDIA driver step: why it exists, the exact commands, and what to know](docs/screenshots/step.png)
 
@@ -48,8 +49,8 @@ anything, press Run.
 |---|---|
 | Start here | name the computer, update, keep three kernels |
 | Software sources | EPEL and CRB, RPM Fusion free / nonfree / tainted, ELRepo, Flathub, Snap |
-| Storage | see drives, mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume |
-| Restore points | daily copies of the system on another drive, like Timeshift; one before every run |
+| Storage | see drives, mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume, take room from `/home` for `/` |
+| Restore points | daily copies of the system on another drive, like Timeshift; one before every run; a whole system back, even onto a new drive |
 | Graphics | NVIDIA driver from NVIDIA, or ELRepo's signed one for Secure Boot; hardware video decoding on NVIDIA and Intel |
 | Codecs and media | every common audio and video format, DVDs, VLC |
 | Desktop comfort | tray icons, GNOME Tweaks with minimise/maximise, archives (7z, RAR), AppImages and Gear Lever, never suspend |
@@ -79,7 +80,7 @@ The full list, generated from the program itself: [docs/STEPS.md](docs/STEPS.md)
   and serial number, and the drive is checked again the moment before.
   [docs/STORAGE.md](docs/STORAGE.md)
 - **Restore points.** Once set up, one is taken every day and before every run, and
-  single files or the whole system can be put back.
+  single files or the whole system can be put back, even onto a replacement drive.
   [docs/RESTORE-POINTS.md](docs/RESTORE-POINTS.md)
 - **Every repository key is checked** against a fingerprint recorded in the program; a
   download with any unexpected key is refused. Nothing ever turns signature checking off.
@@ -170,8 +171,9 @@ explains.
 | [FEATURES.md](docs/FEATURES.md) | every feature: what it is for, what it does, why it is built that way |
 | [STEPS.md](docs/STEPS.md) | every step: why, licence, commands, notes, undo |
 | [DECISIONS.md](docs/DECISIONS.md) | every decision, numbered, with the reasons |
-| [STORAGE.md](docs/STORAGE.md) | formatting, mounting, pools, growing `/`, and recovering from a bad fstab |
-| [RESTORE-POINTS.md](docs/RESTORE-POINTS.md) | how restore points work and how to go back |
+| [STORAGE.md](docs/STORAGE.md) | formatting, mounting, pools, growing `/`, taking room from `/home`, and recovering from a bad fstab |
+| [RESTORE-POINTS.md](docs/RESTORE-POINTS.md) | how restore points work and how to go back, onto the same drive or a new one |
+| [FEDORA.md](docs/FEDORA.md) | which steps run on Fedora, which do not yet, and why |
 | [EDITIONS.md](docs/EDITIONS.md) | the two editions, and non-free versus patent-encumbered |
 | [LICENSING.md](docs/LICENSING.md) | how the licences fit together |
 | [FIRST-LOGIN.md](docs/FIRST-LOGIN.md) | opening it at each person's first login, profiles for several machines |

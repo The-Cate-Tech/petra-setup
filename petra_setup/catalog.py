@@ -10,6 +10,8 @@ disagree.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .stepkit import KEYS, PINS, Cmd, Param, Step, alternatives  # noqa: F401
 from .steps import (apps, browsers, desktop, dev, gaming, graphics, media, network,
                     restore, server, sources, start, storage)
@@ -34,10 +36,29 @@ GROUPS = [
     ("server", "Media server", "Jellyfin serving one folder to your home network."),
 ]
 
-STEPS: tuple[Step, ...] = (start.STEPS + sources.STEPS + storage.STEPS + restore.STEPS
-                           + graphics.STEPS + media.STEPS + desktop.STEPS + apps.STEPS
-                           + browsers.STEPS + dev.STEPS + network.STEPS + gaming.STEPS
-                           + server.STEPS)
+# Steps written and run on Fedora too (docs/FEDORA.md, D-83). Everything else is for
+# Rocky Linux and Enterprise Linux 10 only, and Fedora shows it as not applicable, with
+# the reason. A step whose commands differ on Fedora carries them itself, with on().
+FEDORA_TOO = {
+    "hostname", "update", "kernel-cap", "flathub",
+    "drive-tools", "mount-drive", "unmount-drive", "format-drive",
+    "build-tools",
+    "tray-icons", "gnome-tweaks", "archives", "appimage-support", "gear-lever", "no-suspend",
+    "flatseal",
+    "libreoffice", "proton-vpn", "proton-pass", "proton-mail", "proton-bridge", "lumo",
+    "claude-desktop", "phosphor",
+    "librewolf", "brave", "chrome",
+    "git-identity", "vscode", "docker", "distrobox", "claude-code",
+    "tailscale", "static-ip",
+    "steam", "steam-devices", "xpadneo", "xpad", "protonplus", "steam-overlays", "heroic",
+    "jellyfin", "jellyfin-access", "jellyfin-service", "jellyfin-firewall",
+}
+
+STEPS: tuple[Step, ...] = tuple(
+    replace(s, platforms=("el10", "fedora")) if s.id in FEDORA_TOO else s
+    for s in (start.STEPS + sources.STEPS + storage.STEPS + restore.STEPS + graphics.STEPS
+              + media.STEPS + desktop.STEPS + apps.STEPS + browsers.STEPS + dev.STEPS
+              + network.STEPS + gaming.STEPS + server.STEPS))
 
 BY_ID = {s.id: s for s in STEPS}
 

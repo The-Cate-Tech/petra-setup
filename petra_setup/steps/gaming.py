@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Gaming: Steam as a Flatpak, controllers, Proton builds, overlays."""
 
-from ..stepkit import PINS, Cmd, Step, enrol_key, flatpak, needs_current_kernel
+from ..stepkit import (FLATPAK_NOTE, PINS, Cmd, Step, enrol_key, flatpak,
+                       needs_current_kernel, on)
 from ..system import SysInfo
 
 DKMS_KEY = "/var/lib/dkms/mok.pub"   # DKMS signs every module it builds with this key
@@ -23,6 +24,17 @@ def _xpad_when(info: SysInfo) -> tuple[str, str]:
     return needs_current_kernel(info)
 
 
+_STEAM_NOTES = (
+    "Start Steam once after installing. It builds its folder "
+    "(~/.var/app/com.valvesoftware.Steam) on the first start, and tools "
+    "that add Proton builds have nowhere to put them before that.",
+    "On its first start Steam may print 'Failed to load module "
+    "canberra-gtk-module' and similar. Those are harmless.",
+    "In Steam: Settings, Compatibility, enable Steam Play for all titles.",
+    "With an NVIDIA card, also run 'NVIDIA libraries for Flatpak apps'.",
+)
+
+
 STEPS = (
     flatpak("steam", "gaming", "Steam", "com.valvesoftware.Steam",
             "Valve's game store and launcher, as a Flatpak.",
@@ -31,17 +43,14 @@ STEPS = (
             "runtime inside the sandbox and touches nothing on the system.",
             "Proprietary: Steam Subscriber Agreement",
             nonfree=True, terms_url="https://store.steampowered.com/subscriber_agreement/",
-            notes=(
-                "Start Steam once after installing. It builds its folder "
-                "(~/.var/app/com.valvesoftware.Steam) on the first start, and tools "
-                "that add Proton builds have nowhere to put them before that.",
-                "On its first start Steam may print 'Failed to load module "
-                "canberra-gtk-module' and similar. Those are harmless.",
-                "In Steam: Settings, Compatibility, enable Steam Play for all titles.",
-                "With an NVIDIA card, also run 'NVIDIA libraries for Flatpak apps'.",
+            notes=_STEAM_NOTES + (
                 "RPM Fusion nonfree has a `steam` package, but it needs the 32-bit "
                 "libraries Enterprise Linux 10 no longer has. Use this one.",
-            )),
+            ),
+            overrides=(on("fedora", notes=_STEAM_NOTES + (
+                "Fedora still has 32-bit libraries, so RPM Fusion's `steam` package works "
+                "there too. The Flatpak keeps Steam and its runtime apart from the system "
+                "and is the same on Rocky and Fedora.", FLATPAK_NOTE)),)),
     Step(
         id="nvidia-flatpak", group="gaming", title="NVIDIA libraries for Flatpak apps",
         summary="The 64-bit and 32-bit NVIDIA runtime that matches the running driver.",
@@ -86,7 +95,7 @@ STEPS = (
         license="MIT", source_url="https://github.com/ValveSoftware/steam-devices",
         check="rpm -q steam-devices >/dev/null 2>&1",
         commands=(
-            Cmd("sudo dnf install -y steam-devices", "Install Valve's rules (EPEL)."),
+            Cmd("sudo dnf install -y steam-devices", "Install Valve's rules (EPEL on Rocky; Fedora has them)."),
             Cmd("sudo udevadm control --reload-rules && sudo udevadm trigger",
                 "Make udev apply them now."),
         ),
@@ -112,8 +121,9 @@ STEPS = (
                 f'"$src" && git -C "$src" checkout -q {PINS["xpadneo"]}\n'
                 '(cd "$src" && sudo ./install.sh)\n'
                 'sudo rm -rf "$src"',
-                "Fetch xpadneo at the commit that was read and built on Rocky 10.2, and "
-                "run its installer, which registers the module with DKMS."),
+                "Fetch xpadneo at the commit that was read and built on Rocky 10.2 (and "
+                "on Fedora 45's kernel 7.3), and run its installer, which registers the "
+                "module with DKMS."),
             Cmd("sudo dkms status | grep hid-xpadneo", "Confirm it built."),
             enrol_key(DKMS_KEY, "DKMS"),
         ),

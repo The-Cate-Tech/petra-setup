@@ -10,7 +10,7 @@ import pytest
 
 from petra_setup import catalog, engine
 from petra_setup.catalog import BY_ID, GROUPS, PRESETS, STEPS
-from petra_setup.stepkit import KEYS
+from petra_setup.stepkit import EL_BACKFILL, KEYS, PLATFORM_NAMES, alternatives
 
 HELPERS = Path(engine.__file__).parent / "helpers"
 
@@ -238,3 +238,41 @@ def test_a_key_that_was_not_recorded_is_refused(tmp_path):
                              text=True, env=env)
         assert out.returncode == 1 and "IMPORTED" not in out.stdout, out.stdout
         assert "Stopping" in out.stdout
+
+
+def test_platforms_are_known_and_overrides_belong_to_them():
+    for s in STEPS:
+        assert s.platforms and set(s.platforms) <= set(PLATFORM_NAMES), s.id
+        assert "el10" in s.platforms, s.id                  # Rocky stays the focus (D-83)
+        for name, fields in s.overrides:
+            assert name in s.platforms, f"{s.id}: overrides {name} but is not written for it"
+            assert {k for k, _ in fields} <= {"commands", "check", "notes", "source_url",
+                                              "why", "untested", "live_check"}, s.id
+    assert catalog.FEDORA_TOO <= set(catalog.BY_ID)
+
+
+def test_a_fedora_step_needs_only_fedora_steps_or_el_backfill():
+    """On Fedora a requirement that is not written for Fedora falls away. That is right
+    only for EPEL, which brings to Enterprise Linux what Fedora has already."""
+    for s in STEPS:
+        if "fedora" not in s.platforms:
+            continue
+        for req in s.requires:
+            for a in alternatives(req):
+                assert "fedora" in catalog.BY_ID[a].platforms or a in EL_BACKFILL, \
+                    f"{s.id} needs {a}, which is not written for Fedora"
+
+
+def test_fedora_commands_are_valid_shell_and_keep_the_rules(fedora):
+    from conftest import VALUES
+    p = engine.Planner(fedora, "full")
+    p.values.update(VALUES)
+    for s in STEPS:
+        f = s.on_platform("fedora")
+        if f is s:
+            continue
+        for c in p.preview(f):
+            assert subprocess.run(["bash", "-n"], input=c.run, text=True).returncode == 0, s.id
+        repo = [c.run for c in f.commands if "/etc/yum.repos.d/" in c.run and "<<'REPO'" in c.run]
+        for r in repo:
+            assert "gpgcheck=1" in r and "rhel" not in r, s.id

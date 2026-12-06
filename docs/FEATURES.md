@@ -26,6 +26,15 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   STEPS.md, so they can never disagree (D-03). The look is Phosphor's Modern theme, so
   Cate-Tech's tools feel like one family.
 
+### Rocky first, Fedora started
+- **For**: people on Fedora who want the same "just make it work" setup.
+- **Does**: every step says which systems it is written for. On Fedora, 45 steps run,
+  some with their own Fedora commands; the rest say "not for Fedora yet" instead of
+  guessing.
+- **Why this way**: Rocky and Enterprise Linux are the focus, and nothing should claim
+  to work somewhere it was never run. One catalog with per-step Fedora forms keeps the
+  two from drifting apart (D-83, [FEDORA.md](FEDORA.md)).
+
 ### Shown before it runs
 - **For**: trust. Nobody should have to guess what a tool did to their computer.
 - **Does**: every command appears with a sentence saying what it does, and by default

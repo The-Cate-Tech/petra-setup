@@ -42,6 +42,9 @@ exactly how much of it has been proven, so here it is without rounding up. Statu
 - **The shell session**: output, exit codes, strict mode, Stop, helper staging, and that
   its private folder is removed.
 
+Fedora: 45 steps were also run on Fedora 45 in a container; [FEDORA.md](FEDORA.md#how-it-was-tested)
+lists them.
+
 ## 2. On Rocky Linux 10.3, in a container
 
 A privileged `rockylinux/rockylinux:10` container (Rocky 10.3, dnf 4.20), as an ordinary

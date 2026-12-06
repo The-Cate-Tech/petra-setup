@@ -25,6 +25,12 @@
   updates `/etc/fstab`, copies everything back and checks again. It carries on after a
   power cut and never deletes the copy. Tested on real LVM in CI; marked as not yet run
   on a real computer.
+- **Fedora, started**: every step now says which systems it is written for. 45 steps
+  run on Fedora 45 too (tested in a container), some with their own Fedora commands
+  (dnf 5, Docker's and Tailscale's Fedora repositories); the rest are shown as "not for
+  Fedora yet", and EPEL falls away on Fedora. Rocky and Enterprise Linux 10 stay the
+  focus. See docs/FEDORA.md.
+- The Secure Boot warning now points NVIDIA users to the ELRepo route.
 - Steps can now say plainly that they have not yet run on a real computer; the window,
   the text mode and STEPS.md show it.
 - xpadneo's done-check now asks DKMS whether the module is installed for the running

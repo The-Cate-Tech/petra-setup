@@ -451,3 +451,45 @@ def test_wired_xbox_fix_is_guarded_and_turns_rumble_on(planner):
     assert "!defined(timer_container_of)" in run
     assert "CONFIG_JOYSTICK_XPAD_FF=1" in run and "CONFIG_JOYSTICK_XPAD_LEDS=1" in run
     assert "chmod -R u=rwX,go=rX /usr/src/xpad-0.4" in run
+
+
+# ------------------------------------------------------------------------ Fedora (D-83)
+def test_fedora_is_supported_and_says_its_support_is_partial(fedora):
+    assert fedora.platform == "fedora" and fedora.supported
+    assert not fedora.blockers()
+    assert any("Fedora support has only just started" in w for w in fedora.warnings())
+
+
+def test_on_fedora_rocky_only_steps_say_why(fedora):
+    p = Planner(fedora, "full")
+    assert p.state(BY_ID["codecs"]).code == NA
+    assert "Not for Fedora yet" in p.state(BY_ID["codecs"]).reason
+    assert "has what this brings" in p.state(BY_ID["epel"]).reason
+    assert p.state(BY_ID["libreoffice"]).code == READY
+
+
+def test_on_fedora_epel_requirements_fall_away(fedora):
+    p = Planner(fedora, "full")
+    assert p.state(BY_ID["steam-devices"]).code == READY
+    assert [s.id for s in p.plan(["steam-devices"])] == ["steam-devices"]
+    rocky = Planner(system.demo(), "full")
+    assert [s.id for s in rocky.plan(["steam-devices"])] == ["epel", "steam-devices"]
+
+
+def test_on_fedora_steps_run_their_fedora_commands(fedora):
+    p = Planner(fedora, "full")
+    assert p.commands(BY_ID["kernel-cap"])[0].run == "sudo dnf config-manager setopt installonly_limit=3"
+    assert "libdnf5.conf.d" in p.here(BY_ID["kernel-cap"]).check
+    for sid, url in (("docker", "download.docker.com/linux/fedora/"),
+                     ("tailscale", "pkgs.tailscale.com/stable/fedora/")):
+        runs = "\n".join(c.run for c in p.commands(BY_ID[sid]))
+        assert url in runs and "rhel" not in runs
+    rocky = Planner(system.demo(), "full")
+    assert "--setopt=installonly_limit=3" in rocky.commands(BY_ID["kernel-cap"])[0].run
+
+
+def test_fedora_script_has_fedora_commands(fedora):
+    p = Planner(fedora, "full")
+    script = p.script(["kernel-cap", "docker"])
+    assert "setopt installonly_limit=3" in script and "linux/fedora/" in script
+    assert "epel" not in script.lower().replace("epel on rocky", "")

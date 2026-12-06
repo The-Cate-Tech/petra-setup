@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Developer tools: git, editors, containers and Claude Code."""
 
-from ..stepkit import Cmd, Param, Step, key_check, repo_file
+from ..stepkit import Cmd, Param, Step, key_check, on, repo_file
 
 VSCODE_REPO = """
 [code]
@@ -23,6 +23,7 @@ enabled=1
 gpgcheck=1
 gpgkey=https://download.docker.com/linux/rhel/gpg
 """
+DOCKER_REPO_FEDORA = DOCKER_REPO.replace("/linux/rhel/", "/linux/fedora/")
 
 CLAUDE_CODE_REPO = """
 [claude-code]
@@ -35,6 +36,30 @@ gpgkey=https://downloads.claude.ai/keys/claude-code.asc
 
 DOCKER_PACKAGES = ("docker-ce docker-ce-cli containerd.io docker-buildx-plugin "
                    "docker-compose-plugin")
+
+_DOCKER_COMMANDS = (
+    Cmd("if rpm -q podman-docker >/dev/null 2>&1; then\n"
+        "  sudo dnf remove -y podman-docker\n"
+        "fi",
+        "Remove podman-docker if present: it is Podman pretending to be the "
+        "`docker` command, and would collide with the real one. Podman stays."),
+    key_check("docker"),
+    repo_file("docker-ce", DOCKER_REPO, "Docker"),
+    Cmd(f"sudo dnf install -y {DOCKER_PACKAGES}",
+        "Install the engine, its command, containerd, Buildx and Compose."),
+    Cmd("sudo systemctl enable --now docker",
+        "Start Docker now and at every boot."),
+    Cmd("sudo docker run --rm hello-world", "Check it works."),
+)
+
+# On Fedora: Docker's Fedora repository and key file (the same key, checked 2026-12-06)
+_DOCKER_FEDORA = {
+    key_check("docker").run:
+        key_check("docker", "https://download.docker.com/linux/fedora/gpg"),
+    repo_file("docker-ce", DOCKER_REPO, "Docker").run:
+        repo_file("docker-ce", DOCKER_REPO_FEDORA, "Docker"),
+}
+
 
 STEPS = (
     Step(
@@ -92,20 +117,7 @@ STEPS = (
         license="Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd)",
         source_url="https://docs.docker.com/engine/install/rhel/",
         check="rpm -q docker-ce >/dev/null 2>&1 && systemctl is-enabled --quiet docker",
-        commands=(
-            Cmd("if rpm -q podman-docker >/dev/null 2>&1; then\n"
-                "  sudo dnf remove -y podman-docker\n"
-                "fi",
-                "Remove podman-docker if present: it is Podman pretending to be the "
-                "`docker` command, and would collide with the real one. Podman stays."),
-            key_check("docker"),
-            repo_file("docker-ce", DOCKER_REPO, "Docker"),
-            Cmd(f"sudo dnf install -y {DOCKER_PACKAGES}",
-                "Install the engine, its command, containerd, Buildx and Compose."),
-            Cmd("sudo systemctl enable --now docker",
-                "Start Docker now and at every boot."),
-            Cmd("sudo docker run --rm hello-world", "Check it works."),
-        ),
+        commands=_DOCKER_COMMANDS,
         notes=(
             "Petra Setup does not add you to the `docker` group: membership is the same "
             "as having root, without a password. Use `sudo docker`, or Docker's rootless "
@@ -117,6 +129,8 @@ STEPS = (
         ),
         undo=(f"sudo dnf remove {DOCKER_PACKAGES}", "sudo rm /etc/yum.repos.d/docker-ce.repo",
               "Images and volumes stay in /var/lib/docker until you delete it."),
+        overrides=(on("fedora", source_url="https://docs.docker.com/engine/install/fedora/",
+                      commands=tuple(_DOCKER_FEDORA.get(c.run, c) for c in _DOCKER_COMMANDS)),),
     ),
     Step(
         id="distrobox", group="dev", title="Distrobox",
@@ -127,7 +141,7 @@ STEPS = (
         license="GPL-3.0-only", source_url="https://distrobox.it/",
         check="rpm -q distrobox >/dev/null 2>&1",
         commands=(Cmd("sudo dnf install -y distrobox podman",
-                      "Install Distrobox and Podman (EPEL and Rocky)."),),
+                      "Install Distrobox and Podman (on Rocky, Distrobox comes from EPEL)."),),
         requires=("epel",),
         notes=("Try: `distrobox create -i ubuntu:24.04 -n ubuntu`, then `distrobox enter "
                "ubuntu`. `distrobox-export --app NAME` puts an app from inside it in your "

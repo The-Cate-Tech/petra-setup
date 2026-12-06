@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import __version__, edition
 from .catalog import BY_ID, GROUPS, PRESET_BY_KEY, Cmd, Param, Step, for_edition
-from .stepkit import alternatives
+from .stepkit import EL_BACKFILL, PLATFORM_NAMES, alternatives
 from .system import SysInfo
 
 SHELL = ["bash", "-e", "-o", "pipefail"]   # every command runs as: bash -e -o pipefail -c
@@ -200,12 +200,29 @@ class Planner:
     def __init__(self, info: SysInfo, which: str | None = None, checker=run_check):
         self.info = info
         self.edition = which or edition.current()
-        self.steps: list[Step] = for_edition(self.edition)
-        self.ids = {s.id for s in self.steps}
+        # each step as it runs on this platform (its Fedora commands on Fedora, say)
+        self.steps: list[Step] = [s.on_platform(info.platform)
+                                  for s in for_edition(self.edition)]
+        self.by_id = {s.id: s for s in self.steps}
+        self.ids = set(self.by_id)
         self.values: dict[str, str] = {}      # "step.key" -> what the person typed
         self.accepted: set[str] = set()       # non-free steps whose terms were accepted
         self._checker = checker
         self._cache: dict[str, State] = {}
+
+    def here(self, step: Step) -> Step:
+        """The form of a step that runs on this computer's platform."""
+        return self.by_id.get(step.id) or step.on_platform(self.info.platform)
+
+    def for_here(self, sid: str) -> bool:
+        """Whether a step is written for this platform (always, when the platform is not
+        one Petra Setup knows: then nothing runs, and everything can still be read)."""
+        return not self.info.platform or self.info.platform in BY_ID[sid].platforms
+
+    def needed(self, requirement: str) -> list[str]:
+        """The alternatives of a requirement that count here: in this edition and written
+        for this platform. Empty means the requirement falls away (EPEL on Fedora)."""
+        return [a for a in alternatives(requirement) if a in self.ids and self.for_here(a)]
 
     # -------------------------------------------------------------------- values
     def raw(self, step: Step, param: Param) -> str:
@@ -223,6 +240,7 @@ class Planner:
 
     def resolved(self, step: Step) -> dict:
         """Every value a step's commands use: validated, plus the derived ones."""
+        step = self.here(step)
         values = {p.key: validate(p, self.raw(step, p), self.info) for p in step.params}
         if step.derive:
             try:
@@ -232,11 +250,13 @@ class Planner:
         return values
 
     def commands(self, step: Step) -> list[Cmd]:
+        step = self.here(step)
         values = self.resolved(step)
         return [Cmd(render(c.run, values), c.note, c.interactive) for c in step.commands]
 
     def preview(self, step: Step) -> list[Cmd]:
         """Commands for display: real values where known, <name> where not yet."""
+        step = self.here(step)
         try:
             return self.commands(step)
         except ParamError:
@@ -260,6 +280,14 @@ class Planner:
         return state
 
     def _own_state(self, step: Step) -> State:
+        step = self.here(step)
+        if not self.for_here(step.id):
+            if step.id in EL_BACKFILL:
+                return State(NA, f"{PLATFORM_NAMES[self.info.platform]} has what this brings "
+                                 "to Enterprise Linux already.")
+            return State(NA, f"Not for {PLATFORM_NAMES.get(self.info.platform, 'this system')}"
+                             " yet: this step is written and tested for "
+                             + " and ".join(PLATFORM_NAMES[p] for p in step.platforms) + ".")
         values, problem = None, ""
         try:
             values = self.resolved(step)
@@ -281,16 +309,17 @@ class Planner:
 
     def state(self, step: Step) -> State:
         """A step's state, taking what it needs first into account."""
+        step = self.here(step)
         own = self.own_state(step)
         if own.code not in (READY, INPUT):
             return own
         for need in step.requires:
-            alts = [a for a in alternatives(need) if a in self.ids]
+            alts = self.needed(need)
             if not alts:
                 continue
-            others = [self.state(BY_ID[a]) for a in alts]
+            others = [self.state(self.here(BY_ID[a])) for a in alts]
             if all(o.code in (BLOCKED, NA) for o in others):
-                names = " or ".join(f"'{BY_ID[a].title}'" for a in alts)
+                names = " or ".join(f"'{self.here(BY_ID[a]).title}'" for a in alts)
                 return State(BLOCKED, f"Needs {names} first. {others[0].reason}")
         return own
 
@@ -311,15 +340,15 @@ class Planner:
             if sid in need or sid not in self.ids:
                 return
             need.add(sid)
-            for req in BY_ID[sid].requires:
-                alts = [a for a in alternatives(req) if a in self.ids]
+            for req in self.here(BY_ID[sid]).requires:
+                alts = self.needed(req)
                 if not alts or any(a in need or a in wanted or
-                                   self.own_state(BY_ID[a]).code in (DONE, RESTART)
+                                   self.own_state(self.here(BY_ID[a])).code in (DONE, RESTART)
                                    for a in alts):
                     continue
                 # the first one this computer can use: NVIDIA's own driver, say, unless
                 # Secure Boot blocks it and ELRepo's signed one can go in instead
-                usable = [a for a in alts if self.state(BY_ID[a]).code not in (BLOCKED, NA)]
+                usable = [a for a in alts if self.state(self.here(BY_ID[a])).code not in (BLOCKED, NA)]
                 add((usable or alts)[0])
         for sid in wanted:
             add(sid)

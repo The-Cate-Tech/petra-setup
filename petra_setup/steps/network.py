@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Network: Tailscale, and a fixed address on the home network."""
 
-from ..stepkit import OK, Cmd, Param, Step, key_check, repo_file
+from ..stepkit import OK, Cmd, Param, Step, key_check, on, repo_file
 from ..system import SysInfo
 
 TAILSCALE_REPO = """
@@ -15,6 +15,9 @@ repo_gpgcheck=1
 gpgcheck=1
 gpgkey=https://pkgs.tailscale.com/stable/rhel/10/repo.gpg
 """
+# The same key signs Tailscale's Fedora repository (checked 2026-12-06)
+TAILSCALE_REPO_FEDORA = TAILSCALE_REPO.replace("/rhel/10/", "/fedora/")
+
 
 
 def _has_network(info: SysInfo) -> tuple[str, str]:
@@ -25,6 +28,26 @@ def _has_network(info: SysInfo) -> tuple[str, str]:
 
 def _static_values(values: dict, info: SysInfo) -> dict:
     return {"ip_only": values["address"].split("/")[0]}
+
+
+_TAILSCALE_COMMANDS = (
+    key_check("tailscale"),
+    repo_file("tailscale", TAILSCALE_REPO, "Tailscale"),
+    Cmd("sudo dnf install -y tailscale", "Install it."),
+    Cmd("sudo systemctl enable --now tailscaled",
+        "Start the service now and at every boot."),
+    Cmd("sudo tailscale up --operator=\"$USER\"",
+        "Sign this computer in. It prints a link: open it in a browser and approve "
+        "the device. --operator lets you run `tailscale` without sudo afterwards.",
+        interactive=True),
+)
+
+_TAILSCALE_FEDORA = {
+    key_check("tailscale").run:
+        key_check("tailscale", "https://pkgs.tailscale.com/stable/fedora/repo.gpg"),
+    repo_file("tailscale", TAILSCALE_REPO, "Tailscale").run:
+        repo_file("tailscale", TAILSCALE_REPO_FEDORA, "Tailscale"),
+}
 
 
 STEPS = (
@@ -38,17 +61,7 @@ STEPS = (
                 "and not open source",
         source_url="https://tailscale.com/kb/1511/install-rhel-10",
         check="rpm -q tailscale >/dev/null 2>&1 && systemctl is-enabled --quiet tailscaled",
-        commands=(
-            key_check("tailscale"),
-            repo_file("tailscale", TAILSCALE_REPO, "Tailscale"),
-            Cmd("sudo dnf install -y tailscale", "Install it."),
-            Cmd("sudo systemctl enable --now tailscaled",
-                "Start the service now and at every boot."),
-            Cmd("sudo tailscale up --operator=\"$USER\"",
-                "Sign this computer in. It prints a link: open it in a browser and approve "
-                "the device. --operator lets you run `tailscale` without sudo afterwards.",
-                interactive=True),
-        ),
+        commands=_TAILSCALE_COMMANDS,
         notes=(
             "In the Tailscale admin console, turn on key expiry and device approval, so a "
             "lost or stolen computer cannot stay on your tailnet.",
@@ -58,6 +71,9 @@ STEPS = (
         ),
         undo=("sudo tailscale logout", "sudo dnf remove tailscale",
               "sudo rm /etc/yum.repos.d/tailscale.repo"),
+        overrides=(on("fedora", source_url="https://tailscale.com/kb/1050/install-fedora",
+                      commands=tuple(_TAILSCALE_FEDORA.get(c.run, c)
+                                     for c in _TAILSCALE_COMMANDS)),),
     ),
     Step(
         id="static-ip", group="network", title="Fixed address on your home network",

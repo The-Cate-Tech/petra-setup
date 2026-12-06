@@ -169,7 +169,7 @@ STEPS = (
                 "if [ \"$fs\" = ntfs ]; then\n"
                 "  rpm -q ntfs-3g >/dev/null 2>&1 || sudo dnf install -y ntfs-3g\n"
                 "fi",
-                "A Windows NTFS drive needs ntfs-3g (from EPEL); anything else needs nothing."),
+                "A Windows NTFS drive needs ntfs-3g (from EPEL on Rocky; Fedora has it); anything else needs nothing."),
             Cmd(f"{DISK} mount @{{uuid}} @{{mountpoint}} @{{name}}",
                 "Test the new /etc/fstab line by itself, keep a copy of fstab, add the line, "
                 "check the whole file still parses (or put the copy back), and mount it."),

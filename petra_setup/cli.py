@@ -200,7 +200,10 @@ def cmd_docs(planner: Planner) -> int:
            "or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and "
            "is never ticked for you, saved in a profile or part of a preset.", "",
            "Commands that say `\"$PETRA_HELPERS\"/NAME` run a script shipped with Petra "
-           "Setup in `petra_setup/helpers/NAME`; read it there.", ""]
+           "Setup in `petra_setup/helpers/NAME`; read it there.", "",
+           "Every step is written for Rocky Linux and other Enterprise Linux 10 systems. "
+           "Those marked **Fedora too** have also been run on Fedora; where a command "
+           "differs there, the Fedora form follows. docs/FEDORA.md has the details.", ""]
     full = Planner(planner.info, "full", checker=lambda _t: False)
     prop = {s.id for s in Planner(planner.info, "addons", checker=lambda _t: False).steps}
     for key, title, about in GROUPS:
@@ -210,7 +213,8 @@ def cmd_docs(planner: Planner) -> int:
                     + (" · **non-free**" if s.nonfree else "")
                     + (" · **patents**" if s.encumbered else "")
                     + (f" · **{s.danger_words}**" if s.destructive else "")
-                    + (" · in Add-ons" if s.id in prop else ""), "", s.why, ""]
+                    + (" · in Add-ons" if s.id in prop else "")
+                    + (" · **Fedora too**" if "fedora" in s.platforms else ""), "", s.why, ""]
             if s.unsupported:
                 out += [f"> **Not supported by its publisher.** {s.unsupported}", ""]
             if s.untested:
@@ -235,6 +239,17 @@ def cmd_docs(planner: Planner) -> int:
             out += ["```", ""]
             if s.check:
                 out += ["Counts as done when this succeeds:", "", "```bash", s.check, "```", ""]
+            fedora = s.on_platform("fedora")
+            if fedora is not s and fedora.commands != s.commands:
+                out += ["On Fedora, instead:", "", "```bash"]
+                for cmd in fedora.commands:
+                    if cmd.note:
+                        out += [f"# {line}" for line in _wrap(cmd.note, 86)]
+                    out.append(cmd.run)
+                out += ["```", ""]
+                if fedora.check != s.check:
+                    out += ["On Fedora, done when this succeeds:", "", "```bash", fedora.check,
+                            "```", ""]
             for note in s.notes:
                 first, *rest = note.split("\n")
                 out.append(f"- {first}")

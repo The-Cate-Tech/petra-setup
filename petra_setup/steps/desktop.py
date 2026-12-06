@@ -21,7 +21,7 @@ STEPS = (
               f"| grep -q {APPINDICATOR}",
         commands=(
             Cmd("sudo dnf install -y gnome-shell-extension-appindicator",
-                "Install the extension (EPEL)."),
+                "Install the extension (EPEL on Rocky; Fedora has it)."),
             Cmd("python3 - <<'PY'\n"
                 "import ast, subprocess\n"
                 f"uuid = '{APPINDICATOR}'\n"
@@ -53,7 +53,7 @@ STEPS = (
         check="rpm -q gnome-tweaks gnome-extensions-app >/dev/null 2>&1",
         commands=(
             Cmd("sudo dnf install -y gnome-tweaks gnome-extensions-app",
-                "Install both (Tweaks from EPEL, Extensions from Rocky)."),
+                "Install both (on Rocky, Tweaks comes from EPEL)."),
             Cmd("gsettings set org.gnome.desktop.wm.preferences button-layout "
                 "'appmenu:minimize,maximize,close'",
                 "Put minimise and maximise back next to close. Tweaks can change it back."),

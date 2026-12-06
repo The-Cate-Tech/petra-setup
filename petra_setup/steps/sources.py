@@ -137,7 +137,7 @@ STEPS = (
         check="flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub",
         commands=(
             Cmd("command -v flatpak >/dev/null || sudo dnf install -y flatpak",
-                "Install Flatpak if it is missing (Rocky Workstation has it)."),
+                "Install Flatpak if it is missing (Rocky and Fedora Workstation have it)."),
             Cmd("flatpak remote-add --user --if-not-exists flathub "
                 "https://dl.flathub.org/repo/flathub.flatpakrepo",
                 "Add Flathub for your user."),

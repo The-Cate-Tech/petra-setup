@@ -10,7 +10,7 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-82. Numbers never move: a later decision keeps its number even where it sits in an
+83. Numbers never move: a later decision keeps its number even where it sits in an
 earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
@@ -635,6 +635,22 @@ step already declares when it applies, so Fedora support means adding and adjust
 steps, not rewriting the program. Not attempted in 0.2, so nothing claims to work there
 that was never tested there.
 
+**D-83. Fedora, started in parallel: each step says where it runs.** Dennis asked to
+start Fedora now, with Rocky and RHEL staying the focus. Every step now lists the
+platforms it is written and tested for (`el10` always; `fedora` for 45 steps after a
+run on Fedora 45), and a step whose commands differ carries its Fedora form itself
+(`on("fedora", commands=...)`): dnf 5's `config-manager setopt` for the kernel limit,
+Docker's and Tailscale's Fedora repositories and key files (the same keys, checked
+against the pinned fingerprints). The planner swaps in a step's Fedora form on Fedora,
+shows Rocky-only steps as not applicable with the reason, and drops requirements on
+EPEL, which only brings to Enterprise Linux what Fedora has; a test forbids a Fedora
+step from needing any other Rocky-only step, so nothing falls away silently. The list
+of Fedora steps is in one place (`catalog.FEDORA_TOO`) so it is easy to audit.
+Considered: a separate Fedora catalog (two of everything to keep in step), and
+per-command platform switches in shell (`if [ -e /etc/fedora-release ]`), which would
+put untested branches into every exported script. RPM Fusion, codecs and NVIDIA wait
+for each Fedora release's RPM Fusion keys to be recorded ([FEDORA.md](FEDORA.md)).
+
 ## Open questions
 
 Things decided "not yet", each waiting on a choice or on testing this program could not
@@ -648,6 +664,8 @@ do in its own test container:
 3. **Restoring on real hardware** (D-46, D-81): both whole-system restores are tested in
    a container on loop devices, not yet from a real live USB onto a real drive, with LVM
    and LUKS volumes.
-4. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.
+4. **Fedora** (D-83): 45 steps run on Fedora 45 in a container; RPM Fusion, codecs,
+   NVIDIA, restore points and the Btrfs layout are next, and a Fedora VM run of the
+   window ([FEDORA.md](FEDORA.md)).
 5. **Wired Xbox pads on real hardware** (D-79): built and signed on Rocky 10.3's kernel,
    not yet loaded with a pad plugged in.

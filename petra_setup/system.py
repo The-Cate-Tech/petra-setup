@@ -210,8 +210,17 @@ class SysInfo:
 
     # ------------------------------------------------------------------ derived facts
     @property
+    def platform(self) -> str:
+        """Which family of steps applies here: "el10", "fedora", or "" for neither."""
+        if self.platform_id == SUPPORTED_PLATFORM:
+            return "el10"
+        if self.os_id == "fedora":
+            return "fedora"
+        return ""
+
+    @property
     def supported(self) -> bool:
-        return self.platform_id == SUPPORTED_PLATFORM and self.arch == "x86_64"
+        return bool(self.platform) and self.arch == "x86_64"
 
     @property
     def has_nvidia(self) -> bool:
@@ -239,8 +248,9 @@ class SysInfo:
         out = []
         if not self.supported:
             out.append(f"This is {self.os_name} ({self.arch or 'unknown CPU'}). Petra Setup "
-                       "runs its steps only on Rocky Linux 10 and other Enterprise Linux 10 "
-                       "systems on x86_64. You can still read every step and export a script.")
+                       "runs its steps on Rocky Linux 10 and other Enterprise Linux 10 "
+                       "systems, and some of them on Fedora, on x86_64. You can still read "
+                       "every step and export a script.")
         if self.is_live:
             out.append("This is the live installer session, not the installed system. "
                        "Anything installed here is gone at the next restart. Restart into "
@@ -258,10 +268,15 @@ class SysInfo:
             out.append(f"A newer kernel ({self.kernel_newest}) is installed than the one "
                        f"running ({self.kernel}). Restart before installing drivers, so "
                        "they are built for the kernel you will actually boot.")
-        if self.has_nvidia and self.secure_boot:
-            out.append("Secure Boot is on. NVIDIA's driver is built on this computer and "
-                       "is not signed, so it will not load until Secure Boot is turned off "
-                       "in the firmware or you enrol your own key (docs/DECISIONS.md).")
+        if self.platform == "fedora":
+            out.append("Fedora support has only just started. Petra Setup is written for "
+                       "Rocky Linux; steps that have not been written and tested for Fedora "
+                       "yet are shown as not applicable, with the reason (docs/FEDORA.md).")
+        if self.has_nvidia and self.secure_boot and self.platform == "el10":
+            out.append("Secure Boot is on. A driver built on this computer is not signed and "
+                       "will not load, so use 'NVIDIA driver, Secure Boot-ready (ELRepo)', "
+                       "which enrols ELRepo's key at the next restart (docs/DECISIONS.md, "
+                       "D-48).")
         if self.selinux and self.selinux != "Enforcing":
             out.append(f"SELinux is {self.selinux}. Rocky ships it Enforcing, and every "
                        "step here is written to work with it left on.")
@@ -269,8 +284,9 @@ class SysInfo:
             out.append(f"The root volume is {self.root_total_gb:.0f} GiB. The installer's "
                        "automatic layout gives / 70 GiB, and drivers, kernels and "
                        "system-wide Flatpaks all land there. Petra Setup installs Flatpaks "
-                       "for your user (in /home) for that reason. Storage has two steps "
-                       "that can grow it; read docs/STORAGE.md before using either.")
+                       "for your user (in /home) for that reason."
+                       + (" Storage has two steps that can grow it; read docs/STORAGE.md "
+                          "before using either." if self.platform == "el10" else ""))
         if self.in_container:
             out.append("This is running inside a container. The computer's real drives can "
                        "look unused from in here, so every step that erases or mounts a "

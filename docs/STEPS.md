@@ -6,13 +6,15 @@ Petra Setup 0.2.0. Steps run in the order shown. A step marked **non-free** fetc
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 
+Every step is written for Rocky Linux and other Enterprise Linux 10 systems. Those marked **Fedora too** have also been run on Fedora; where a command differs there, the Fedora form follows. docs/FEDORA.md has the details.
+
 ## Start here
 
 A name, updates, and room for kernels.
 
 ### Name this computer
 
-`hostname` · systemd (LGPL-2.1-or-later), already installed
+`hostname` · systemd (LGPL-2.1-or-later), already installed · **Fedora too**
 
 The live installer leaves the name 'localhost-live' behind. The name shows in your terminal, on your network and in Tailscale, so pick it once, early.
 
@@ -33,7 +35,7 @@ Counts as done when this succeeds:
 
 ### Update everything
 
-`update` · Rocky Linux packages, each under its own free licence · in Add-ons
+`update` · Rocky Linux packages, each under its own free licence · in Add-ons · **Fedora too**
 
 A driver is built against the kernel that is running. If a newer kernel arrives after the driver, you rebuild; if it arrives first and you restart, the driver is built once, for the kernel you will keep using.
 
@@ -48,7 +50,7 @@ sudo dnf upgrade --refresh -y
 
 ### Keep at most three kernels
 
-`kernel-cap` · dnf (GPL-2.0-or-later), already installed
+`kernel-cap` · dnf (GPL-2.0-or-later), already installed · **Fedora too**
 
 Each kernel and its driver build take space on /. The installer's automatic layout makes / only 70 GiB, and a full system volume is how updates start failing. Three kernels is Rocky's own default; this makes sure it is set.
 
@@ -61,6 +63,19 @@ Counts as done when this succeeds:
 
 ```bash
 grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf
+```
+
+On Fedora, instead:
+
+```bash
+# Write the limit into dnf 5's settings.
+sudo dnf config-manager setopt installonly_limit=3
+```
+
+On Fedora, done when this succeeds:
+
+```bash
+grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf /etc/dnf/libdnf5.conf.d/*.conf
 ```
 
 ## Software sources
@@ -261,12 +276,12 @@ sudo dnf remove elrepo-release
 
 ### Flathub, for your user
 
-`flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons
+`flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons · **Fedora too**
 
 Flatpak apps installed system-wide live on /, which the installer makes small. Installed for your user they live in /home. Petra Setup uses the user scope for every Flatpak, so there is exactly one place to look.
 
 ```bash
-# Install Flatpak if it is missing (Rocky Workstation has it).
+# Install Flatpak if it is missing (Rocky and Fedora Workstation have it).
 command -v flatpak >/dev/null || sudo dnf install -y flatpak
 # Add Flathub for your user.
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -329,7 +344,7 @@ See, mount, format and combine drives. The system drive is never offered for era
 
 ### See your drives clearly
 
-`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools)
+`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools) · **Fedora too**
 
 GNOME Files never shows device names, and a storage pool can make a disk seem to vanish. Disks shows each drive, its partitions and where they are mounted; `drives` prints the same map in a terminal, with serial numbers; smartctl reads a drive's own health report.
 
@@ -358,7 +373,7 @@ sed -i '/alias drives=/d' ~/.bashrc
 
 ### Mount a drive that has files on it
 
-`mount-drive` · util-linux (GPL-2.0-or-later), ntfs-3g (GPL-2.0-or-later)
+`mount-drive` · util-linux (GPL-2.0-or-later), ntfs-3g (GPL-2.0-or-later) · **Fedora too**
 
 Names like /dev/sdc are handed out afresh at every boot and really do move. A UUID names the filesystem itself. `nofail` stops a missing drive from dropping the boot into emergency mode, and `x-gvfs-show` makes GNOME Files list a drive that lives under /mnt, which it otherwise hides. Windows (NTFS and exFAT) drives are mounted with you as their owner, since they have no Linux permissions of their own.
 
@@ -367,7 +382,8 @@ Needs first: EPEL and CRB.
 You are asked for: Drive (Only filesystems that are not mounted, not already in /etc/fstab, and not on the system drive are listed.), Mount at (A folder under /mnt.), Name in Files (Optional. Letters, digits, - _ and . only.)
 
 ```bash
-# A Windows NTFS drive needs ntfs-3g (from EPEL); anything else needs nothing.
+# A Windows NTFS drive needs ntfs-3g (from EPEL on Rocky; Fedora has it); anything else
+# needs nothing.
 fs=$(lsblk -no FSTYPE /dev/disk/by-uuid/<uuid>)
 if [ "$fs" = ntfs ]; then
   rpm -q ntfs-3g >/dev/null 2>&1 || sudo dnf install -y ntfs-3g
@@ -396,7 +412,7 @@ Use 'Stop mounting a drive'.
 
 ### Stop mounting a drive
 
-`unmount-drive` · util-linux (GPL-2.0-or-later), already installed
+`unmount-drive` · util-linux (GPL-2.0-or-later), already installed · **Fedora too**
 
 Before a drive is unplugged for good, reformatted or given away, the system has to stop expecting it. This unmounts it, removes its line from /etc/fstab (keeping a copy), and removes the empty folder it was mounted on. Nothing on the drive itself changes.
 
@@ -419,7 +435,7 @@ Use 'Mount a drive that has files on it'.
 
 ### Format a drive
 
-`format-drive` · util-linux, parted, xfsprogs, e2fsprogs, exfatprogs (GPL-2.0 and later) · **ERASES DATA**
+`format-drive` · util-linux, parted, xfsprogs, e2fsprogs, exfatprogs (GPL-2.0 and later) · **ERASES DATA** · **Fedora too**
 
 A new or reused drive needs a partition table and a filesystem before it can hold files. This makes one partition across the whole drive, formats it, mounts it permanently by UUID, shows it in Files, and makes you its owner so you can write to it without sudo.
 
@@ -616,7 +632,7 @@ NVIDIA's driver, and hardware video decoding.
 
 ### What drivers need to build
 
-`build-tools` · GPL-2.0 (kernel headers, DKMS, git), GPL-3.0-or-later (gcc, make) · in Add-ons
+`build-tools` · GPL-2.0 (kernel headers, DKMS, git), GPL-3.0-or-later (gcc, make) · in Add-ons · **Fedora too**
 
 NVIDIA's driver and the Xbox controller driver are compiled on this computer. `kernel-devel-matched` always pulls the headers for the exact kernel installed, which is what a build that fails on a mismatch needs.
 
@@ -929,14 +945,14 @@ Tray icons, window buttons, archives and AppImages.
 
 ### Tray icons
 
-`tray-icons` · GPL-2.0-or-later
+`tray-icons` · GPL-2.0-or-later · **Fedora too**
 
 GNOME dropped the system tray years ago, and many apps still use one. Without it, an app that 'minimises to tray' simply disappears. Rocky's own GNOME carries this extension in EPEL; it is the one Ubuntu ships turned on.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install the extension (EPEL).
+# Install the extension (EPEL on Rocky; Fedora has it).
 sudo dnf install -y gnome-shell-extension-appindicator
 # Turn it on for your user, keeping any extensions already on.
 python3 - <<'PY'
@@ -971,14 +987,14 @@ sudo dnf remove gnome-shell-extension-appindicator
 
 ### GNOME Tweaks and Extensions
 
-`gnome-tweaks` · GPL-3.0-or-later (Tweaks), GPL-2.0-or-later (Extensions)
+`gnome-tweaks` · GPL-3.0-or-later (Tweaks), GPL-2.0-or-later (Extensions) · **Fedora too**
 
 GNOME hides settings many people look for straight away: window buttons, font scaling, apps that start at login. Tweaks shows them; the Extensions app turns extensions on and off and opens their settings.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install both (Tweaks from EPEL, Extensions from Rocky).
+# Install both (on Rocky, Tweaks comes from EPEL).
 sudo dnf install -y gnome-tweaks gnome-extensions-app
 # Put minimise and maximise back next to close. Tweaks can change it back.
 gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
@@ -999,7 +1015,7 @@ gsettings reset org.gnome.desktop.wm.preferences button-layout
 
 ### Archives: 7z, RAR and more
 
-`archives` · LGPL-2.1-or-later (7-Zip), GPL-2.0-or-later (unrar-free, lzip, cabextract)
+`archives` · LGPL-2.1-or-later (7-Zip), GPL-2.0-or-later (unrar-free, lzip, cabextract) · **Fedora too**
 
 GNOME Files opens .zip and .tar by itself. 7-Zip adds .7z and most other formats; unrar-free reads older RAR archives; all of it is free software from EPEL.
 
@@ -1054,7 +1070,7 @@ sudo dnf remove unrar
 
 ### AppImage support
 
-`appimage-support` · LGPL-2.1-or-later · in Add-ons
+`appimage-support` · LGPL-2.1-or-later · in Add-ons · **Fedora too**
 
 An AppImage mounts itself with FUSE 2, which Rocky no longer installs by default. Without it, an AppImage stops with 'dlopen(): error loading libfuse.so.2'.
 
@@ -1080,7 +1096,7 @@ sudo dnf remove fuse-libs
 
 ### Gear Lever
 
-`gear-lever` · GPL-3.0-or-later
+`gear-lever` · GPL-3.0-or-later · **Fedora too**
 
 An AppImage is a loose file. Gear Lever moves it into one folder, adds it to the app menu with its icon, and checks for updates where the AppImage says how.
 
@@ -1107,7 +1123,7 @@ flatpak uninstall --user it.mijorus.gearlever
 
 ### Never suspend
 
-`no-suspend` · GNOME settings (GPL-2.0-or-later), already installed
+`no-suspend` · GNOME settings (GPL-2.0-or-later), already installed · **Fedora too**
 
 GNOME suspends an idle desktop. A suspended computer drops off the network: streams stop, long copies die, remote sessions hang.
 
@@ -1140,14 +1156,14 @@ Office, Proton, Claude and Phosphor, each from its publisher.
 
 ### Flatseal
 
-`flatseal` · GPL-3.0-or-later
+`flatseal` · GPL-3.0-or-later · **Fedora too**
 
 A sandbox is only as tight as its permissions. Flatseal shows every app's file, device and network access and lets you narrow it. EPEL packages it, so it updates with the system.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install it (EPEL).
+# Install it (EPEL on Rocky; Fedora has it).
 sudo dnf install -y flatseal
 ```
 
@@ -1165,7 +1181,7 @@ sudo dnf remove flatseal
 
 ### LibreOffice
 
-`libreoffice` · MPL-2.0
+`libreoffice` · MPL-2.0 · **Fedora too**
 
 Red Hat removed LibreOffice from Enterprise Linux 10, so Rocky 10 has no package for it. The Flatpak is published by The Document Foundation itself and updates with your other apps.
 
@@ -1193,7 +1209,7 @@ flatpak uninstall --user org.libreoffice.LibreOffice
 
 ### Proton VPN
 
-`proton-vpn` · GPL-3.0 (the client). The VPN service is a hosted service
+`proton-vpn` · GPL-3.0 (the client). The VPN service is a hosted service · **Fedora too**
 
 Proton has no repository for Enterprise Linux (its RPM repository is built for Fedora), so the Flatpak is the route that updates itself here.
 
@@ -1221,7 +1237,7 @@ flatpak uninstall --user com.protonvpn.www
 
 ### Proton Pass
 
-`proton-pass` · GPL-3.0 (the client)
+`proton-pass` · GPL-3.0 (the client) · **Fedora too**
 
 Installed as a Flatpak so it updates with everything else.
 
@@ -1248,7 +1264,7 @@ flatpak uninstall --user me.proton.Pass
 
 ### Proton Mail
 
-`proton-mail` · GPL-3.0 (the client)
+`proton-mail` · GPL-3.0 (the client) · **Fedora too**
 
 Installed as a Flatpak so it updates with everything else.
 
@@ -1275,7 +1291,7 @@ flatpak uninstall --user me.proton.Mail
 
 ### Proton Mail Bridge
 
-`proton-bridge` · GPL-3.0
+`proton-bridge` · GPL-3.0 · **Fedora too**
 
 Only needed if you use a separate mail program. Needs a paid Proton plan.
 
@@ -1302,7 +1318,7 @@ flatpak uninstall --user ch.protonmail.protonmail-bridge
 
 ### Lumo
 
-`lumo` · GPL-3.0-only (the client). The assistant itself is a hosted service
+`lumo` · GPL-3.0-only (the client). The assistant itself is a hosted service · **Fedora too**
 
 Proton publishes Lumo for Linux on Flathub. It updates with your other apps.
 
@@ -1330,7 +1346,7 @@ flatpak uninstall --user me.proton.Lumo
 
 ### Claude
 
-`claude-desktop` · Proprietary: Anthropic's terms. Bundles Electron (MIT) and others · **non-free** · in Add-ons
+`claude-desktop` · Proprietary: Anthropic's terms. Bundles Electron (MIT) and others · **non-free** · in Add-ons · **Fedora too**
 
 Anthropic publishes the Claude app for Linux as a signed Debian package. This step checks that package the way apt would: Anthropic's key, recorded here, signs the repository index; the index gives the package list's checksum; the list gives the package's. Only a package that passes all three is unpacked, into /opt/claude-desktop, with a menu entry.
 
@@ -1367,7 +1383,7 @@ sudo /usr/local/sbin/petra-claude-desktop remove
 
 ### Phosphor
 
-`phosphor` · GPL-3.0-or-later
+`phosphor` · GPL-3.0-or-later · **Fedora too**
 
 Phosphor runs language models on this computer, with nothing sent anywhere. It ships as one AppImage; this fetches the newest release from GitHub, checks it against the release's published checksums, and puts it in ~/Applications.
 
@@ -1413,7 +1429,7 @@ Firefox is already here. These add the others.
 
 ### LibreWolf
 
-`librewolf` · MPL-2.0
+`librewolf` · MPL-2.0 · **Fedora too**
 
 LibreWolf publishes an RPM repository, so it updates with `dnf upgrade` like everything else and needs no Flatpak.
 
@@ -1471,7 +1487,7 @@ sudo rm /etc/yum.repos.d/librewolf.repo
 
 ### Brave
 
-`brave` · MPL-2.0 (the browser). Brave's optional services have their own terms
+`brave` · MPL-2.0 (the browser). Brave's optional services have their own terms · **Fedora too**
 
 Brave publishes an RPM repository that Rocky is listed for, so it updates with the rest of the system.
 
@@ -1523,7 +1539,7 @@ sudo rm /etc/yum.repos.d/brave-browser.repo
 
 ### Google Chrome
 
-`chrome` · Proprietary: Google Chrome Terms of Service · **non-free** · in Add-ons
+`chrome` · Proprietary: Google Chrome Terms of Service · **non-free** · in Add-ons · **Fedora too**
 
 Some sites and work tools are only tested on Chrome. Google's RPM repository keeps it updated with `dnf upgrade`.
 
@@ -1581,7 +1597,7 @@ git, editors, containers and Claude Code.
 
 ### Set your git name and address
 
-`git-identity` · git (GPL-2.0), already installed
+`git-identity` · git (GPL-2.0), already installed · **Fedora too**
 
 With no identity set, git invents one from your login and the computer's host name and writes it into every commit, permanently. An alias and a throwaway address work as well as real ones.
 
@@ -1613,7 +1629,7 @@ git config --global --unset user.email
 
 ### Visual Studio Code
 
-`vscode` · Proprietary: Microsoft Software License Terms (the build); the source is MIT · **non-free** · in Add-ons
+`vscode` · Proprietary: Microsoft Software License Terms (the build); the source is MIT · **non-free** · in Add-ons · **Fedora too**
 
 Microsoft publishes VS Code as an RPM repository, so it updates with `dnf upgrade`. Microsoft's build adds its extension marketplace and telemetry to the open-source code.
 
@@ -1669,7 +1685,7 @@ sudo rm /etc/yum.repos.d/vscode.repo
 
 ### Docker Engine
 
-`docker` · Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd)
+`docker` · Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd) · **Fedora too**
 
 Rocky ships Podman, which runs most containers the same way. Some projects need Docker itself: Compose files that rely on Docker's behaviour, or tools that talk to the Docker socket. Docker publishes a repository for Enterprise Linux 10, and Docker and Podman can live side by side.
 
@@ -1718,6 +1734,47 @@ Counts as done when this succeeds:
 rpm -q docker-ce >/dev/null 2>&1 && systemctl is-enabled --quiet docker
 ```
 
+On Fedora, instead:
+
+```bash
+# Remove podman-docker if present: it is Podman pretending to be the `docker` command,
+# and would collide with the real one. Podman stays.
+if rpm -q podman-docker >/dev/null 2>&1; then
+  sudo dnf remove -y podman-docker
+fi
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://download.docker.com/linux/fedora/gpg
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="060A61C51B558A7F742B77AAC52FEB6B621E9F35"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Docker's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/docker-ce.repo >/dev/null <<'REPO'
+[docker-ce-stable]
+name=Docker CE Stable - $basearch
+baseurl=https://download.docker.com/linux/fedora/$releasever/$basearch/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://download.docker.com/linux/fedora/gpg
+REPO
+# Install the engine, its command, containerd, Buildx and Compose.
+sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+# Start Docker now and at every boot.
+sudo systemctl enable --now docker
+# Check it works.
+sudo docker run --rm hello-world
+```
+
 - Petra Setup does not add you to the `docker` group: membership is the same as having root, without a password. Use `sudo docker`, or Docker's rootless mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/rootless/).
 - If dnf reports a conflict with `runc`, something installed needs runc, which containerd.io replaces. Remove that first, or use Podman.
 - Docker adds its own firewalld zone and rules for published ports.
@@ -1732,14 +1789,14 @@ Images and volumes stay in /var/lib/docker until you delete it.
 
 ### Distrobox
 
-`distrobox` · GPL-3.0-only
+`distrobox` · GPL-3.0-only · **Fedora too**
 
 Some software is only packaged for one distribution. Distrobox runs that distribution in a Podman container that shares your home folder, devices and desktop, so its apps feel native and nothing touches Rocky itself.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install Distrobox and Podman (EPEL and Rocky).
+# Install Distrobox and Podman (on Rocky, Distrobox comes from EPEL).
 sudo dnf install -y distrobox podman
 ```
 
@@ -1760,7 +1817,7 @@ sudo dnf remove distrobox
 
 ### Claude Code
 
-`claude-code` · Proprietary: Anthropic's Commercial or Consumer Terms · **non-free** · in Add-ons
+`claude-code` · Proprietary: Anthropic's Commercial or Consumer Terms · **non-free** · in Add-ons · **Fedora too**
 
 Anthropic publishes a signed dnf repository for Fedora and RHEL, which covers Rocky. Installed from it, Claude Code updates with `dnf upgrade` and lives where every other program does, instead of in a script-managed folder.
 
@@ -1821,7 +1878,7 @@ Tailscale, and a fixed address on your home network.
 
 ### Tailscale
 
-`tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source
+`tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source · **Fedora too**
 
 Tailscale builds a private WireGuard network between your own devices. A media server or SSH becomes reachable from your phone anywhere, while nothing is exposed to the internet.
 
@@ -1868,6 +1925,45 @@ Counts as done when this succeeds:
 rpm -q tailscale >/dev/null 2>&1 && systemctl is-enabled --quiet tailscaled
 ```
 
+On Fedora, instead:
+
+```bash
+# Fetch the publisher's signing key, refuse it unless every key in it matches a
+# fingerprint recorded in Petra Setup, then trust it.
+key=$(mktemp)
+trap 'rm -f "$key"' EXIT
+curl -fsSL -o "$key" https://pkgs.tailscale.com/stable/fedora/repo.gpg
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="2596A99EAAB33821893C0A79458CA832957F5868"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Petra Setup."
+sudo rpm --import "$key"
+# Write Tailscale's repository file, with signature checking on.
+sudo tee /etc/yum.repos.d/tailscale.repo >/dev/null <<'REPO'
+[tailscale-stable]
+name=Tailscale stable
+baseurl=https://pkgs.tailscale.com/stable/fedora/$basearch
+enabled=1
+type=rpm
+repo_gpgcheck=1
+gpgcheck=1
+gpgkey=https://pkgs.tailscale.com/stable/fedora/repo.gpg
+REPO
+# Install it.
+sudo dnf install -y tailscale
+# Start the service now and at every boot.
+sudo systemctl enable --now tailscaled
+# Sign this computer in. It prints a link: open it in a browser and approve the device.
+# --operator lets you run `tailscale` without sudo afterwards.
+sudo tailscale up --operator="$USER"
+```
+
 - In the Tailscale admin console, turn on key expiry and device approval, so a lost or stolen computer cannot stay on your tailnet.
 - A VPN kill switch (Proton VPN's, for one) can block tailnet traffic.
 - With 'Tray icons' on, `tailscale systray` puts a Tailscale menu in the top bar. Add it to Tweaks' startup apps to have it every time.
@@ -1882,7 +1978,7 @@ sudo rm /etc/yum.repos.d/tailscale.repo
 
 ### Fixed address on your home network
 
-`static-ip` · NetworkManager (GPL-2.0-or-later), already installed
+`static-ip` · NetworkManager (GPL-2.0-or-later), already installed · **Fedora too**
 
 A server whose address moves breaks every app that remembers it. A router reservation does the same job, but an ISP's router is often managed from the ISP's cloud app, which then learns this computer's name and hardware address. Setting it here tells the router nothing.
 
@@ -1922,7 +2018,7 @@ Steam as a Flatpak, controllers, Proton builds, overlays.
 
 ### Steam
 
-`steam` · Proprietary: Steam Subscriber Agreement · **non-free** · in Add-ons
+`steam` · Proprietary: Steam Subscriber Agreement · **non-free** · in Add-ons · **Fedora too**
 
 Enterprise Linux 10 dropped every 32-bit package, and Steam needs 32-bit libraries, so the RPM route is closed. The Flatpak carries its own 32-bit runtime inside the sandbox and touches nothing on the system.
 
@@ -1988,14 +2084,14 @@ v=$(tr . - < /sys/module/nvidia/version 2>/dev/null) && [ -n "$v" ] && flatpak i
 
 ### Controller access for Steam
 
-`steam-devices` · MIT
+`steam-devices` · MIT · **Fedora too**
 
 Steam Input talks to controllers directly and creates a virtual gamepad through /dev/uinput. A Flatpak cannot install rules on the system, so without these Steam warns and gamepads misbehave. EPEL packages Valve's rules.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install Valve's rules (EPEL).
+# Install Valve's rules (EPEL on Rocky; Fedora has them).
 sudo dnf install -y steam-devices
 # Make udev apply them now.
 sudo udevadm control --reload-rules && sudo udevadm trigger
@@ -2019,7 +2115,7 @@ sudo dnf remove steam-devices
 
 ### Xbox controllers over Bluetooth
 
-`xpadneo` · GPL-3.0
+`xpadneo` · GPL-3.0 · **Fedora too**
 
 Over Bluetooth these controllers need xpadneo for correct buttons, rumble and battery level. It is a kernel module built here by DKMS.
 
@@ -2028,8 +2124,8 @@ Needs first: What drivers need to build.
 ```bash
 # Bluetooth tools (GNOME already has them).
 sudo dnf install -y bluez
-# Fetch xpadneo at the commit that was read and built on Rocky 10.2, and run its
-# installer, which registers the module with DKMS.
+# Fetch xpadneo at the commit that was read and built on Rocky 10.2 (and on Fedora 45's
+# kernel 7.3), and run its installer, which registers the module with DKMS.
 src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git "$src" && git -C "$src" checkout -q 56b538d951300bf804f6631738603c5eb14c04f0
 (cd "$src" && sudo ./install.sh)
 sudo rm -rf "$src"
@@ -2091,7 +2187,7 @@ sudo dkms remove hid-xpadneo --all
 
 ### Xbox controllers over USB (wired)
 
-`xpad` · GPL-2.0-or-later
+`xpad` · GPL-2.0-or-later · **Fedora too**
 
 Red Hat builds Enterprise Linux 10's kernel without `xpad`, so an Xbox pad plugged in by cable gets no driver at all: no buttons, no rumble, nothing in Steam. paroj/xpad is the maintained copy of the kernel's own driver, with newer devices added, and DKMS rebuilds it for every kernel update.
 
@@ -2182,7 +2278,7 @@ sudo rm -rf /usr/src/xpad-0.4
 
 ### ProtonPlus
 
-`protonplus` · GPL-3.0
+`protonplus` · GPL-3.0 · **Fedora too**
 
 Some games need a newer or patched Proton than Steam ships. ProtonPlus downloads those builds into Steam's own folder.
 
@@ -2211,7 +2307,7 @@ flatpak uninstall --user com.vysp3r.ProtonPlus
 
 ### MangoHud and gamescope for Steam
 
-`steam-overlays` · MIT (MangoHud), BSD-2-Clause (gamescope)
+`steam-overlays` · MIT (MangoHud), BSD-2-Clause (gamescope) · **Fedora too**
 
 Inside the sandbox these are Vulkan layers, and a layer loads only if its branch matches the runtime Steam itself runs on.
 
@@ -2235,7 +2331,7 @@ flatpak list --user --runtime --columns=application 2>/dev/null | grep -q Vulkan
 
 ### Heroic Games Launcher
 
-`heroic` · GPL-3.0
+`heroic` · GPL-3.0 · **Fedora too**
 
 An open launcher for the stores that have no Linux client of their own.
 
@@ -2266,7 +2362,7 @@ Jellyfin serving one folder to your home network.
 
 ### Jellyfin server
 
-`jellyfin` · GPL-2.0
+`jellyfin` · GPL-2.0 · **Fedora too**
 
 Jellyfin has no repository for Enterprise Linux 10; the guides that exist install hand-downloaded packages built for version 7. The Flatpak updates itself, and its whole state is one folder you can move to another machine.
 
@@ -2298,7 +2394,7 @@ flatpak uninstall --user org.jellyfin.JellyfinServer
 
 ### Give Jellyfin its media folder
 
-`jellyfin-access` · Flatpak (LGPL-2.1-or-later)
+`jellyfin-access` · Flatpak (LGPL-2.1-or-later) · **Fedora too**
 
 By default the sandbox cannot see your drives. Read-only access means a bug or a bad plugin cannot change or delete your library.
 
@@ -2329,7 +2425,7 @@ flatpak override --user --reset org.jellyfin.JellyfinServer
 
 ### Start Jellyfin at boot
 
-`jellyfin-service` · systemd (LGPL-2.1-or-later), already installed
+`jellyfin-service` · systemd (LGPL-2.1-or-later), already installed · **Fedora too**
 
 Without this, every restart takes the server down until someone logs in and launches it by hand, and every TV in the house loses it.
 
@@ -2380,7 +2476,7 @@ sudo loginctl disable-linger "$USER"
 
 ### Open Jellyfin to your home network
 
-`jellyfin-firewall` · firewalld (GPL-2.0-or-later), already installed
+`jellyfin-firewall` · firewalld (GPL-2.0-or-later), already installed · **Fedora too**
 
 Rocky's firewall blocks the port, so the server answers on the computer itself and nowhere else: phones and TVs just time out. This rule admits your home network and still refuses everything else.
 

@@ -49,3 +49,11 @@ def planner(info):
     p = engine.Planner(info, "full")
     p.values.update(VALUES)
     return p
+
+
+@pytest.fixture
+def fedora():
+    """The demo computer, as Fedora 45."""
+    info = system.demo()
+    info.os_id, info.platform_id, info.os_name = "fedora", "platform:f45", "Fedora Linux 45"
+    return info
