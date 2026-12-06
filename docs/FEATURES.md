@@ -47,7 +47,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   program that never holds the password cannot leak it (D-04).
 
 ### Starting points (presets)
-- **For**: "I just want a normal computer" / "I want to game" without reading 65 steps.
+- **For**: "I just want a normal computer" / "I want to game" without reading 66 steps.
 - **Does**: Recommended, Everyday desktop, Gaming, Privacy, Developer and Home media
   server each tick the steps that apply to *this* computer and are not done yet. They
   add to what is ticked; nothing runs until Run.
@@ -210,8 +210,17 @@ runs from is never offered for erasing (D-26, D-27).
 - **For**: a `/` that is filling up.
 - **Does**: grows `/` into free space beside it, while running, after you type GROW.
 - **Why this way**: the only step that touches the system drive, and it only adds. It
-  never adds another drive to the system (that would double the ways to lose it), and
-  taking space from `/home` is written out for the live USB instead (D-38).
+  never adds another drive to the system (that would double the ways to lose it) (D-38).
+
+### Take room from /home for /
+- **For**: a `/` that is full when the installer gave everything else to `/home`.
+- **Does**: copies `/home` to another drive now; then, from the live USB, one script
+  checks the copy file by file, waits for MOVE, removes and remakes `/home` smaller,
+  grows `/`, fixes `/etc/fstab` and copies everything back.
+- **Why this way**: XFS cannot shrink, so this is the only way, and it cannot happen
+  while logged in. Doing the long copy first keeps the computer usable; the script on
+  the live USB carries on after a power cut and never deletes the copy (D-82). Marked
+  as not yet run on a real computer until it has been.
 
 ### One reviewed script for all of it
 - **For**: making sure every safety check runs, the same way, every time.

@@ -10,7 +10,7 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-81. Numbers never move: a later decision keeps its number even where it sits in an
+82. Numbers never move: a later decision keeps its number even where it sits in an
 earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
@@ -300,9 +300,30 @@ The step needs the word `GROW` and says XFS can never shrink. Two things are ref
 purpose: adding another drive to the system's volume group (if that drive died, the
 system would die with it), and taking space from `/home` while running (XFS cannot
 shrink; it means copying `/home` away, recreating it smaller, and copying back, which
-must happen from the live USB). The second is written out step by step in
-[STORAGE.md](STORAGE.md#taking-space-from-home) rather than automated, because it has
-not been tested end to end by this program (see [Open questions](#open-questions)).
+must happen from the live USB). The second now has a step of its own (D-82).
+
+**D-82. Taking room from `/home`: a step now, a script on the live USB, MOVE typed.**
+Dennis asked for a guided script he could try in a VM rather than a page of commands.
+"Take room from /home for /" does what can be done while running: it checks the layout
+(`/` and `/home` XFS or ext4 volumes in one group), the sizes (the new `/home` must hold
+its files, a tenth more and 1 GiB), and the copy drive (mounted, XFS/ext4/Btrfs, not on
+any disk of that group, with room), copies `/home` there, and leaves a plan and the
+script beside the copy. `petra-home-move finish` on the live USB does the rest: it
+refuses unless the system volume's UUID and machine id match the plan, no volume of the
+group is mounted, and the copy is off the group's disks; it copies again with nothing
+running, compares file by file, checks the room again, waits for MOVE typed at the
+keyboard, removes `/home`, grows `/`, makes the new `/home` (tagged `petra_home_move`),
+puts its UUID in `/etc/fstab` (the only line changed, the old file kept), copies back,
+compares again and sets `.autorelabel`. Every phase is read from LVM, not from a note,
+so after a power cut `finish` carries on; a `/home` that is neither the planned one nor
+tagged is refused. The plan is parsed, never sourced, and every value in it must be
+plain. On the live USB LVM is told to ignore any devices file, so it sees the
+computer's own disks. The copy is never deleted by it. Considered: one script run
+entirely from the live USB (the first, long copy would then happen with the computer
+unusable, and the live USB would need the copy drive chosen by name, which is where
+mistakes happen); shrinking ext4 in place (XFS, Rocky's default, cannot, and one path
+for both is simpler to trust). The whole move passes on real LVM in CI; it has not yet
+run from a real live USB on a real system drive, and the step says so.
 
 **D-39. `findmnt A B` is not two checks.** It looks for device A mounted at B and prints
 nothing. That silence was once read as "both unmounted". Check one path at a time.
@@ -619,12 +640,11 @@ that was never tested there.
 Things decided "not yet", each waiting on a choice or on testing this program could not
 do in its own test container:
 
-1. **Taking space from `/home` for `/`, automated.** Written out by hand in STORAGE.md;
-   automating it needs an end-to-end test on real LVM, which the test container (no
-   device-mapper) cannot provide.
+1. **Taking room from `/home` on a real computer** (D-82): passes on real LVM in CI,
+   not yet from a real live USB on a real system drive. Dennis is trying it in a VM.
 2. **Pools, removing pools and growing `/` on real LVM.** Their argument and safety checks
    are tested; `lvcreate`, `lvextend` and `raid1` themselves need a machine or VM with
-   device-mapper.
+   device-mapper (CI's runners have it, so these can move there next).
 3. **Restoring on real hardware** (D-46, D-81): both whole-system restores are tested in
    a container on loop devices, not yet from a real live USB onto a real drive, with LVM
    and LUKS volumes.

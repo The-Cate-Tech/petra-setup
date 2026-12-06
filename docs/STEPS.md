@@ -517,8 +517,38 @@ sudo bash "$PETRA_HELPERS"/petra-disk grow-root <size>
 - SERIOUS: this changes the drive the computer starts from. A power cut in the middle is unlikely to hurt (LVM and XFS both write in steps that survive one), but have a backup of anything you cannot lose before you start.
 - XFS cannot shrink. Whatever you add to / stays with /.
 - This never adds another drive to the system volume: if that drive died, the system would die with it (docs/STORAGE.md).
-- With no free space next to /, space has to come from /home, which cannot be done while you are logged in. docs/STORAGE.md walks through it from the live USB.
+- With no free space next to /, use 'Take room from /home for /', which finishes from the live USB.
 - LVM keeps a copy of the layout before every change in /etc/lvm/archive.
+
+### Take room from /home for /
+
+`home-to-root` · petra-home-move (GPL-3.0-or-later, part of Petra Setup); rsync, lvm2, xfsprogs, already installed
+
+The installer's automatic layout gives / 70 GiB and everything else to /home, and once drivers, kernels and system apps fill /, there is nowhere to grow. XFS cannot shrink, so /home has to be removed and made again, smaller, and that cannot happen while you are logged in. This step does the half that can happen now: it copies /home to another drive and leaves a plan and a script beside the copy. The other half runs from the Rocky live USB: it copies again with nothing running, checks the copy file by file, asks you to type MOVE, then removes /home, grows /, makes a new /home with the rest and copies everything back.
+
+> **Not yet tested on a real computer.** the live-USB half was written for this release and checked for every refusal, but the container it was built in has no device-mapper, so no volume was removed, grown or made by it yet. Try it on a virtual machine or a spare computer first, and keep another backup of /home.
+
+You are asked for: Copy /home to (A mounted drive that is not the system drive, with room for everything in /home.), New size of / (The total size / should have afterwards, in whole GiB, such as 150G. The rest goes to /home.)
+
+```bash
+# Check / and /home are volumes in one group with room to move, and that the copy drive
+# is not part of it; copy /home there; write the plan and a copy of the script beside
+# it. Nothing on the system drive changes.
+sudo bash "$PETRA_HELPERS"/petra-home-move prepare <dest> <root_size>
+```
+
+Counts as done when this succeeds:
+
+```bash
+grep -q '^finished=' /etc/petra-home-move.conf 2>/dev/null
+```
+
+- SERIOUS: the live-USB half deletes /home. It does so only after the copy has been checked against /home file by file and you type MOVE, and it never deletes the copy, but have a second backup of anything you cannot lose.
+- Run this step again just before restarting into the live USB: it only copies what changed.
+- Then, from the live USB: open the copy drive in Files, and in a terminal run the two commands this step prints (the first is a dry run that changes nothing).
+- If the power goes in the middle, run `finish` again: it reads from LVM where it got to and carries on.
+- With an encrypted system drive, unlock it in Files on the live USB first.
+- Better next time: in the installer choose Custom and give / 150 to 250 GiB.
 
 ## Restore points
 

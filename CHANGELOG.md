@@ -19,6 +19,14 @@
   initramfs for the restored kernels. A plain `restore` onto different disks now stops
   and says to use it. Restore points record the system filesystem's UUID and the
   architecture.
+- **Take room from /home for /**: a new step copies `/home` to another drive and leaves
+  a plan and `petra-home-move` beside it; from the live USB, `finish` checks the copy
+  file by file, waits for MOVE, then removes and remakes `/home` smaller, grows `/`,
+  updates `/etc/fstab`, copies everything back and checks again. It carries on after a
+  power cut and never deletes the copy. Tested on real LVM in CI; marked as not yet run
+  on a real computer.
+- Steps can now say plainly that they have not yet run on a real computer; the window,
+  the text mode and STEPS.md show it.
 - xpadneo's done-check now asks DKMS whether the module is installed for the running
   kernel, so a half-finished build is not reported as done.
 

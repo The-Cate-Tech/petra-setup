@@ -118,9 +118,74 @@ with it.
 ### Taking space from /home
 
 With no free space, space has to come from `/home`, and XFS cannot shrink, so `/home`
-has to be copied somewhere, recreated smaller, and copied back. That cannot be done
-while you are logged in. This is the procedure that was used by hand on the machine
-Petra Setup was written on. **It deletes `/home`. Everything depends on the copy.**
+has to be copied somewhere, removed, made again smaller, and copied back. That cannot
+be done while you are logged in, so **"Take room from /home for /"** does it in two
+halves, with a second drive (XFS, ext4 or Btrfs, not part of the system's volume group)
+holding the copy in between.
+
+**On the running system**, the step (or `petra-home-move prepare DEST SIZE`) checks
+that `/` and `/home` are XFS or ext4 volumes in one LVM group, that the new size leaves
+`/home` room for its files plus a tenth plus 1 GiB, and that the copy drive has room;
+then copies `/home` there and leaves, beside the copy, a `plan` file and a copy of the
+script. Nothing on the system drive changes. Run it again just before restarting: it
+copies only what changed. `petra-home-move plan DEST SIZE` shows the sizes and changes
+nothing.
+
+**From the Rocky live USB**, open the copy drive in Files and run the two commands the
+step printed:
+
+```bash
+sudo bash /run/media/liveuser/<drive>/petra-home-move/petra-home-move finish --dry-run
+sudo bash /run/media/liveuser/<drive>/petra-home-move/petra-home-move finish
+```
+
+`finish` refuses to start unless: it is on the live USB; the plan is complete and every
+value in it is plain (it is read, never run); the system volume has the UUID and machine
+id the plan recorded; no volume of the group is mounted; and the copy is not on a disk
+of that group. Then it:
+
+1. mounts the old `/home` read-only, copies what changed since `prepare`, and compares
+   the copy with `/home` file by file (rsync finds nothing to change, and the counts
+   match). Any difference stops it with nothing changed;
+2. checks the new `/home` will hold the files, shows the plan, and waits for **MOVE**
+   typed at the keyboard (not piped);
+3. saves the LVM layout beside the copy (`lvm-before.vg`), removes the old `/home`
+   volume, grows `/` and its filesystem, and makes a new `/home` volume from the rest,
+   tagged `petra_home_move`, with the same filesystem as before;
+4. puts the new `/home` UUID into `/etc/fstab` (the old file is kept as
+   `/etc/fstab.before-petra-home-move`; only the `/home` line changes);
+5. copies everything back, compares again file by file, and sets `/.autorelabel`.
+
+If the power goes or something stops it, run `finish` again: it reads from LVM where
+it got to (old `/home` still there, removed, or the tagged new one) and carries on. A
+`/home` volume that is neither the planned one nor tagged is refused, not guessed at.
+The copy is never deleted: remove it yourself once you have restarted and checked.
+
+With an encrypted system drive, unlock it in Files on the live USB first.
+
+**Not yet run on a real computer.** The whole move passes on real LVM volumes in CI
+(tests/rocky/test-home-move-lvm.sh: files byte for byte, hard and symbolic links,
+ACLs, extended attributes, owners, carrying on after a cut), but not yet from a real
+live USB on a real system drive.
+
+#### Trying it on a virtual machine first
+
+1. Make a VM (GNOME Boxes or virt-manager) with a 100 GB disk and a second 20 GB disk,
+   and install Rocky Linux 10 with the automatic layout (`/` 70 GiB, `/home` the rest).
+2. Log in, put some files in your home folder, and note `df -h / /home`.
+3. Format and mount the second disk with Petra Setup ("Format a drive", "Mount a
+   drive"), then run "Take room from /home for /" with, say, `90G`.
+4. Attach the Rocky live ISO, start from it, open the second disk in Files, and run the
+   dry run, then `finish`. Type MOVE.
+5. Restart from the disk. Expect a relabel and one automatic restart, then check
+   `df -h / /home`, your files, and `cat /etc/petra-home-move.conf`.
+6. To test carrying on: start again from the live ISO and run the same "Take room"
+   step to a larger size, and switch the VM off during `finish` right after "Removing
+   the old /home volume"; start the live ISO again and run `finish` once more.
+
+#### Doing it by hand
+
+The same procedure, as it was done by hand on the machine Petra Setup was written on:
 
 1. On the running system, copy `/home` to another drive:
    `sudo rsync -aAXH --info=progress2 /home/ /mnt/other/home-copy/`

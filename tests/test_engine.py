@@ -269,6 +269,35 @@ def test_sizes(info):
             validate(size, bad, info)
 
 
+def test_home_to_root_checks_the_sizes_before_anything_runs(info):
+    p = Planner(info, "full")
+    step = BY_ID["home-to-root"]
+    p.set("home-to-root", "dest", "/mnt/static_storage")
+    for too_small in ("60G", "70G"):                                 # / is already 70 GiB
+        p.set("home-to-root", "root_size", too_small)
+        with pytest.raises(ParamError, match="already"):
+            p.resolved(step)
+    p.set("home-to-root", "root_size", "915G")                       # no room left for /home
+    with pytest.raises(ParamError, match="smaller size"):
+        p.resolved(step)
+    for bad in ("150", "150GB", "1.5T", "0G", "150G; reboot"):
+        p.set("home-to-root", "root_size", bad)
+        with pytest.raises(ParamError):
+            p.resolved(step)
+    p.set("home-to-root", "root_size", "150G")
+    run = p.commands(step)[0].run
+    assert run.endswith("petra-home-move prepare /mnt/static_storage 150G")
+    assert not step.destructive and step.untested       # it only copies; and it says so
+
+
+def test_home_to_root_needs_a_separate_home_and_another_drive(info):
+    p = Planner(info, "full")
+    assert p.state(BY_ID["home-to-root"]).code == INPUT
+    info.drives = [d for d in info.drives if d.is_system]            # no other drive
+    p.refresh()
+    assert p.state(BY_ID["home-to-root"]).code == BLOCKED
+
+
 def test_grow_root_needs_free_space_beside_root(info):
     p = Planner(info, "full")
     assert p.state(BY_ID["grow-root"]).code == NA                    # the installer used it all

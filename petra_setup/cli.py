@@ -106,6 +106,8 @@ def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
         say(f"{step.danger_words}. It asks you to type a word to confirm, every time.", 2, "red")
     if step.unsupported:
         say("NOT SUPPORTED BY ITS PUBLISHER: " + step.unsupported, 2, "amber")
+    if step.untested:
+        say("NOT YET TESTED ON A REAL COMPUTER: " + step.untested, 2, "amber")
     say(step.why, 2)
     print("  " + c("Licence: ", "dim") + step.license
           + (c("   NOT free software", "amber") if step.nonfree else "")
@@ -211,6 +213,8 @@ def cmd_docs(planner: Planner) -> int:
                     + (" · in Add-ons" if s.id in prop else ""), "", s.why, ""]
             if s.unsupported:
                 out += [f"> **Not supported by its publisher.** {s.unsupported}", ""]
+            if s.untested:
+                out += [f"> **Not yet tested on a real computer.** {s.untested}", ""]
             if s.needs_terms:
                 out += [f"Terms: <{s.terms_url}>", ""]
             if s.conflicts:

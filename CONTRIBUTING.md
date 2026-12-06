@@ -39,7 +39,8 @@ Changes to a helper script also need the Rocky container tests (docs/TESTING.md)
 docker run --rm --privileged -v /dev:/dev -v "$PWD":/src rockylinux/rockylinux:10 \
     bash -c 'dnf -y install parted xfsprogs e2fsprogs exfatprogs psmisc lvm2 rsync python3 >/dev/null
              bash /src/tests/rocky/test-petra-disk.sh && bash /src/tests/rocky/test-restore-point.sh &&
-             bash /src/tests/rocky/test-restore-new-install.sh'
+             bash /src/tests/rocky/test-restore-new-install.sh &&
+             bash /src/tests/rocky/test-home-move.sh && bash /src/tests/rocky/test-home-move-lvm.sh'
 ```
 
 Say in the pull request **where you ran the step for real**: distribution, version,

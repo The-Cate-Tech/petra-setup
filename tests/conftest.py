@@ -32,6 +32,7 @@ VALUES = {  # one good value for everything a step can ask, on the demo computer
     "remove-pool.vg": "oldpool",
     "remove-pool.confirm": "ERASE",
     "grow-root.confirm": "GROW",
+    "home-to-root.dest": "/mnt/static_storage",
     "restore-points.dest": "/mnt/static_storage",
     "git-identity.git_name": "Cate-Tech",
     "git-identity.git_email": "someone@example.org",

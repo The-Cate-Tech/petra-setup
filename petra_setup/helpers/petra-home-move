@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# petra-home-move: give / more room by taking it from /home, when the volume group has
+# no free space left. Part of Petra Setup; docs/STORAGE.md explains it in full.
+#
+#   petra-home-move plan DEST SIZE      show what would happen; change nothing
+#   petra-home-move prepare DEST SIZE   on the running system: copy /home to the drive
+#                                       mounted at DEST, and leave this script and a plan
+#                                       beside the copy
+#   petra-home-move finish [--dry-run]  from the Rocky live USB, run from the copy's
+#                                       folder: check the copy, then remove /home, grow /
+#                                       to SIZE, make a new /home and copy everything back
+#
+# SIZE is the new total size of /, in whole GiB (150G).
+#
+# Why from the live USB: XFS can grow but never shrink, so /home has to be removed and
+# made again, smaller, and that cannot happen while anyone is logged in.
+#
+# Rules it keeps:
+#   * Nothing is removed until a second copy, made with nothing running, matches /home
+#     file for file, and the person types MOVE.
+#   * The copy must be on a drive that is not part of the system's volume group.
+#   * Every phase can be run again: after a power cut, run `finish` again and it carries
+#     on from where it stopped (it reads the state from LVM and the filesystems).
+#   * The copy is never deleted. That is for the person to do once they have looked.
+set -Eeuo pipefail
+export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: petra-home-move failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
+
+ME=$(readlink -f -- "$0")
+GIB=1073741824
+SIZE_RE='^[1-9][0-9]{0,4}G$'
+DIR_NAME=petra-home-move
+TAG=petra_home_move      # put on the new /home volume, so a second run knows it is ours
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
+gib() { echo $(( ($1 + GIB / 2) / GIB )); }
+[ "$(id -u)" -eq 0 ] || die "this changes the system's volumes: run it with sudo."
+
+# On the live USB, LVM must see every disk: a devices file there (if the image has one)
+# would not list the computer's own. `finish` sets this; on the installed system it stays
+# empty, so LVM uses the system's own devices file.
+LVMX=()
+lv_bytes() { lvs "${LVMX[@]}" --noheadings --units b --nosuffix -o lv_size "$1" | tr -d ' '; }
+
+# The whole disks under a device, down through LVM, RAID and encryption.
+disks_under() { lsblk -nsrpo NAME,TYPE "$1" | awk '$2 == "disk" || $2 == "loop" {print $1}' | sort -u; }
+
+# The copy must not live on the disks the volume group is made of: removing /home would
+# not touch it, but growing / or a mistake could.
+copy_drive_ok() {
+    local dir="$1" vg="$2" src pv d
+    src=$(findmnt -nvo SOURCE -T "$dir") || die "cannot tell which drive $dir is on."
+    [ -b "$src" ] || die "$dir is not on a drive ($src)."
+    for pv in $(pvs "${LVMX[@]}" --noheadings -o pv_name --select "vg_name=$vg"); do
+        for d in $(disks_under "$pv"); do
+            if disks_under "$src" | grep -qxF "$d"; then
+                die "$dir is on $d, which is part of the system's volume group. Use another drive."
+            fi
+        done
+    done
+}
+
+# ----------------------------------------------------------------- the running system
+# Work out the plan from the running system. Sets: VG ROOT_LV HOME_LV ROOT_FS HOME_FS
+# ROOT_UUID HOME_UUID ROOT_B HOME_B FREE_B HOME_USED_B NEW_ROOT_B NEW_HOME_B WORK
+make_plan() {
+    local dest="$1" size="$2" src hsrc hvg total need avail
+    [[ "$size" =~ $SIZE_RE ]] || die "'$size' is not a size in whole GiB, such as 150G."
+    mountpoint -q "$dest" || die "$dest is not a mounted drive."
+    case "$(findmnt -nvo FSTYPE --mountpoint "$dest")" in
+        xfs|ext4|btrfs) ;;
+        *) die "$dest must be XFS, ext4 or Btrfs, which keep owners, permissions and labels." ;;
+    esac
+    if [ -d /run/initramfs/live ]; then die "this is the live USB. Prepare from the installed system."; fi
+    src=$(findmnt -nvo SOURCE --mountpoint /)
+    hsrc=$(findmnt -nvo SOURCE --mountpoint /home) || die "/home is not a volume of its own, so there is nothing to take space from."
+    read -r VG ROOT_LV < <(lvs --noheadings -o vg_name,lv_name "$src" 2>/dev/null) || die "/ is not an LVM volume."
+    read -r hvg HOME_LV < <(lvs --noheadings -o vg_name,lv_name "$hsrc" 2>/dev/null) || die "/home is not an LVM volume."
+    [ "$VG" = "$hvg" ] || die "/ and /home are in different volume groups ($VG, $hvg)."
+    ROOT_FS=$(findmnt -nvo FSTYPE --mountpoint /) HOME_FS=$(findmnt -nvo FSTYPE --mountpoint /home)
+    case "$ROOT_FS" in xfs|ext4) ;; *) die "/ is $ROOT_FS; only XFS and ext4 are handled." ;; esac
+    case "$HOME_FS" in xfs|ext4) ;; *) die "/home is $HOME_FS; only XFS and ext4 are handled." ;; esac
+    ROOT_UUID=$(blkid -s UUID -o value "$src") HOME_UUID=$(blkid -s UUID -o value "$hsrc")
+    ROOT_B=$(lv_bytes "$VG/$ROOT_LV") HOME_B=$(lv_bytes "$VG/$HOME_LV")
+    FREE_B=$(vgs --noheadings --units b --nosuffix -o vg_free "$VG" | tr -d ' ')
+    HOME_USED_B=$(df -B1 --output=used /home | tail -n 1 | tr -d ' ')
+    NEW_ROOT_B=$(( ${size%G} * GIB ))
+    total=$(( ROOT_B + HOME_B + FREE_B ))
+    NEW_HOME_B=$(( total - NEW_ROOT_B ))
+    [ "$NEW_ROOT_B" -gt "$ROOT_B" ] || die "/ is already $(gib "$ROOT_B") GiB. Give a larger size."
+    # room for the files, a tenth more, and a GiB for the filesystem itself
+    need=$(( HOME_USED_B + HOME_USED_B / 10 + GIB ))
+    [ "$NEW_HOME_B" -ge "$need" ] || die "that would leave /home $(gib "$NEW_HOME_B") GiB, but its files take $(gib "$HOME_USED_B") GiB. Choose a smaller size for /."
+    copy_drive_ok "$dest" "$VG"
+    WORK="$dest/$DIR_NAME"
+    avail=$(df -B1 --output=avail "$dest" | tail -n 1 | tr -d ' ')
+    if [ -d "$WORK/home-copy" ]; then avail=$(( avail + $(du -sxB1 "$WORK/home-copy" | cut -f1) )); fi
+    [ "$avail" -ge $(( HOME_USED_B + HOME_USED_B / 20 )) ] || die "$dest has $(gib "$avail") GiB free; the copy needs $(gib "$HOME_USED_B") GiB."
+}
+
+show_plan() {
+    say "Volume group $VG:"
+    say "  /      $VG/$ROOT_LV  $ROOT_FS  $(gib "$ROOT_B") GiB  ->  $(gib "$NEW_ROOT_B") GiB"
+    say "  /home  $VG/$HOME_LV  $HOME_FS  $(gib "$HOME_B") GiB  ->  about $(gib "$NEW_HOME_B") GiB (files take $(gib "$HOME_USED_B") GiB)"
+    [ "$FREE_B" -lt "$GIB" ] || say "  free   $(gib "$FREE_B") GiB, which goes to /home too"
+}
+
+cmd_plan() {
+    make_plan "$1" "$2"
+    show_plan
+    say "Nothing was changed. 'prepare' copies /home to $WORK."
+}
+
+cmd_prepare() {
+    local rc=0
+    make_plan "$1" "$2"
+    show_plan
+    mkdir -p "$WORK/home-copy"
+    chmod 700 "$WORK"
+    say "Copying /home to $WORK/home-copy (the first copy takes the longest)"
+    rsync -aAXH --numeric-ids --delete --info=progress2 /home/ "$WORK/home-copy/" || rc=$?
+    # 24: files vanished while being copied, normal while logged in; finish copies again
+    [ "$rc" -eq 0 ] || [ "$rc" -eq 24 ] || die "rsync stopped (exit $rc)."
+    {
+        echo "# Written by petra-home-move prepare on $(date -Is). Read by 'finish'."
+        printf '%s=%s\n' vg "$VG" root_lv "$ROOT_LV" home_lv "$HOME_LV" root_fs "$ROOT_FS" \
+            home_fs "$HOME_FS" root_uuid "$ROOT_UUID" home_uuid "$HOME_UUID" \
+            new_root_gib "${2%G}" machine_id "$(cat /etc/machine-id)"
+    } > "$WORK/plan"
+    install -m 755 "$ME" "$WORK/petra-home-move"
+    cat > "$WORK/README.txt" <<TEXT
+A copy of /home made by Petra Setup (petra-home-move), to give / more room.
+
+Start the computer from the Rocky Linux live USB, open this drive in Files, then in a
+terminal:
+
+    sudo bash /run/media/liveuser/<this drive>/$DIR_NAME/petra-home-move finish
+
+It checks this copy against /home again, asks you to type MOVE, then removes /home,
+grows / to ${2%G} GiB, makes a new /home and copies everything back. Running it with
+--dry-run first shows what it will do and changes nothing.
+
+Keep this folder until you have restarted and checked your files.
+TEXT
+    printf 'copy=%s\nprepared=%s\n' "$WORK" "$(date -Is)" > /etc/petra-home-move.conf
+    local where
+    where=$(lsblk -no LABEL "$(findmnt -nvo SOURCE --mountpoint "$1")" 2>/dev/null | head -n 1)
+    [ -n "$where" ] || where=$(blkid -s UUID -o value "$(findmnt -nvo SOURCE --mountpoint "$1")")
+    say "Ready. Next, from the Rocky live USB (open this drive in Files first):"
+    say "  sudo bash /run/media/liveuser/$where/$DIR_NAME/petra-home-move finish --dry-run"
+    say "  sudo bash /run/media/liveuser/$where/$DIR_NAME/petra-home-move finish"
+}
+
+# ------------------------------------------------------------------------ the live USB
+load_plan() {
+    local key value
+    [ -r "$1" ] || die "no plan beside this script ($1). Run 'prepare' on the installed system first."
+    while IFS='=' read -r key value; do
+        case "$key" in
+            ''|'#'*) continue ;;
+            vg|root_lv|home_lv|root_fs|home_fs|root_uuid|home_uuid|new_root_gib|machine_id) ;;
+            *) die "the plan has an unknown line: ${key//[^A-Za-z0-9_]/?}." ;;
+        esac
+        [[ "$value" =~ ^[A-Za-z0-9._-]+$ ]] || die "the plan has an unexpected value for $key."
+        case "$key" in
+            vg) VG=$value ;; root_lv) ROOT_LV=$value ;; home_lv) HOME_LV=$value ;;
+            root_fs) ROOT_FS=$value ;; home_fs) HOME_FS=$value ;;
+            root_uuid) ROOT_UUID=$value ;; home_uuid) HOME_UUID=$value ;;
+            new_root_gib) NEW_ROOT_GIB=$value ;; machine_id) MACHINE_ID=$value ;;
+        esac
+    done < "$1"
+    local need
+    for need in VG ROOT_LV HOME_LV ROOT_FS HOME_FS ROOT_UUID HOME_UUID NEW_ROOT_GIB MACHINE_ID; do
+        [ -n "${!need:-}" ] || die "the plan is incomplete (no ${need,,}). Run 'prepare' again."
+    done
+    [[ "$NEW_ROOT_GIB" =~ ^[0-9]+$ ]] || die "the plan's size is not a number."
+    case "$ROOT_FS $HOME_FS" in xfs\ xfs|xfs\ ext4|ext4\ xfs|ext4\ ext4) ;; *) die "the plan names a filesystem this does not handle." ;; esac
+}
+
+# Does the copy hold exactly what /home holds? Nothing for rsync to change, and the same
+# number of entries.
+same_files() {
+    local diff
+    diff=$(rsync -aAXHn --numeric-ids --delete --exclude=/lost+found --itemize-changes "$1/" "$2/")
+    if [ -n "$diff" ]; then
+        printf '%s\n' "$diff" | head -n 20 >&2
+        return 1
+    fi
+    [ "$(find "$1" -path "$1/lost+found" -prune -o -print | wc -l)" = \
+      "$(find "$2" -path "$2/lost+found" -prune -o -print | wc -l)" ]
+}
+
+SYSROOT=/mnt/petra-sysroot
+OLDHOME=/mnt/petra-oldhome
+unmount_all() {
+    umount "$SYSROOT/home" 2>/dev/null || true
+    umount "$SYSROOT" 2>/dev/null || true
+    umount "$OLDHOME" 2>/dev/null || true
+}
+
+cmd_finish() {
+    local dry=0 here copy root_dev home_dev uuid phase answer cur new_uuid lv total used
+    [ "${1:-}" != --dry-run ] || dry=1
+    LVMX=(--devicesfile "")
+    here=$(dirname "$ME")
+    copy="$here/home-copy"
+    load_plan "$here/plan"
+    [ -d /run/initramfs/live ] || die "run this from the Rocky live USB, not from the installed system."
+    [ -d "$copy" ] || die "the copy ($copy) is missing."
+    if ! vgs "${LVMX[@]}" "$VG" >/dev/null 2>&1; then
+        die "the volume group $VG was not found. If the system drive is encrypted, unlock it first (Files, or: sudo cryptsetup open /dev/<partition> luks), then run this again."
+    fi
+    vgchange "${LVMX[@]}" -ay "$VG" >/dev/null || die "could not activate the volume group $VG."
+    copy_drive_ok "$copy" "$VG"
+    for lv in $(lvs "${LVMX[@]}" --noheadings -o lv_path "$VG"); do
+        if findmnt -n --source "$lv" >/dev/null; then die "$lv is mounted. Unmount it (or close it in Files) first."; fi
+    done
+    root_dev="/dev/$VG/$ROOT_LV" home_dev="/dev/$VG/$HOME_LV"
+    [ "$(blkid -s UUID -o value "$root_dev")" = "$ROOT_UUID" ] \
+        || die "$root_dev is not the system volume the plan was made on."
+    trap 'unmount_all' EXIT
+    mkdir -p "$SYSROOT" "$OLDHOME"
+    mount -o ro "$root_dev" "$SYSROOT"
+    [ "$(cat "$SYSROOT/etc/machine-id" 2>/dev/null)" = "$MACHINE_ID" ] \
+        || die "the system on $root_dev is not the one the plan was made on (another machine id)."
+    umount "$SYSROOT"
+
+    # Where did we get to? Read it from LVM, never from a note that could be stale. The
+    # new /home carries a tag; the old one must still have the UUID the plan recorded.
+    # Anything else is refused rather than guessed at.
+    if lvs "${LVMX[@]}" "$VG/$HOME_LV" >/dev/null 2>&1; then
+        uuid=$(blkid -s UUID -o value "$home_dev" 2>/dev/null || true)
+        if lvs "${LVMX[@]}" --noheadings -o lv_tags "$VG/$HOME_LV" | grep -qw "$TAG"; then phase=fill
+        elif [ "$uuid" = "$HOME_UUID" ]; then phase=check
+        else die "$home_dev is neither the /home the plan was made with nor one this made. Nothing was changed."; fi
+    else
+        phase=grow
+    fi
+    say "Plan: / to $NEW_ROOT_GIB GiB in $VG; the copy is $copy. Starting at: $phase."
+
+    if [ "$phase" = check ]; then
+        mount -o ro "$home_dev" "$OLDHOME"
+        total=$(( $(lv_bytes "$VG/$ROOT_LV") + $(lv_bytes "$VG/$HOME_LV") \
+                  + $(vgs "${LVMX[@]}" --noheadings --units b --nosuffix -o vg_free "$VG" | tr -d ' ') ))
+        used=$(df -B1 --output=used "$OLDHOME" | tail -n 1 | tr -d ' ')
+        [ $(( total - NEW_ROOT_GIB * GIB )) -ge $(( used + used / 20 + GIB )) ] \
+            || die "/home's files ($(gib "$used") GiB) would not fit beside a $NEW_ROOT_GIB GiB /. Nothing was changed; run 'prepare' again with a smaller size."
+        if [ "$dry" = 1 ]; then
+            say "Checking the copy against /home (dry run: not copying again first)"
+            if same_files "$OLDHOME" "$copy"; then say "The copy matches /home."
+            else say "The copy differs (above); 'finish' copies what changed before comparing again."; fi
+            say "Dry run: would remove $VG/$HOME_LV, grow $VG/$ROOT_LV to $NEW_ROOT_GIB GiB, make a new $HOME_FS /home with the rest, put its UUID in /etc/fstab and copy everything back."
+            return 0
+        fi
+        say "Copying what changed since the first copy (nothing is running now)"
+        rsync -aAXH --numeric-ids --delete --exclude=/lost+found --info=progress2 "$OLDHOME/" "$copy/"
+        say "Checking the copy, file by file"
+        same_files "$OLDHOME" "$copy" || die "the copy does not match /home (above). Nothing was changed."
+        say "The copy matches /home."
+        echo
+        echo "  Next: remove $VG/$HOME_LV (your /home), grow / to $NEW_ROOT_GIB GiB, make a new /home"
+        echo "  with the rest of the space, and copy everything back from $copy."
+        echo "  If the copy were lost before then, your files would be lost with it."
+        echo
+        printf '  Type MOVE to go ahead: '
+        read -r answer < /dev/tty || answer=""
+        [ "$answer" = MOVE ] || die "you did not type MOVE. Nothing was changed."
+        umount "$OLDHOME"
+        vgcfgbackup "${LVMX[@]}" -q -f "$here/lvm-before.vg" "$VG" >/dev/null
+        say "Removing the old /home volume"
+        lvremove "${LVMX[@]}" -y "$VG/$HOME_LV"
+        phase=grow
+    elif [ "$dry" = 1 ]; then
+        say "Dry run: /home was already removed; 'finish' would carry on from: $phase."
+        return 0
+    fi
+
+    mount "$root_dev" "$SYSROOT"
+    if [ "$phase" = grow ]; then
+        cur=$(lv_bytes "$VG/$ROOT_LV")
+        if [ "$cur" -lt $(( NEW_ROOT_GIB * GIB )) ]; then
+            say "Growing $VG/$ROOT_LV to $NEW_ROOT_GIB GiB"
+            lvextend "${LVMX[@]}" -L "${NEW_ROOT_GIB}G" "$VG/$ROOT_LV"
+        fi
+        case "$ROOT_FS" in
+            xfs) xfs_growfs "$SYSROOT" >/dev/null ;;
+            ext4) resize2fs "$root_dev" ;;
+        esac
+        if ! lvs "${LVMX[@]}" "$VG/$HOME_LV" >/dev/null 2>&1; then
+            say "Making the new /home volume from the rest of the space"
+            lvcreate "${LVMX[@]}" -y -Wy -Zy --addtag "$TAG" -l 100%FREE -n "$HOME_LV" "$VG"
+        fi
+        phase=fill
+    fi
+    if [ -z "$(blkid -s TYPE -o value "$home_dev" 2>/dev/null || true)" ]; then
+        say "Making a $HOME_FS filesystem on it"
+        case "$HOME_FS" in
+            xfs) mkfs.xfs -q "$home_dev" ;;
+            ext4) mkfs.ext4 -q "$home_dev" ;;
+        esac
+    fi
+    new_uuid=$(blkid -s UUID -o value "$home_dev")
+    [ -n "$new_uuid" ] && [ "$new_uuid" != "$HOME_UUID" ] || die "the new /home has no new UUID; stopping before /etc/fstab is changed."
+
+    say "Pointing /etc/fstab at the new /home"
+    [ -e "$SYSROOT/etc/fstab.before-petra-home-move" ] || cp -a "$SYSROOT/etc/fstab" "$SYSROOT/etc/fstab.before-petra-home-move"
+    awk -v u="UUID=$new_uuid" '
+        $2 == "/home" && $1 !~ /^#/ && $1 ~ /^(UUID|LABEL|PARTUUID|PARTLABEL)=/ { sub(/^[^ \t]+/, u) }
+        { print }' "$SYSROOT/etc/fstab.before-petra-home-move" > "$SYSROOT/etc/fstab.petra-new"
+    awk '$2 == "/home" && $1 !~ /^#/ {print $1}' "$SYSROOT/etc/fstab.petra-new" | grep -qxE "UUID=$new_uuid|/dev/mapper/$VG-$HOME_LV|/dev/$VG/$HOME_LV" \
+        || { rm -f "$SYSROOT/etc/fstab.petra-new"; die "could not find the /home line in /etc/fstab. It is unchanged; fix it by hand before restarting."; }
+    mv "$SYSROOT/etc/fstab.petra-new" "$SYSROOT/etc/fstab"
+
+    mkdir -p "$SYSROOT/home"
+    mount "$home_dev" "$SYSROOT/home"
+    say "Copying everything back into the new /home"
+    rsync -aAXH --numeric-ids --delete --exclude=/lost+found --info=progress2 "$copy/" "$SYSROOT/home/"
+    say "Checking it, file by file"
+    same_files "$copy" "$SYSROOT/home" || die "the new /home does not match the copy (above). Run 'finish' again; the copy is untouched."
+    touch "$SYSROOT/.autorelabel"
+    printf 'copy=%s\nfinished=%s\n' "$copy" "$(date -Is)" > "$SYSROOT/etc/petra-home-move.conf"
+    df -h "$SYSROOT" "$SYSROOT/home"
+    unmount_all
+    sync
+    trap - EXIT
+    say "Done. Restart without the USB. The first start relabels files for SELinux and restarts once."
+    say "Once you have checked your files, the copy at $copy can be deleted."
+}
+
+case "${1:-}" in
+    plan) [ $# -eq 3 ] || die "usage: plan DEST SIZE"; cmd_plan "$2" "$3" ;;
+    prepare) [ $# -eq 3 ] || die "usage: prepare DEST SIZE"; cmd_prepare "$2" "$3" ;;
+    finish) shift; cmd_finish "$@" ;;
+    *) sed -n '5,16p' "$0"; exit 2 ;;
+esac

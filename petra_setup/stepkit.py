@@ -127,6 +127,7 @@ class Step:
     repeatable: bool = False
     also_in: tuple[str, ...] = ()   # editions this step joins besides the ones it earns
     unsupported: str = ""    # said plainly when the publisher does not support this route
+    untested: str = ""       # said plainly when a step has not yet run on a real computer
     when: Callable[[SysInfo], tuple[str, str]] | None = None
     derive: Callable[[dict, SysInfo], dict] | None = None
 

@@ -91,6 +91,24 @@ nothing written to the empty folder of an unplugged drive; each restore point re
 the architecture and the system filesystem's UUID; a new restore point refreshes a stale
 live-USB copy of the tool.
 
+**`tests/rocky/test-home-move.sh`: 19 checks, all passing** (added after 0.2.0): every
+refusal `petra-home-move` makes before touching a volume: sizes that are not whole GiB
+or are a command, a copy drive that is not mounted, a `/home` that is not its own
+volume, no plan, a plan with shell or spaces in a value, an unknown line, a missing
+value, an unhandled filesystem, the installed system for `finish` and the live USB for
+`prepare`, no copy, and a volume group that is not there (naming encryption).
+
+**`tests/rocky/test-home-move-lvm.sh`** runs the whole move on real LVM volumes, so it
+needs device-mapper: it runs in CI (GitHub's runners have it) and says SKIP in the
+container the project is built in. A volume group on a loop disk plays the system
+drive, with awkward files in `/home`. It checks: a mounted volume, another machine id
+and a copy inside the group are refused; the dry run and a wrong word change nothing;
+after MOVE, `/` and its filesystem grew, `/home` is new, tagged and has the rest of the
+space, fstab's `/home` line (only) points at it, and every file came back byte for byte
+with hard links, symbolic links, ACLs, extended attributes, owners and modes; running
+again only re-checks; a run cut off after removing `/home` carries on and gets every
+file back; a `/home` it neither planned nor made is refused.
+
 **`tests/rocky/test-restore-new-install.sh`: 42 checks, all passing** (added after
 0.2.0): a minimal Rocky 10.3 with two real kernels is restored with `--new-install` onto
 a "fresh install" on three loop images with a newer kernel of its own. The checks are
@@ -114,6 +132,8 @@ off-screen with its bundled Qt.
   the password box has not had a real person type into it on Rocky, and no step has run
   with systemd, udev, SELinux enforcing and a real session together. First run on a real
   machine: Preview first, keep "Ask before each command" on, one group at a time.
+- **Taking room from /home** on a real computer from a real live USB (it passes on real
+  LVM in CI). It is marked in the window as not yet tested on a real computer.
 - **LVM**: creating a pool (`lvcreate` spanned, striped, `raid1`), taking one apart, and
   growing `/` (`lvextend -r`) could not run without device-mapper. Their checks and
   arguments are tested; the LVM commands themselves are not. Try them on a spare

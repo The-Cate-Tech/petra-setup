@@ -173,6 +173,8 @@ class StepCard(QFrame):
                 "starts. Your system drive is never offered.", "stop"))
         if s.unsupported:
             lay.addWidget(label("Not supported by its publisher: " + s.unsupported, "warn"))
+        if s.untested:
+            lay.addWidget(label("Not yet tested on a real computer: " + s.untested, "warn"))
         lay.addWidget(label(s.why, "body"))
         if s.params:
             form = QGridLayout()

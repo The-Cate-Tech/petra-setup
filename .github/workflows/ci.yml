@@ -24,7 +24,8 @@ jobs:
           shellcheck install.sh petra-setup scripts/build-release.sh
           shellcheck -S warning tests/rocky/*.sh tests/rocky/fake-udevadm
           shellcheck -S warning petra_setup/helpers/petra-disk \
-            petra_setup/helpers/petra-restore-point petra_setup/helpers/claude-desktop.sh
+            petra_setup/helpers/petra-restore-point petra_setup/helpers/claude-desktop.sh \
+            petra_setup/helpers/petra-home-move
       - name: docs/STEPS.md matches the catalog
         run: |
           PETRA_SETUP_DEMO=1 python -m petra_setup docs > /tmp/STEPS.md
@@ -43,3 +44,18 @@ jobs:
             bash /src/tests/rocky/test-petra-disk.sh &&
             bash /src/tests/rocky/test-restore-point.sh &&
             bash /src/tests/rocky/test-restore-new-install.sh'
+
+  lvm:
+    # petra-home-move's whole move on real LVM volumes: GitHub's runners have
+    # device-mapper, which the container the project is developed in does not.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load device-mapper on the runner
+        run: sudo modprobe dm_mod && ls -l /dev/mapper/control
+      - name: petra-home-move on Rocky Linux 10
+        run: |
+          docker run --rm --privileged -v /dev:/dev -v "$PWD":/src -e PETRA_TEST_NEED_DM=1 \
+            rockylinux/rockylinux:10 bash -c '
+            bash /src/tests/rocky/test-home-move.sh &&
+            bash /src/tests/rocky/test-home-move-lvm.sh'
