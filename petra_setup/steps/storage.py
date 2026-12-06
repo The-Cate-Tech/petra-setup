@@ -389,10 +389,10 @@ STEPS = (
                 "copy of the script beside it. Nothing on the system drive changes."),
         ),
         derive=_home_move_values, when=_home_movable, repeatable=True,
-        untested="the live-USB half was written for this release and checked for every "
-                 "refusal, but the container it was built in has no device-mapper, so no "
-                 "volume was removed, grown or made by it yet. Try it on a virtual machine "
-                 "or a spare computer first, and keep another backup of /home.",
+        untested="the whole move passes on real LVM volumes in automated tests, but has "
+                 "not yet run from a real live USB on a real system drive. Try it on a "
+                 "virtual machine or a spare computer first, and keep another backup of "
+                 "/home.",
         notes=(
             "SERIOUS: the live-USB half deletes /home. It does so only after the copy has "
             "been checked against /home file by file and you type MOVE, and it never "

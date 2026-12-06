@@ -2,11 +2,11 @@
 
 Petra Setup runs commands as root, and some of its steps erase drives. You should know
 exactly how much of it has been proven, so here it is without rounding up. Status as of
-0.2.0, 2026-12-06.
+0.3.0, 2026-12-06.
 
 ## 1. Automated, on every change
 
-`python3 -m pytest`: **152 tests**, all passing.
+`python3 -m pytest`: **180 tests**, all passing.
 
 - **The catalog's rules**: unique ids; groups in order; prerequisites before the steps
   that need them; an explanation, licence and a note on every command; terms exactly on
@@ -101,9 +101,9 @@ volume, no plan, a plan with shell or spaces in a value, an unknown line, a miss
 value, an unhandled filesystem, the installed system for `finish` and the live USB for
 `prepare`, no copy, and a volume group that is not there (naming encryption).
 
-**`tests/rocky/test-home-move-lvm.sh`** runs the whole move on real LVM volumes, so it
-needs device-mapper: it runs in CI (GitHub's runners have it) and says SKIP in the
-container the project is built in. A volume group on a loop disk plays the system
+**`tests/rocky/test-home-move-lvm.sh`: 31 checks, all passing in CI** on 2026-12-06. It
+runs the whole move on real LVM volumes, so it needs device-mapper: it runs in CI
+(GitHub's runners have it) and says SKIP in the container the project is built in. A volume group on a loop disk plays the system
 drive, with awkward files in `/home`. It checks: a mounted volume, another machine id
 and a copy inside the group are refused; the dry run and a wrong word change nothing;
 after MOVE, `/` and its filesystem grew, `/home` is new, tagged and has the rest of the
@@ -125,9 +125,10 @@ points with `petra-setup run restore-points` (stopped at `systemctl`, as expecte
 the same format-and-unmount through the **built AppImage**. `systemd-analyze verify`
 passes the restore-point service and timer.
 
-**The built releases**: checksums verify; both AppImages start on Rocky 10.3 and report
-the right edition and step count (63 and 20); the window opens inside the AppImage
-off-screen with its bundled Qt.
+**The built releases** (0.3.0): checksums verify; both AppImages start on Rocky 10.3 and
+report the right edition and step count (66 and 22); the window opens inside the
+AppImage off-screen with its bundled Qt and stays open. On Fedora 45 the AppImage starts
+too, and lists the Fedora steps as applicable and the rest as not for Fedora yet.
 
 ## 3. Not tested
 

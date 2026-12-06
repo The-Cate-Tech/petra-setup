@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-06)
+
+The first published release. 0.2.0 was finished but never published; everything in it
+is in this release too, and its notes are in CHANGELOG.md, under 0.2.0.
+
 
 - **NVIDIA with Secure Boot on**: a second NVIDIA step installs ELRepo's prebuilt,
   signed open driver and enrols ELRepo's key at the next restart with a one-time code,

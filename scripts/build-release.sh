@@ -163,4 +163,5 @@ if [ "$WHAT" != "tarballs" ]; then
     appimage addons "petra-setup-addons-$VERSION" \
         "Petra-Setup-Add-ons-$VERSION-$ARCH.AppImage"
 fi
-(cd "$DIST" && sha256sum -- *.tar.gz *.AppImage 2>/dev/null > SHA256SUMS; cat SHA256SUMS)
+# this version's files only, whatever older builds are still lying in dist/
+(cd "$DIST" && sha256sum -- *-"$VERSION".tar.gz *-"$VERSION"-*.AppImage 2>/dev/null > SHA256SUMS; cat SHA256SUMS)

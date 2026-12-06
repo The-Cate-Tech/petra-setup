@@ -3,7 +3,7 @@ name: release
 # GitHub release named after petra_setup/__version__.
 #
 # Two ways to start it:
-#   - push a tag such as v0.2.0 (it must match the version), or
+#   - push a tag such as v0.3.0 (it must match the version), or
 #   - Actions -> release -> "Run workflow" on main: the release and its tag are created
 #     from that commit.
 # Run again for a version that already has a release, it replaces the files.

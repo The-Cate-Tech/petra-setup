@@ -2,7 +2,7 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Petra Setup 0.2.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Petra Setup 0.3.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 
@@ -542,7 +542,7 @@ sudo bash "$PETRA_HELPERS"/petra-disk grow-root <size>
 
 The installer's automatic layout gives / 70 GiB and everything else to /home, and once drivers, kernels and system apps fill /, there is nowhere to grow. XFS cannot shrink, so /home has to be removed and made again, smaller, and that cannot happen while you are logged in. This step does the half that can happen now: it copies /home to another drive and leaves a plan and a script beside the copy. The other half runs from the Rocky live USB: it copies again with nothing running, checks the copy file by file, asks you to type MOVE, then removes /home, grows /, makes a new /home with the rest and copies everything back.
 
-> **Not yet tested on a real computer.** the live-USB half was written for this release and checked for every refusal, but the container it was built in has no device-mapper, so no volume was removed, grown or made by it yet. Try it on a virtual machine or a spare computer first, and keep another backup of /home.
+> **Not yet tested on a real computer.** the whole move passes on real LVM volumes in automated tests, but has not yet run from a real live USB on a real system drive. Try it on a virtual machine or a spare computer first, and keep another backup of /home.
 
 You are asked for: Copy /home to (A mounted drive that is not the system drive, with room for everything in /home.), New size of / (The total size / should have afterwards, in whole GiB, such as 150G. The rest goes to /home.)
 
