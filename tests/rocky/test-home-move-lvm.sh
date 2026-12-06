@@ -47,7 +47,7 @@ L() { "$@" --devicesfile ""; }      # every LVM command here sees every disk, as
 PV=$(loop pv 5G)
 L pvcreate -qy "$PV" >/dev/null && L vgcreate -q "$VG" "$PV" >/dev/null
 L lvcreate -qy -Wy -Zy -L 1G -n root "$VG" >/dev/null
-L lvcreate -qy -Wy -Zy -l 100%FREE -n home "$VG" >/dev/null
+L lvcreate -qy -Wy -Zy -L 3584M -n home "$VG" >/dev/null     # leaves ~0.5 GiB free, as some layouts do
 mkfs.xfs -q "/dev/$VG/root"; mkfs.xfs -q "/dev/$VG/home"
 ROOT_UUID=$(blkid -s UUID -o value "/dev/$VG/root") HOME_UUID=$(blkid -s UUID -o value "/dev/$VG/home")
 mkdir -p "$W/root" "$W/home" "$W/copydrive"
@@ -123,7 +123,7 @@ check "every file came back, byte for byte"            diff "$W/sums.before" "$W
 check "including the one added after the first copy"   grep -q "later.txt" "$W/sums.after"
 check "hard links are still links"                     test "$(stat -c %i "$W/home/dennis/hardlink.txt")" = "$(stat -c %i "$W/home/dennis/Documents/f1.txt")"
 check "symbolic links are still links"                 test "$(readlink "$W/home/dennis/symlink.txt")" = Documents/f2.txt
-check "ACLs came back"                                 bash -c "getfacl -p '$W/home/dennis/Documents/f3.txt' | grep -q '^user:4242:r--'"
+check "ACLs came back"                                 bash -c "getfacl -pn '$W/home/dennis/Documents/f3.txt' | grep -q '^user:4242:r--'"
 check "extended attributes came back"                  bash -c "getfattr -n user.petra --only-values '$W/home/dennis/Documents/f4.txt' | grep -qx kept"
 check "owners and modes came back"                     test "$(stat -c %u:%a "$W/home/hmtester/.config/token")" = "4242:600"
 check "SELinux relabels at the next start"             test -e "$W/root/.autorelabel"
