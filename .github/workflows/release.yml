@@ -1,9 +1,16 @@
 name: release
-# Pushing a tag such as v0.2.0 builds both editions (AppImage and tarball) and publishes
-# them, with SHA256SUMS, as a GitHub release. The tag must match petra_setup/__version__.
+# Builds both editions (AppImage and tarball) and publishes them, with SHA256SUMS, as a
+# GitHub release named after petra_setup/__version__.
+#
+# Two ways to start it:
+#   - push a tag such as v0.2.0 (it must match the version), or
+#   - Actions -> release -> "Run workflow" on main: the release and its tag are created
+#     from that commit.
+# Run again for a version that already has a release, it replaces the files.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -14,22 +21,32 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Libraries Qt needs to start without a screen
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-      - name: The tag matches the version
+      - name: Work out the version and tag
+        id: version
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' petra_setup/__init__.py)
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME, version $version"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but the version is $version."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - name: Build both editions
         run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bash scripts/build-release.sh
-      - name: The built AppImage starts
+      - name: The built AppImages start
         run: |
           ./dist/Petra-Setup-*-x86_64.AppImage --appimage-extract-and-run --version
           ./dist/Petra-Setup-Add-ons-*-x86_64.AppImage --appimage-extract-and-run --version
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          version=${GITHUB_REF_NAME#v}
-          awk -v v="## $version " 'index($0, v) == 1 {on=1; next} /^## / && on {exit} on' \
+          awk -v v="## $VERSION " 'index($0, v) == 1 {on=1; next} /^## / && on {exit} on' \
             CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Petra Setup $version" \
-            --notes-file notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+              --title "Petra Setup $VERSION" --notes-file notes.md
+          fi

@@ -61,7 +61,8 @@ Smaller changes:
 - New: docs/PURPOSE.md (why an installer and not a fork, which systems) and
   docs/FEATURES.md (every feature: what it is for, what it does, why it is built that
   way).
-- Releases build themselves: pushing a `v*` tag runs `.github/workflows/release.yml`.
+- Releases build themselves: a `v*` tag, or Actions → release → Run workflow, runs
+  `.github/workflows/release.yml`.
 
 Known gaps, all in docs/TESTING.md: the window has not been seen on a real GNOME
 display; LVM pools and growing `/` could not run in the test container (no

@@ -76,6 +76,8 @@ right to submit them.
 1. Set the version in `petra_setup/__init__.py` and `pyproject.toml`, and write its
    section at the top of `CHANGELOG.md` (`## X.Y.Z (date)`).
 2. Regenerate `docs/STEPS.md` and run the tests, including the Rocky container tests.
-3. Tag and push: `git tag -a vX.Y.Z -m "Petra Setup X.Y.Z" && git push origin vX.Y.Z`.
-   The release workflow builds both editions, checks the tag matches the version, and
-   publishes them with `SHA256SUMS`, using the changelog section as the notes.
+3. Either push a tag (`git tag -a vX.Y.Z -m "Petra Setup X.Y.Z" && git push origin
+   vX.Y.Z`), or on GitHub open Actions → release → **Run workflow** on `main`, which
+   creates the tag itself. The workflow builds both editions, checks the version,
+   starts both AppImages, and publishes them with `SHA256SUMS`, using the changelog
+   section as the release notes. Running it again replaces the files.
