@@ -10,7 +10,8 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-78.
+80. Numbers never move: a later decision keeps its number even where it sits in an
+earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
 [PURPOSE.md](PURPOSE.md). A friendlier tour of each feature: [FEATURES.md](FEATURES.md).
@@ -90,7 +91,7 @@ choice from a list the computer produced) and then `shlex.quote`. Tests feed it
 `; rm -rf /`, `$(reboot)` and worse and check each arrives as one literal word.
 
 **D-11. Pinned and fingerprinted.** Code fetched from git is pinned to a commit that was
-read (xpadneo). Every repository signing key is compared with a fingerprint recorded in
+read (xpadneo, xpad). Every repository signing key is compared with a fingerprint recorded in
 `stepkit.KEYS` before it is trusted (D-20).
 
 ## Editions, terms and presets
@@ -521,9 +522,44 @@ follow Steam's runtime branch, so that step asks Steam.
 EPEL now packages them (`steam-devices`, at the same commit), so they update with the
 system. The step tells 0.1 users how to remove the old copies.
 
-**D-74. xpadneo pinned; wired Xbox pads still a gap.** xpadneo commit `56b538d` built on
-6.12.0-211.74.1.el10_2. The Enterprise Linux 10 kernel has no `xpad` module, so wired
-Xbox pads get no driver; patching and building one is not yet a step (Open questions).
+**D-74. xpadneo pinned.** xpadneo commit `56b538d` built on 6.12.0-211.74.1.el10_2. It
+drives Xbox pads over Bluetooth only. Its done-check asks DKMS whether the module is
+*installed* for the running kernel, not merely registered, so a build that failed half
+way is not reported as done.
+
+**D-79. Wired Xbox pads: paroj/xpad, pinned, one guarded fix, rumble turned on.** Red
+Hat builds the Enterprise Linux 10 kernel with `# CONFIG_INPUT_JOYSTICK is not set`, so
+there is no `xpad` at all and a pad on a cable gets no driver. paroj/xpad is the kernel's
+own driver kept up to date out of tree (GPL-2.0-or-later); it is pinned to `574ae4e`
+(2026-11-30), which was read in full: one C file, a Makefile, a DKMS file, nothing that
+runs at install time. Upstream does not build on Rocky 10.3's kernel
+(6.12.0-264.22.1.el10_3): Red Hat backported 6.16's rename of `from_timer` to
+`timer_container_of`, and xpad's compatibility shim, which goes by the version number,
+renames it back to a function this kernel no longer has. The step changes that one
+`#if` to also require that the kernel lacks `timer_container_of`, and first checks the
+line appears exactly once, so a different upstream file stops the step instead of being
+edited blindly. With no joystick options in the kernel, the two that give xpad rumble
+and the player-number light are also unset, and the module would build without them;
+the step turns both on for this module only (`ccflags-y`), which pulls in `ff-memless`
+(in Rocky's `kernel-modules-core`, installed everywhere). Built with DKMS and signed
+with DKMS's key: 128 device IDs, depends on ff-memless. Not yet loaded with a real pad.
+The step is not offered where the running kernel was built with its own xpad (Fedora).
+Both changes are small enough to offer upstream, which is the right home for the first.
+Considered: `xone` (for Microsoft's wireless adapter, a different device, not set up);
+building xpad from the kernel source tree (Red Hat's tree has the file but no Kconfig
+entry to build it, so it would be the same patch work with less maintenance upstream).
+
+**D-80. One code per restart for Secure Boot keys.** Modules DKMS builds here (xpadneo,
+xpad) are signed with DKMS's own key, `/var/lib/dkms/mok.pub`; with Secure Boot on they
+load only once that key is enrolled, so both steps enrol it the same way the ELRepo route
+enrols ELRepo's (D-48). One restart can enrol several keys, but mokutil keeps only the
+code given with the *last* request, and a key already waiting is skipped without
+changing the code (read in mokutil's source and tested against a stand-in that behaves
+the same way). So a run keeps its latest code in its private work folder and says which
+one counts: a second key's code says it replaces the first; a key already waiting
+repeats the code that still works; a key waiting from an earlier run never gets a
+made-up code, only how to start over (`mokutil --list-new`, `--revoke-import`). A key
+the firmware blocks stops the step.
 
 ## Media server
 
@@ -567,7 +603,8 @@ do in its own test container:
 2. **Pools, removing pools and growing `/` on real LVM.** Their argument and safety checks
    are tested; `lvcreate`, `lvextend` and `raid1` themselves need a machine or VM with
    device-mapper.
-3. **Wired Xbox controllers** (D-74).
-4. **Restoring onto new disks** (D-46): keeping the new system's `fstab`, BLS entries and
+3. **Restoring onto new disks** (D-46): keeping the new system's `fstab`, BLS entries and
    kernel command line while restoring everything else.
-5. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.
+4. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.
+5. **Wired Xbox pads on real hardware** (D-79): built and signed on Rocky 10.3's kernel,
+   not yet loaded with a pad plugged in.

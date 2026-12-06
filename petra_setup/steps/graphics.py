@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Graphics: NVIDIA's driver, and hardware video decoding for NVIDIA and Intel."""
 
-from ..stepkit import (ENCUMBERED_TERMS, Cmd, Step, has_gpu, key_check,
+from ..stepkit import (ENCUMBERED_TERMS, Cmd, Step, enrol_key, has_gpu, key_check,
                        needs_current_kernel, repo_file)
 from ..system import SysInfo
 
@@ -118,31 +118,12 @@ STEPS = (
             Cmd("sudo dnf install -y kmod-nvidia-open nvidia-x11-drv",
                 "Install ELRepo's signed open kernel modules and NVIDIA's libraries. ELRepo's "
                 "package also keeps nouveau from loading."),
-            Cmd(f"der={ELREPO_SB_CERT}\n"
-                f'echo "{ELREPO_SB_SHA256}  $der" | sha256sum -c --quiet \\\n'
+            Cmd(f'echo "{ELREPO_SB_SHA256}  {ELREPO_SB_CERT}" | sha256sum -c --quiet \\\n'
                 '  || { echo "ELRepo\'s Secure Boot certificate is NOT the one Petra Setup '
-                'recorded. Stopping."; exit 1; }\n'
-                'sb=$(sudo mokutil --sb-state 2>&1 || true)\n'
-                'enrolled=$(sudo mokutil --test-key "$der" 2>&1 || true)\n'
-                'if ! grep -q "SecureBoot enabled" <<< "$sb"; then\n'
-                '  echo "Secure Boot is off, so there is nothing to enrol now."\n'
-                'elif grep -q "already enrolled" <<< "$enrolled"; then\n'
-                '  echo "ELRepo\'s key is already enrolled."\n'
-                'else\n'
-                '  code=$(shuf -i 10000000-99999999 -n 1)\n'
-                '  sudo mokutil --generate-hash="$code" | tee "$PETRA_WORK/mok.hash" >/dev/null \\\n'
-                '    && sudo mokutil --import "$der" --hash-file "$PETRA_WORK/mok.hash" \\\n'
-                '    || { echo "The enrolment could not be prepared. In a terminal, run: sudo '
-                'mokutil --import $der"; exit 1; }\n'
-                '  echo\n'
-                '  echo "    WRITE THIS DOWN:  $code"\n'
-                '  echo\n'
-                '  echo "At the next restart a blue screen (MOK manager) appears. Choose Enroll '
-                'MOK, Continue, Yes, type the code above, then Reboot."\n'
-                'fi',
-                "Check ELRepo's Secure Boot certificate against the one recorded, and if Secure "
-                "Boot is on, ask the firmware to trust it at the next restart, with a one-time "
-                "code printed here."),
+                'recorded. Stopping."; exit 1; }',
+                "Check ELRepo's Secure Boot certificate against the SHA-256 recorded in Petra "
+                "Setup."),
+            enrol_key(ELREPO_SB_CERT, "ELRepo"),
         ),
         requires=("elrepo",), reboot=True, when=_nvidia_elrepo, conflicts=("nvidia-driver",),
         notes=(

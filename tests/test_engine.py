@@ -396,6 +396,29 @@ def test_the_two_routes_never_go_together(info):
 
 
 def test_elrepo_route_checks_its_certificate_and_never_prompts(planner):
-    run = planner.commands(BY_ID["nvidia-elrepo"])[1].run
-    assert "sha256sum -c" in run and "8614be58" in run
-    assert "--hash-file" in run and "--generate-hash" in run        # no password prompt
+    cmds = [c.run for c in planner.commands(BY_ID["nvidia-elrepo"])]
+    check = next(i for i, r in enumerate(cmds) if "sha256sum -c" in r)
+    enrol = next(i for i, r in enumerate(cmds) if "mokutil --import" in r)
+    assert "8614be58" in cmds[check] and check < enrol              # checked before trusted
+    assert "--hash-file" in cmds[enrol] and "--generate-hash" in cmds[enrol]  # no prompt
+
+
+@pytest.mark.parametrize("sid", ["xpad", "xpadneo"])
+def test_dkms_modules_enrol_dkms_key_after_building(planner, sid):
+    cmds = [c.run for c in planner.commands(BY_ID[sid])]
+    build = next(i for i, r in enumerate(cmds) if "dkms install" in r or "install.sh" in r)
+    enrol = next(i for i, r in enumerate(cmds) if "mokutil --import" in r)
+    assert build < enrol and "/var/lib/dkms/mok.pub" in cmds[enrol]
+
+
+def test_wired_xbox_is_not_offered_where_the_kernel_has_xpad(info):
+    info.kernel_xpad = True
+    assert engine.Planner(info).state(BY_ID["xpad"]).code == NA
+
+
+def test_wired_xbox_fix_is_guarded_and_turns_rumble_on(planner):
+    run = planner.commands(BY_ID["xpad"])[0].run
+    assert 'grep -cxF "$line"' in run and "exit 1" in run    # stops on an unreviewed file
+    assert "!defined(timer_container_of)" in run
+    assert "CONFIG_JOYSTICK_XPAD_FF=1" in run and "CONFIG_JOYSTICK_XPAD_LEDS=1" in run
+    assert "chmod -R u=rwX,go=rX /usr/src/xpad-0.4" in run

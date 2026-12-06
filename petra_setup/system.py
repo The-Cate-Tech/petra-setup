@@ -189,6 +189,7 @@ class SysInfo:
     nvidia_loaded: bool = False
     nvidia_version: str = ""
     nvidia_route: str = ""        # "nvidia" (NVIDIA's repository) or "elrepo", if installed
+    kernel_xpad: bool = False     # the running kernel was built with its own xpad (Fedora)
     has_flatpak: bool = False
     root_total_gb: float = 0.0
     root_free_gb: float = 0.0
@@ -458,6 +459,16 @@ def _secure_boot() -> bool | None:
     return False if not Path("/sys/firmware/efi").exists() else None
 
 
+def _kernel_option(kernel: str, name: str) -> bool:
+    """Whether the running kernel was built with an option, as =y or =m. Enterprise Linux
+    keeps the build configuration in /boot, Fedora in /lib/modules as well."""
+    for path in (f"/lib/modules/{kernel}/config", f"/boot/config-{kernel}"):
+        text = _read(path)
+        if text:
+            return bool(re.search(rf"^{name}=[ym]$", text, re.M))
+    return False
+
+
 def _gpus() -> list[Gpu]:
     names = {}
     for line in _run(["lspci", "-D"]).splitlines():
@@ -605,6 +616,7 @@ def detect() -> SysInfo:
     info.is_live = root_fs == "overlay" and Path("/run/initramfs/live").exists()
     info.kernel_newest = _newest_kernel()
     info.secure_boot = _secure_boot()
+    info.kernel_xpad = _kernel_option(info.kernel, "CONFIG_JOYSTICK_XPAD")
     info.selinux = _run(["getenforce"]).strip()
     info.gpus = _gpus()
     info.nvidia_version = _read("/sys/module/nvidia/version").strip()

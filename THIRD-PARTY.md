@@ -98,6 +98,7 @@ accepts for you, and a saved profile never records acceptance.
 | Tailscale | Tailscale client | BSD-3-Clause. Its coordination service is hosted and not open source |
 | Controller access for Steam | Valve's `steam-devices` udev rules (EPEL) | MIT |
 | Xbox controllers over Bluetooth | xpadneo | GPL-3.0 |
+| Xbox controllers over USB (wired) | xpad (paroj/xpad, the kernel's driver kept out of tree) | GPL-2.0-or-later |
 | ProtonPlus | ProtonPlus | GPL-3.0 |
 | MangoHud and gamescope | MangoHud (MIT), gamescope (BSD-2-Clause) | as shown |
 | Heroic Games Launcher | Heroic | GPL-3.0 |
@@ -118,6 +119,7 @@ Tailscale's and Brave's clients are in this table.
 | What | Pinned to | Why that commit |
 |---|---|---|
 | `atar-axis/xpadneo` | `56b538d951300bf804f6631738603c5eb14c04f0` | built and loaded on kernel 6.12.0-211.74.1.el10_2 |
+| `paroj/xpad` | `574ae4ee61f5b460eec5238c874228f4d55211f4` | read in full; built with DKMS on kernel 6.12.0-264.22.1.el10_3 with one guarded `#if` change and rumble and the player light turned on (D-79) |
 
 Valve's `steam-devices` rules were pinned to `22ec85e5…` in 0.1; EPEL now packages them
 at that same commit, so the step installs EPEL's package.
@@ -149,6 +151,11 @@ trust, is checked by its SHA-256 before use:
 `8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89`
 (`/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der`, installed by `elrepo-release` from
 Rocky's own extras repository).
+
+**DKMS's own signing key** (`/var/lib/dkms/mok.pub`) is made on the computer by DKMS the
+first time it builds a module; it is not fetched from anywhere. The xpadneo and wired
+Xbox steps ask the firmware to trust it when Secure Boot is on, so the modules DKMS signs
+with it load (D-80).
 
 Microsoft also has a 2025 key (`AA86 F75E …`) for repositories created after April 2025.
 VS Code's repository is older and is signed with the key above; installing from it with

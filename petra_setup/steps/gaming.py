@@ -2,8 +2,10 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Gaming: Steam as a Flatpak, controllers, Proton builds, overlays."""
 
-from ..stepkit import PINS, Cmd, Step, flatpak, needs_current_kernel
+from ..stepkit import PINS, Cmd, Step, enrol_key, flatpak, needs_current_kernel
 from ..system import SysInfo
+
+DKMS_KEY = "/var/lib/dkms/mok.pub"   # DKMS signs every module it builds with this key
 
 
 def _nvidia_loaded(info: SysInfo) -> tuple[str, str]:
@@ -13,6 +15,12 @@ def _nvidia_loaded(info: SysInfo) -> tuple[str, str]:
         return ("blocked", "The NVIDIA driver is not running yet. Install it, restart, "
                            "then come back: the Flatpak part must match the running driver.")
     return ("", "")
+
+
+def _xpad_when(info: SysInfo) -> tuple[str, str]:
+    if info.kernel_xpad:
+        return ("na", "This kernel has its own xpad driver already.")
+    return needs_current_kernel(info)
 
 
 STEPS = (
@@ -97,7 +105,7 @@ STEPS = (
         why="Over Bluetooth these controllers need xpadneo for correct buttons, rumble "
             "and battery level. It is a kernel module built here by DKMS.",
         license="GPL-3.0", source_url="https://github.com/atar-axis/xpadneo",
-        check="test -d /var/lib/dkms/hid-xpadneo",
+        check='dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -q ": installed"',
         commands=(
             Cmd("sudo dnf install -y bluez", "Bluetooth tools (GNOME already has them)."),
             Cmd('src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git '
@@ -107,6 +115,7 @@ STEPS = (
                 "Fetch xpadneo at the commit that was read and built on Rocky 10.2, and "
                 "run its installer, which registers the module with DKMS."),
             Cmd("sudo dkms status | grep hid-xpadneo", "Confirm it built."),
+            enrol_key(DKMS_KEY, "DKMS"),
         ),
         requires=("build-tools",), when=needs_current_kernel,
         notes=(
@@ -115,11 +124,70 @@ STEPS = (
             "Running the installer twice prints 'DKMS tree already contains'. That is the "
             "first run having worked, not a failure. Do not run its uninstall hint.",
             "Pair in Settings, Bluetooth: hold the pair button until the logo blinks fast.",
-            "Wired USB is a separate gap: this kernel has no `xpad` module at all, so a "
-            "wired pad gets no driver. See docs/DECISIONS.md.",
+            "Wired USB is a different driver: see 'Xbox controllers over USB'.",
+            "DKMS signs what it builds with its own key. With Secure Boot on, that key has "
+            "to be enrolled once (this step does it) or the module will not load.",
             "A kernel module is one more thing DKMS rebuilds at every kernel update.",
         ),
         undo=("sudo dkms remove hid-xpadneo --all",),
+    ),
+    Step(
+        id="xpad", group="gaming", title="Xbox controllers over USB (wired)",
+        summary="The xpad driver Rocky's kernel leaves out, for Xbox 360, One and Series "
+                "pads on a cable.",
+        why="Red Hat builds Enterprise Linux 10's kernel without `xpad`, so an Xbox pad "
+            "plugged in by cable gets no driver at all: no buttons, no rumble, nothing in "
+            "Steam. paroj/xpad is the maintained copy of the kernel's own driver, with "
+            "newer devices added, and DKMS rebuilds it for every kernel update.",
+        license="GPL-2.0-or-later", source_url="https://github.com/paroj/xpad",
+        check='dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -q ": installed"',
+        commands=(
+            Cmd('src=$(mktemp -d)\n'
+                'git clone -q https://github.com/paroj/xpad.git "$src"\n'
+                f'git -C "$src" checkout -q {PINS["xpad"]}\n'
+                "# Red Hat's 6.12 kernel already has 6.16's timer_container_of; xpad's shim,\n"
+                "# which goes by the version number, would turn it back into from_timer,\n"
+                "# which this kernel no longer has. Only when the kernel lacks it:\n"
+                "line='#if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)'\n"
+                '[ "$(grep -cxF "$line" "$src/xpad.c")" = 1 ] \\\n'
+                '  || { echo "xpad.c is not the reviewed version. Stopping."; exit 1; }\n'
+                "sed -i 's/^#if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)$/"
+                "& \\&\\& !defined(timer_container_of)/' \"$src/xpad.c\"\n"
+                "grep -qxF \"$line && !defined(timer_container_of)\" \"$src/xpad.c\"\n"
+                "# Rocky's kernel has no joystick options at all, so the two that give xpad\n"
+                "# rumble and the player light are unset. Turn them on for this module only:\n"
+                "echo 'ccflags-y += -DCONFIG_JOYSTICK_XPAD_FF=1 -DCONFIG_JOYSTICK_XPAD_LEDS=1'"
+                ' >> "$src/Makefile"\n'
+                'rm -rf "$src/.git"\n'
+                'sudo rm -rf /usr/src/xpad-0.4\n'
+                'sudo install -d -m 755 /usr/src/xpad-0.4\n'
+                'sudo cp -r "$src"/. /usr/src/xpad-0.4/\n'
+                'sudo chmod -R u=rwX,go=rX /usr/src/xpad-0.4\n'
+                'rm -rf "$src"',
+                "Fetch paroj/xpad at the commit that was read and built on Rocky 10.3, make "
+                "the one-line fix this kernel needs, turn rumble and the player light on, "
+                "and put it where DKMS looks."),
+            Cmd("sudo dkms install -m xpad -v 0.4", "Build it for the running kernel and "
+                "register it, so DKMS rebuilds it after every kernel update."),
+            Cmd("sudo modprobe xpad || echo \"It will load after the restart below.\"",
+                "Load it now, if Secure Boot allows."),
+            enrol_key(DKMS_KEY, "DKMS"),
+        ),
+        requires=("build-tools",), when=_xpad_when,
+        notes=(
+            "Plug the pad in by cable; `sudo dmesg | grep -i xpad` should name it, and "
+            "Steam's controller settings should see it.",
+            "Over Bluetooth a pad does not use this driver: see 'Xbox controllers over "
+            "Bluetooth'. Microsoft's own wireless USB adapter needs yet another driver "
+            "(xone), which is not set up here.",
+            "The fix applied to xpad.c changes one `#if`, and only when the kernel already "
+            "has the newer timer API. It belongs upstream in paroj/xpad.",
+            "Rumble needs the kernel's ff-memless module, which Rocky installs by default. "
+            "The compiler's 'may fall through' warnings are xpad's own and harmless.",
+            "With Secure Boot on, DKMS's signing key must be enrolled once (this step does "
+            "it, with a code it prints) or the module will not load.",
+        ),
+        undo=("sudo dkms remove -m xpad -v 0.4 --all", "sudo rm -rf /usr/src/xpad-0.4"),
     ),
     flatpak("protonplus", "gaming", "ProtonPlus", "com.vysp3r.ProtonPlus",
             "Install and update Proton-GE and other compatibility tools for Steam.",

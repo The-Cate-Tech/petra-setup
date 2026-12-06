@@ -47,7 +47,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   program that never holds the password cannot leak it (D-04).
 
 ### Starting points (presets)
-- **For**: "I just want a normal computer" / "I want to game" without reading 63 steps.
+- **For**: "I just want a normal computer" / "I want to game" without reading 65 steps.
 - **Does**: Recommended, Everyday desktop, Gaming, Privacy, Developer and Home media
   server each tick the steps that apply to *this* computer and are not done yet. They
   add to what is ticked; nothing runs until Run.
@@ -394,6 +394,8 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
   branch from Flathub, never guessed (D-72).
 - **Controller access**: Valve's rules from EPEL (D-73).
 - **Xbox pads over Bluetooth**: xpadneo, pinned to a tested commit (D-74).
+- **Xbox pads on a cable**: Rocky's kernel has no `xpad` driver at all, so wired pads do nothing until this step builds the maintained out-of-tree copy, pinned, with a one-line fix for Rocky's kernel and rumble turned on (D-79).
+- **Secure Boot**: both Xbox drivers are built here, so with Secure Boot on the step enrols DKMS's signing key at the next restart with a code it prints. Several keys in one run share one restart and one code, and the step says which code counts (D-80).
 - **ProtonPlus, MangoHud, gamescope, Heroic**: Proton builds, overlays, other stores.
 
 ---

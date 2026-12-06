@@ -6,6 +6,14 @@
   signed open driver and enrols ELRepo's key at the next restart with a one-time code,
   so Secure Boot can stay on. The two NVIDIA steps exclude each other; steps that need
   "an NVIDIA driver" accept either (a requirement can now be `a|b`).
+- **Wired Xbox controllers**: a new step builds the `xpad` driver Rocky's kernel leaves
+  out (paroj/xpad, pinned), with a one-line fix for Rocky 10.3's kernel and rumble and
+  the player light turned on. Not offered where the kernel has its own xpad.
+- **Secure Boot keys for DKMS modules**: the Xbox steps now enrol DKMS's signing key
+  when Secure Boot is on, or their modules would never load. When one run enrols more
+  than one key, it says which code works at the restart.
+- xpadneo's done-check now asks DKMS whether the module is installed for the running
+  kernel, so a half-finished build is not reported as done.
 
 ## 0.2.0 (2026-12-06)
 

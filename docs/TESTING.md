@@ -115,6 +115,13 @@ off-screen with its bundled Qt.
   and `nvidia-x11-drv` 595.112.07, 53 packages in all), its certificate's SHA-256 was
   recorded, and the enrolment command is shell-checked. Installing it, enrolling the key
   at the blue MOK screen and booting with Secure Boot on need a real NVIDIA machine.
+- **Wired Xbox pads**: the step's own commands fetched the pinned source, applied the
+  fix, and DKMS built and signed `xpad.ko` for 6.12.0-264.22.1.el10_3 (128 device IDs,
+  depends on ff-memless); its done-check said "not done" while only registered and
+  "done" once installed; undo removed it. Loading it with a pad plugged in, rumble, and
+  the enrolment screen need real hardware.
+- **Key enrolment** (D-80): run against a stand-in mokutil with mokutil's own messages
+  and rules (tests/test_enrol_key.py); not yet at a real blue MOK screen.
 - **Graphics**: the NVIDIA driver, its Flatpak runtime, hardware video decoding, and
   xpadneo need real hardware. They are unchanged from 0.1, where they were typed by hand
   on a real RTX 4070 Ti Super machine, except that the NVIDIA repository file is now

@@ -684,27 +684,41 @@ Needs first: ELRepo.
 # Install ELRepo's signed open kernel modules and NVIDIA's libraries. ELRepo's package
 # also keeps nouveau from loading.
 sudo dnf install -y kmod-nvidia-open nvidia-x11-drv
-# Check ELRepo's Secure Boot certificate against the one recorded, and if Secure Boot is
-# on, ask the firmware to trust it at the next restart, with a one-time code printed
-# here.
-der=/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der
-echo "8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89  $der" | sha256sum -c --quiet \
+# Check ELRepo's Secure Boot certificate against the SHA-256 recorded in Petra Setup.
+echo "8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89  /etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der" | sha256sum -c --quiet \
   || { echo "ELRepo's Secure Boot certificate is NOT the one Petra Setup recorded. Stopping."; exit 1; }
+# If Secure Boot is on, ask the firmware to trust ELRepo's signing key at the next
+# restart, with a one-time code printed here. Otherwise nothing.
+der=/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der
 sb=$(sudo mokutil --sb-state 2>&1 || true)
-enrolled=$(sudo mokutil --test-key "$der" 2>&1 || true)
+state=$(sudo mokutil --test-key "$der" 2>&1 || true)
 if ! grep -q "SecureBoot enabled" <<< "$sb"; then
-  echo "Secure Boot is off, so there is nothing to enrol now."
-elif grep -q "already enrolled" <<< "$enrolled"; then
-  echo "ELRepo's key is already enrolled."
-else
+  echo "Secure Boot is off, so there is no key to enrol now."
+elif grep -qE "already enrolled|already in db" <<< "$state"; then
+  echo "The firmware already trusts ELRepo's key."
+elif grep -q "already in the enrollment request" <<< "$state"; then
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "ELRepo's key is already waiting for the next restart. The code is still: $(cat "$PETRA_WORK/mok.code")"
+  else
+    echo "ELRepo's key is already waiting for the next restart. Use the code you were given when it was requested. Lost it? In a terminal, sudo mokutil --list-new shows every key waiting, sudo mokutil --revoke-import cancels them all, and sudo mokutil --import FILE asks you to choose a new code for each one again."
+  fi
+elif grep -q "is not enrolled" <<< "$state"; then
   code=$(shuf -i 10000000-99999999 -n 1)
   sudo mokutil --generate-hash="$code" | tee "$PETRA_WORK/mok.hash" >/dev/null \
     && sudo mokutil --import "$der" --hash-file "$PETRA_WORK/mok.hash" \
     || { echo "The enrolment could not be prepared. In a terminal, run: sudo mokutil --import $der"; exit 1; }
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "This code REPLACES the one printed earlier in this run, which no longer works."
+  fi
+  printf "%s\n" "$code" > "$PETRA_WORK/mok.code"
   echo
   echo "    WRITE THIS DOWN:  $code"
   echo
   echo "At the next restart a blue screen (MOK manager) appears. Choose Enroll MOK, Continue, Yes, type the code above, then Reboot."
+else
+  echo "mokutil says: $state"
+  echo "ELRepo's key cannot be enrolled, so its modules will not load with Secure Boot on. Stopping."
+  exit 1
 fi
 ```
 
@@ -1991,24 +2005,149 @@ src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git "$src"
 sudo rm -rf "$src"
 # Confirm it built.
 sudo dkms status | grep hid-xpadneo
+# If Secure Boot is on, ask the firmware to trust DKMS's signing key at the next
+# restart, with a one-time code printed here. Otherwise nothing.
+der=/var/lib/dkms/mok.pub
+sb=$(sudo mokutil --sb-state 2>&1 || true)
+state=$(sudo mokutil --test-key "$der" 2>&1 || true)
+if ! grep -q "SecureBoot enabled" <<< "$sb"; then
+  echo "Secure Boot is off, so there is no key to enrol now."
+elif grep -qE "already enrolled|already in db" <<< "$state"; then
+  echo "The firmware already trusts DKMS's key."
+elif grep -q "already in the enrollment request" <<< "$state"; then
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "DKMS's key is already waiting for the next restart. The code is still: $(cat "$PETRA_WORK/mok.code")"
+  else
+    echo "DKMS's key is already waiting for the next restart. Use the code you were given when it was requested. Lost it? In a terminal, sudo mokutil --list-new shows every key waiting, sudo mokutil --revoke-import cancels them all, and sudo mokutil --import FILE asks you to choose a new code for each one again."
+  fi
+elif grep -q "is not enrolled" <<< "$state"; then
+  code=$(shuf -i 10000000-99999999 -n 1)
+  sudo mokutil --generate-hash="$code" | tee "$PETRA_WORK/mok.hash" >/dev/null \
+    && sudo mokutil --import "$der" --hash-file "$PETRA_WORK/mok.hash" \
+    || { echo "The enrolment could not be prepared. In a terminal, run: sudo mokutil --import $der"; exit 1; }
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "This code REPLACES the one printed earlier in this run, which no longer works."
+  fi
+  printf "%s\n" "$code" > "$PETRA_WORK/mok.code"
+  echo
+  echo "    WRITE THIS DOWN:  $code"
+  echo
+  echo "At the next restart a blue screen (MOK manager) appears. Choose Enroll MOK, Continue, Yes, type the code above, then Reboot."
+else
+  echo "mokutil says: $state"
+  echo "DKMS's key cannot be enrolled, so its modules will not load with Secure Boot on. Stopping."
+  exit 1
+fi
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-test -d /var/lib/dkms/hid-xpadneo
+dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
 ```
 
 - The installer's warning 'Kernel uhid module not found' only means uhid is not loaded at that moment. `modinfo uhid` shows the kernel has it.
 - Running the installer twice prints 'DKMS tree already contains'. That is the first run having worked, not a failure. Do not run its uninstall hint.
 - Pair in Settings, Bluetooth: hold the pair button until the logo blinks fast.
-- Wired USB is a separate gap: this kernel has no `xpad` module at all, so a wired pad gets no driver. See docs/DECISIONS.md.
+- Wired USB is a different driver: see 'Xbox controllers over USB'.
+- DKMS signs what it builds with its own key. With Secure Boot on, that key has to be enrolled once (this step does it) or the module will not load.
 - A kernel module is one more thing DKMS rebuilds at every kernel update.
 
 To undo:
 
 ```bash
 sudo dkms remove hid-xpadneo --all
+```
+
+### Xbox controllers over USB (wired)
+
+`xpad` · GPL-2.0-or-later
+
+Red Hat builds Enterprise Linux 10's kernel without `xpad`, so an Xbox pad plugged in by cable gets no driver at all: no buttons, no rumble, nothing in Steam. paroj/xpad is the maintained copy of the kernel's own driver, with newer devices added, and DKMS rebuilds it for every kernel update.
+
+Needs first: What drivers need to build.
+
+```bash
+# Fetch paroj/xpad at the commit that was read and built on Rocky 10.3, make the
+# one-line fix this kernel needs, turn rumble and the player light on, and put it where
+# DKMS looks.
+src=$(mktemp -d)
+git clone -q https://github.com/paroj/xpad.git "$src"
+git -C "$src" checkout -q 574ae4ee61f5b460eec5238c874228f4d55211f4
+# Red Hat's 6.12 kernel already has 6.16's timer_container_of; xpad's shim,
+# which goes by the version number, would turn it back into from_timer,
+# which this kernel no longer has. Only when the kernel lacks it:
+line='#if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)'
+[ "$(grep -cxF "$line" "$src/xpad.c")" = 1 ] \
+  || { echo "xpad.c is not the reviewed version. Stopping."; exit 1; }
+sed -i 's/^#if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)$/& \&\& !defined(timer_container_of)/' "$src/xpad.c"
+grep -qxF "$line && !defined(timer_container_of)" "$src/xpad.c"
+# Rocky's kernel has no joystick options at all, so the two that give xpad
+# rumble and the player light are unset. Turn them on for this module only:
+echo 'ccflags-y += -DCONFIG_JOYSTICK_XPAD_FF=1 -DCONFIG_JOYSTICK_XPAD_LEDS=1' >> "$src/Makefile"
+rm -rf "$src/.git"
+sudo rm -rf /usr/src/xpad-0.4
+sudo install -d -m 755 /usr/src/xpad-0.4
+sudo cp -r "$src"/. /usr/src/xpad-0.4/
+sudo chmod -R u=rwX,go=rX /usr/src/xpad-0.4
+rm -rf "$src"
+# Build it for the running kernel and register it, so DKMS rebuilds it after every
+# kernel update.
+sudo dkms install -m xpad -v 0.4
+# Load it now, if Secure Boot allows.
+sudo modprobe xpad || echo "It will load after the restart below."
+# If Secure Boot is on, ask the firmware to trust DKMS's signing key at the next
+# restart, with a one-time code printed here. Otherwise nothing.
+der=/var/lib/dkms/mok.pub
+sb=$(sudo mokutil --sb-state 2>&1 || true)
+state=$(sudo mokutil --test-key "$der" 2>&1 || true)
+if ! grep -q "SecureBoot enabled" <<< "$sb"; then
+  echo "Secure Boot is off, so there is no key to enrol now."
+elif grep -qE "already enrolled|already in db" <<< "$state"; then
+  echo "The firmware already trusts DKMS's key."
+elif grep -q "already in the enrollment request" <<< "$state"; then
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "DKMS's key is already waiting for the next restart. The code is still: $(cat "$PETRA_WORK/mok.code")"
+  else
+    echo "DKMS's key is already waiting for the next restart. Use the code you were given when it was requested. Lost it? In a terminal, sudo mokutil --list-new shows every key waiting, sudo mokutil --revoke-import cancels them all, and sudo mokutil --import FILE asks you to choose a new code for each one again."
+  fi
+elif grep -q "is not enrolled" <<< "$state"; then
+  code=$(shuf -i 10000000-99999999 -n 1)
+  sudo mokutil --generate-hash="$code" | tee "$PETRA_WORK/mok.hash" >/dev/null \
+    && sudo mokutil --import "$der" --hash-file "$PETRA_WORK/mok.hash" \
+    || { echo "The enrolment could not be prepared. In a terminal, run: sudo mokutil --import $der"; exit 1; }
+  if [ -s "$PETRA_WORK/mok.code" ]; then
+    echo "This code REPLACES the one printed earlier in this run, which no longer works."
+  fi
+  printf "%s\n" "$code" > "$PETRA_WORK/mok.code"
+  echo
+  echo "    WRITE THIS DOWN:  $code"
+  echo
+  echo "At the next restart a blue screen (MOK manager) appears. Choose Enroll MOK, Continue, Yes, type the code above, then Reboot."
+else
+  echo "mokutil says: $state"
+  echo "DKMS's key cannot be enrolled, so its modules will not load with Secure Boot on. Stopping."
+  exit 1
+fi
+```
+
+Counts as done when this succeeds:
+
+```bash
+dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
+```
+
+- Plug the pad in by cable; `sudo dmesg | grep -i xpad` should name it, and Steam's controller settings should see it.
+- Over Bluetooth a pad does not use this driver: see 'Xbox controllers over Bluetooth'. Microsoft's own wireless USB adapter needs yet another driver (xone), which is not set up here.
+- The fix applied to xpad.c changes one `#if`, and only when the kernel already has the newer timer API. It belongs upstream in paroj/xpad.
+- Rumble needs the kernel's ff-memless module, which Rocky installs by default. The compiler's 'may fall through' warnings are xpad's own and harmless.
+- With Secure Boot on, DKMS's signing key must be enrolled once (this step does it, with a code it prints) or the module will not load.
+
+To undo:
+
+```bash
+sudo dkms remove -m xpad -v 0.4 --all
+sudo rm -rf /usr/src/xpad-0.4
 ```
 
 ### ProtonPlus

@@ -34,6 +34,9 @@ from .system import SysInfo
 PINS = {
     # xpadneo v0.11-pre-99-g56b538d: the commit that built against 6.12.0-211.74.1.el10_2
     "xpadneo": "56b538d951300bf804f6631738603c5eb14c04f0",
+    # paroj/xpad 2026-11-30 "install the DKMS module to /updates": read, and built with
+    # DKMS against 6.12.0-264.22.1.el10_3 (with the one-line fix in steps/gaming.py)
+    "xpad": "574ae4ee61f5b460eec5238c874228f4d55211f4",
 }
 
 # Signing keys, recorded 2026-12-06. Each entry is (where the key is fetched from, the
@@ -230,6 +233,60 @@ def flatpak(id: str, group: str, title: str, app: str, summary: str, why: str,
         source_url=f"https://flathub.org/apps/{app}",
         undo=(f"flatpak uninstall --user {app}",),
         requires=requires, notes=notes, **extra)
+
+
+def enrol_key(der: str, who: str) -> Cmd:
+    """With Secure Boot on, ask the firmware to trust a module-signing key at the next
+    restart. mokutil's own password prompt cannot be answered in the run pane, so a
+    one-time code is printed and its hash handed to mokutil instead (D-48).
+
+    One restart can enrol several keys, but only the code given with the LAST request
+    works (mokutil rewrites MokAuth each time), and a key that is already waiting is
+    skipped without touching the code. So the run keeps its latest code in $PETRA_WORK
+    and says which one counts (D-80)."""
+    run = "\n".join([
+        f"der={der}",
+        'sb=$(sudo mokutil --sb-state 2>&1 || true)',
+        'state=$(sudo mokutil --test-key "$der" 2>&1 || true)',
+        'if ! grep -q "SecureBoot enabled" <<< "$sb"; then',
+        '  echo "Secure Boot is off, so there is no key to enrol now."',
+        'elif grep -qE "already enrolled|already in db" <<< "$state"; then',
+        f'  echo "The firmware already trusts {who}\'s key."',
+        'elif grep -q "already in the enrollment request" <<< "$state"; then',
+        '  if [ -s "$PETRA_WORK/mok.code" ]; then',
+        f'    echo "{who}\'s key is already waiting for the next restart. The code is still:'
+        ' $(cat "$PETRA_WORK/mok.code")"',
+        '  else',
+        f'    echo "{who}\'s key is already waiting for the next restart. Use the code you '
+        'were given when it was requested. Lost it? In a terminal, sudo mokutil '
+        '--list-new shows every key waiting, sudo mokutil --revoke-import cancels them all, '
+        'and sudo mokutil --import FILE asks you to choose a new code for each one again."',
+        '  fi',
+        'elif grep -q "is not enrolled" <<< "$state"; then',
+        '  code=$(shuf -i 10000000-99999999 -n 1)',
+        '  sudo mokutil --generate-hash="$code" | tee "$PETRA_WORK/mok.hash" >/dev/null \\',
+        '    && sudo mokutil --import "$der" --hash-file "$PETRA_WORK/mok.hash" \\',
+        '    || { echo "The enrolment could not be prepared. In a terminal, run: sudo '
+        'mokutil --import $der"; exit 1; }',
+        '  if [ -s "$PETRA_WORK/mok.code" ]; then',
+        '    echo "This code REPLACES the one printed earlier in this run, which no longer '
+        'works."',
+        '  fi',
+        '  printf "%s\\n" "$code" > "$PETRA_WORK/mok.code"',
+        '  echo',
+        '  echo "    WRITE THIS DOWN:  $code"',
+        '  echo',
+        '  echo "At the next restart a blue screen (MOK manager) appears. Choose Enroll MOK, '
+        'Continue, Yes, type the code above, then Reboot."',
+        'else',
+        '  echo "mokutil says: $state"',
+        f'  echo "{who}\'s key cannot be enrolled, so its modules will not load with Secure '
+        'Boot on. Stopping."',
+        '  exit 1',
+        'fi',
+    ])
+    return Cmd(run, f"If Secure Boot is on, ask the firmware to trust {who}'s signing key at "
+                    "the next restart, with a one-time code printed here. Otherwise nothing.")
 
 
 FLATPAK_NOTE = ("Check who publishes a Flatpak before trusting it: its Flathub page shows "

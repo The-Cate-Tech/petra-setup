@@ -57,7 +57,7 @@ anything, press Run.
 | Browsers | LibreWolf, Brave, Google Chrome |
 | Developer tools | git identity, VS Code, Docker Engine, Distrobox, Claude Code |
 | Network | Tailscale, a fixed address on your home network |
-| Gaming | Steam, the NVIDIA libraries for Flatpak, controllers, Xbox pads over Bluetooth, ProtonPlus, MangoHud and gamescope, Heroic |
+| Gaming | Steam, the NVIDIA libraries for Flatpak, controllers, Xbox pads over Bluetooth and by cable, ProtonPlus, MangoHud and gamescope, Heroic |
 | Media server | Jellyfin with a read-only library, started at boot, open to your home network only |
 
 Every step lists, before you run it:
