@@ -32,6 +32,7 @@ jobs:
 
   rocky:
     # The storage and restore-point helpers, for real, on loop devices inside Rocky 10.
+    # The last test installs a minimal Rocky with two kernels (a few minutes).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,4 +41,5 @@ jobs:
           docker run --rm --privileged -v /dev:/dev -v "$PWD":/src rockylinux/rockylinux:10 bash -c '
             dnf -y -q install parted xfsprogs e2fsprogs exfatprogs psmisc lvm2 rsync util-linux python3 >/dev/null &&
             bash /src/tests/rocky/test-petra-disk.sh &&
-            bash /src/tests/rocky/test-restore-point.sh'
+            bash /src/tests/rocky/test-restore-point.sh &&
+            bash /src/tests/rocky/test-restore-new-install.sh'

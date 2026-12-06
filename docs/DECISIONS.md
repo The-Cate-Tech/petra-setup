@@ -10,7 +10,7 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-80. Numbers never move: a later decision keeps its number even where it sits in an
+81. Numbers never move: a later decision keeps its number even where it sits in an
 earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
@@ -350,8 +350,30 @@ folder. Putting it in place is the person's own move.
 beside the restore points, so the live USB needs nothing installed. `restore` puts `/`,
 `/boot` and `/boot/efi` back onto the mounted system with `--delete`, leaves alone what
 restore points leave out, and touches `/.autorelabel` so SELinux labels are rebuilt at
-the first start. It expects the same disks: restoring onto a reinstalled system with new
-filesystem UUIDs is not handled yet (see [Open questions](#open-questions)).
+the first start. It is for the same disks: from 0.3 each restore point records the
+system filesystem's UUID and the processor architecture, and `restore` refuses a target
+whose UUID differs, naming `--new-install` (D-81).
+
+**D-81. Onto a replacement drive: keep the new install's half, restore the rest.** A
+fresh install on the new drive already knows its disks and how to boot from them; a
+restore point knows everything else. `restore --new-install` keeps the new install's
+`/etc/fstab`, `/etc/crypttab`, LVM devices file, kernel command line, `/boot` and EFI
+partition, restores the rest (machine id included, so restore points carry on), then
+merges: other drives' fstab and crypttab lines come back if connected and commented if
+not (or if the new install uses that mount point); connected LVM disks join the devices
+file; kernel arguments that name no disk are carried over. It then rebuilds, in a
+chroot of the restored system, a boot entry and initramfs for every restored kernel with
+`kernel-install add` (Rocky's own plugins: grub BLS entry, dracut), removes the new
+install's entries and its kernel (its modules were replaced), and sets the newest
+restored kernel as default. `/etc/default/grub` is written before `/etc/kernel/cmdline`
+because Rocky's kernel-install plugin reruns `grub2-mkconfig` when the command line is
+older. The boot loader is never restored: the new install's is known to start on this
+machine, and an older shim or GRUB from the restore point could be refused by SBAT
+revocations the newer one already applied. Considered: editing UUIDs in the restored
+files (fragile: LVM names, LUKS, swap and resume all differ), restoring `/boot` and
+reinstalling GRUB (more to go wrong, and needs the firmware boot entries touched), and
+cloning the old disk layout before restoring (the installer does that better).
+Tested end to end in a container on loop devices; not yet on real hardware.
 
 ## Graphics
 
@@ -603,8 +625,9 @@ do in its own test container:
 2. **Pools, removing pools and growing `/` on real LVM.** Their argument and safety checks
    are tested; `lvcreate`, `lvextend` and `raid1` themselves need a machine or VM with
    device-mapper.
-3. **Restoring onto new disks** (D-46): keeping the new system's `fstab`, BLS entries and
-   kernel command line while restoring everything else.
+3. **Restoring on real hardware** (D-46, D-81): both whole-system restores are tested in
+   a container on loop devices, not yet from a real live USB onto a real drive, with LVM
+   and LUKS volumes.
 4. **Fedora-based systems** (D-78): which steps carry over, and a test machine for each.
 5. **Wired Xbox pads on real hardware** (D-79): built and signed on Rocky 10.3's kernel,
    not yet loaded with a pad plugged in.

@@ -11,6 +11,8 @@
 #   petra-restore-point delete NAME                        remove one
 #   petra-restore-point restore-file NAME PATH [--to DIR]  copy something back out
 #   petra-restore-point restore --from SNAPSHOT --to ROOT  a whole system, from a live USB
+#   petra-restore-point restore --from SNAPSHOT --to ROOT --new-install
+#                                  the same, onto a fresh install on a replacement drive
 #
 # Each restore point is a folder that looks like a full copy of the system. A file that
 # did not change since the restore point before is a hard link to it, so it takes no new
@@ -83,6 +85,14 @@ free_gb() { df -P --block-size=1G "$DEST" | awk 'NR == 2 {print $4}'; }
 
 info_value() { sed -n "s/^$2=//p" "$REPO/$1/info" 2>/dev/null | head -n 1; }
 
+# The filesystem UUID of what is mounted at a folder, read from the filesystem itself
+# (blkid), not from udev, which a live USB or a container may not have.
+fs_uuid() {
+    local src
+    src=$(findmnt -n -v -o SOURCE --mountpoint "$1" 2>/dev/null | head -n 1)
+    case "$src" in /dev/*) blkid -s UUID -o value "$src" 2>/dev/null || true ;; esac
+}
+
 prune() {
     local n=0 name
     for name in $(newest); do
@@ -137,6 +147,9 @@ cmd_create() {
     flock -n 9 || die "another restore point is being taken right now."
     mkdir -p "$REPO"
     chmod 700 "$DEST/petra-restore-points" "$REPO"
+    # keep the live-USB copy as new as the tool that makes the restore points
+    cmp -s "$ME" "$DEST/petra-restore-points/petra-restore-point" \
+        || install -m 755 "$ME" "$DEST/petra-restore-points/petra-restore-point"
     if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
         KEEP=1 prune
         [ "$(free_gb)" -ge "$MIN_FREE_GB" ] || die "$DEST has less than ${MIN_FREE_GB} GB free."
@@ -172,6 +185,8 @@ cmd_create() {
         echo "kernel=$(uname -r)"
         echo "include=$INCLUDE"
         echo "parts=$(sources | cut -d' ' -f1 | tr '\n' ' ')"
+        echo "arch=$(uname -m)"
+        echo "root_uuid=$(fs_uuid /)"
     } > "$tmp/info"
     mv "$tmp" "$dir"
     prune
@@ -251,18 +266,28 @@ cmd_restore_file() {
 # its /boot and /boot/efi mounted inside it. Files left out of restore points (see the
 # lists at the top) are left alone on ROOT, not deleted.
 cmd_restore() {
-    local from="" to="" part target
+    local from="" to="" new_install=0 part target was is
     while [ $# -gt 0 ]; do
         case "$1" in
             --from) from="$2"; shift 2 ;;
             --to) to="$2"; shift 2 ;;
-            *) die "usage: restore --from SNAPSHOT_FOLDER --to ROOT" ;;
+            --new-install) new_install=1; shift ;;
+            *) die "usage: restore --from SNAPSHOT_FOLDER --to ROOT [--new-install]" ;;
         esac
     done
     [ -f "$from/info" ] && [ -d "$from/root" ] || die "$from is not a restore point."
     [ -n "$to" ] && [ "$to" != / ] || die "--to must be where the system is mounted, not /."
     mountpoint -q "$to" || die "$to is not mounted. Mount the system's / there first."
     [ -e "$to/etc/os-release" ] || die "$to does not look like a system's / (no etc/os-release)."
+    if [ "$new_install" = 1 ]; then restore_new_install "$from" "$to"; return; fi
+    # The same disks, or a restore onto a fresh install whose UUIDs the restored fstab and
+    # boot entries would not know? Restore points before 0.3 did not record it.
+    was=$(sed -n 's/^root_uuid=//p' "$from/info")
+    [ -n "$was" ] || was=$(awk '$2 == "/" && $1 ~ /^UUID=/ {sub(/^UUID=/, "", $1); print $1}' "$from/root/etc/fstab" 2>/dev/null)
+    is=$(fs_uuid "$to")
+    if [ -n "$was" ] && [ -n "$is" ] && [ "$was" != "$is" ]; then
+        die "$to is not the filesystem this restore point was taken from (a replaced drive, or Rocky installed again). Add --new-install: it keeps this install's disk and boot settings and restores everything else."
+    fi
     for part in boot efi; do
         target="$to/boot"; [ "$part" = boot ] || target="$to/boot/efi"
         if [ -d "$from/$part" ] && ! mountpoint -q "$target"; then
@@ -270,20 +295,259 @@ cmd_restore() {
         fi
     done
     say "Putting $(sed -n 's/^name=//p' "$from/info") back onto $to"
-    local -a args=(-aAXHx --numeric-ids --delete)
-    for e in "${ROOT_EXCLUDES[@]}"; do args+=(--exclude="$e"); done
-    grep -q '^include=all' "$from/info" || args+=(--exclude=/home/)
-    rsync "${args[@]}" "$from/root/" "$to/"
+    restore_root "$from" "$to"
     [ ! -d "$from/boot" ] || rsync -aAXHx --numeric-ids --delete "$from/boot/" "$to/boot/"
     [ ! -d "$from/efi" ] || rsync -aAXHx --numeric-ids --delete "$from/efi/" "$to/boot/efi/"
-    if [ -d "$from/home" ] && mountpoint -q "$to/home"; then
-        local -a home=(-aAXHx --numeric-ids --delete)
-        for e in "${HOME_EXCLUDES[@]}"; do home+=(--exclude="$e"); done
-        rsync "${home[@]}" "$from/home/" "$to/home/"
-    fi
+    restore_home "$from" "$to"
     touch "$to/.autorelabel"
     sync
     say "Done. The first start relabels files for SELinux, which takes a few minutes."
+}
+
+restore_root() {
+    local from="$1" to="$2"
+    shift 2
+    local -a args=(-aAXHx --numeric-ids --delete "$@")
+    for e in "${ROOT_EXCLUDES[@]}"; do args+=(--exclude="$e"); done
+    grep -q '^include=all' "$from/info" || args+=(--exclude=/home/)
+    rsync "${args[@]}" "$from/root/" "$to/"
+}
+
+restore_home() {
+    if [ -d "$1/home" ] && mountpoint -q "$2/home"; then
+        local -a home=(-aAXHx --numeric-ids --delete)
+        for e in "${HOME_EXCLUDES[@]}"; do home+=(--exclude="$e"); done
+        rsync "${home[@]}" "$1/home/" "$2/home/"
+    fi
+}
+
+# --- Onto a fresh install on a replacement drive (docs/RESTORE-POINTS.md, D-81) -------
+#
+# A fresh install knows its own disks: new filesystem UUIDs in fstab, a new LVM devices
+# file, new boot entries and kernel command line, its own boot loader. A restore point
+# knows everything else. So: keep the first, restore the second, then rebuild the boot
+# entries and initramfs for the restored kernels from inside the restored system.
+
+# Files that describe this install's disks and are kept, not restored.
+KEEP_FILES=(etc/fstab etc/crypttab etc/kernel/cmdline etc/default/grub etc/lvm/devices/system.devices)
+
+# Kernel arguments that name disks or belong to the install, never carried over from the
+# restore point: where / is, its LVM and LUKS volumes, swap to resume from, crash memory.
+IDENTITY_ARGS='^(root|rootflags|rootfstype|resume|resume_offset|rd\.lvm\.lv|rd\.lvm\.vg|rd\.luks\.uuid|rd\.luks\.name|rd\.luks\.key|rd\.luks\.options|luks\.uuid|rd\.md\.uuid|rd\.dm\.uuid|boot|BOOT_IMAGE|initrd|crashkernel)(=.*)?$|^(ro|rw)$'
+
+os_major() { ( . "$1/etc/os-release" && echo "${ID:-?} ${VERSION_ID%%.*}" ); }
+
+# Is the device a fstab or crypttab line names connected now? Lines that name no disk
+# (a network share, tmpfs, a bind mount) count as present.
+present() {
+    case "$1" in
+        UUID=*) blkid -U "${1#UUID=}" >/dev/null 2>&1 ;;
+        LABEL=*) blkid -L "${1#LABEL=}" >/dev/null 2>&1 ;;
+        PARTUUID=*|PARTLABEL=*) [ -n "$(blkid -t "$1" -o device 2>/dev/null)" ] ;;
+        /dev/*) [ -e "$1" ] ;;
+        *) return 0 ;;
+    esac
+}
+
+# The kernel command line a system boots with: /etc/kernel/cmdline if it has one, else
+# the newest boot entry's options.
+cmdline_of() {
+    local root="$1" boot="$2" entry
+    if [ -s "$root/etc/kernel/cmdline" ]; then tr -s ' \n' ' ' < "$root/etc/kernel/cmdline"; return; fi
+    entry=$(find "$boot/loader/entries" -maxdepth 1 -name '*.conf' ! -name '*rescue*' 2>/dev/null | sort -V | tail -n 1)
+    [ -z "$entry" ] || sed -n 's/^options[[:space:]]\+//p' "$entry" | head -n 1
+}
+
+# Arguments of the old command line worth keeping (a driver switch, say), minus those
+# that name the old disks and those the new one already has.
+carried_args() {
+    local -a before after keep=()
+    local a
+    read -ra before <<< "$1"
+    read -ra after <<< "$2"
+    for a in "${before[@]}"; do
+        [[ "$a" =~ $IDENTITY_ARGS ]] && continue
+        [[ " ${after[*]} " == *" $a "* ]] && continue
+        [[ "$a" != *'$'* ]] || continue
+        keep+=("$a")
+    done
+    echo "${keep[*]}"
+}
+
+# This install's fstab, then the restore point's lines for other drives: as they were if
+# the drive is connected, commented out if not. The system's own mount points always
+# come from this install.
+merge_fstab() {
+    local old="$1" new="$2" line src mp type carried=0
+    local -A taken=()
+    cat "$new"
+    while read -r src mp _; do
+        case "$src" in ''|'#'*) continue ;; esac
+        taken[$mp]=1
+    done < "$new"
+    [ -r "$old" ] || return 0
+    while IFS= read -r line; do
+        read -r src mp type _ <<< "$line" || true
+        case "$src" in ''|'#'*) continue ;; esac
+        [ "$type" != swap ] || continue
+        case "$mp" in /|/boot|/boot/efi|/efi) continue ;; esac
+        if [ "$carried" = 0 ]; then
+            printf '\n# From the restore point (petra-restore-point restore --new-install):\n'
+            carried=1
+        fi
+        if [ -n "${taken[$mp]:-}" ]; then printf '# %s is mounted by this install already: %s\n' "$mp" "$line"
+        elif present "$src"; then printf '%s\n' "$line"
+        else printf '# not connected when restored: %s\n' "$line"; fi
+    done < "$old"
+}
+
+# The same for crypttab: this install's lines, then the restore point's others.
+merge_crypttab() {
+    local old="$1" new="$2" line name dev carried=0
+    local -A taken=()
+    [ ! -r "$new" ] || cat "$new"
+    if [ -r "$new" ]; then
+        while read -r name _; do case "$name" in ''|'#'*) ;; *) taken[$name]=1 ;; esac; done < "$new"
+    fi
+    [ -r "$old" ] || return 0
+    while IFS= read -r line; do
+        read -r name dev _ <<< "$line" || true
+        case "$name" in ''|'#'*) continue ;; esac
+        [ -z "${taken[$name]:-}" ] || continue
+        if [ "$carried" = 0 ]; then
+            printf '\n# From the restore point (petra-restore-point restore --new-install):\n'
+            carried=1
+        fi
+        if present "$dev"; then printf '%s\n' "$line"; else printf '# not connected when restored: %s\n' "$line"; fi
+    done < "$old"
+}
+
+# LVM only looks at disks listed in its devices file. The new install's lists its own; a
+# pool on another drive that the old system used is added back if it is connected.
+PVS_TO_ADD=()
+old_pvs() {
+    local old="$1" new="$2" pvid dev
+    [ -r "$old" ] || return 0
+    while read -r pvid; do
+        if grep -q "PVID=$pvid" "$new"; then continue; fi
+        dev=$(pvs --devicesfile "" --noheadings -o pv_name,pv_uuid 2>/dev/null \
+              | awk -v id="$pvid" '{u = $2; gsub("-", "", u); if (u == id) print $1}' | head -n 1)
+        if [ -n "$dev" ]; then PVS_TO_ADD+=("$dev"); else say "  the LVM disk $pvid of the old system is not connected"; fi
+    done < <(grep -o 'PVID=[^ ]*' "$old" | cut -d= -f2)
+}
+
+restore_new_install() {
+    local from="$1" to="$2" keep f was is arch extra new_cmd mid kv kernels=() entry newest
+    local snap_boot="$from/boot"
+    [ -d "$snap_boot" ] || snap_boot="$from/root/boot"
+    was=$(os_major "$from/root") is=$(os_major "$to")
+    [ "$was" = "$is" ] || die "the restore point is ${was/ / } and $to has ${is/ / }. Install the same major version first."
+    arch=$(sed -n 's/^arch=//p' "$from/info")
+    [ -z "$arch" ] || [ "$arch" = "$(uname -m)" ] || die "the restore point is for $arch, this computer is $(uname -m)."
+    [ -d "$to/boot/loader/entries" ] || die "$to/boot/loader/entries is missing. Mount the new install's /boot at $to/boot (and its EFI partition at $to/boot/efi)."
+    if [ -d /sys/firmware/efi ] && [ -d "$from/efi" ] && ! mountpoint -q "$to/boot/efi"; then
+        die "$to/boot/efi is not mounted. Mount the new install's EFI partition there first."
+    fi
+    find "$from/root/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz 2>/dev/null | grep -q . \
+        || die "the restore point holds no kernel (lib/modules/*/vmlinuz)."
+    new_cmd=$(cmdline_of "$to" "$to/boot")
+    [ -n "$new_cmd" ] || die "cannot find the new install's kernel command line (etc/kernel/cmdline, or a boot entry)."
+    extra=$(carried_args "$(cmdline_of "$from/root" "$snap_boot")" "$new_cmd")
+
+    keep=$(mktemp -d)
+    for f in "${KEEP_FILES[@]}"; do
+        if [ -e "$to/$f" ]; then mkdir -p "$keep/$(dirname "$f")"; cp -a "$to/$f" "$keep/$f"; fi
+    done
+    say "Restoring $(sed -n 's/^name=//p' "$from/info") onto the new install at $to"
+    say "  kept from the new install: its disks (fstab, crypttab, LVM devices), boot loader and kernel command line"
+    # /boot stays the new install's even where it is not a partition of its own: its boot
+    # loader and grub.cfg belong to the new disks, and kernel-install fills in the rest
+    restore_root "$from" "$to" --exclude=/boot/
+    restore_home "$from" "$to"
+
+    say "  merging the new install's disk settings with the restore point's"
+    merge_fstab "$from/root/etc/fstab" "$keep/etc/fstab" > "$to/etc/fstab"
+    if [ -e "$keep/etc/crypttab" ] || [ -s "$from/root/etc/crypttab" ]; then
+        merge_crypttab "$from/root/etc/crypttab" "$keep/etc/crypttab" > "$to/etc/crypttab"
+        chmod 600 "$to/etc/crypttab"
+    fi
+    if [ -e "$keep/etc/lvm/devices/system.devices" ]; then
+        mkdir -p "$to/etc/lvm/devices"
+        cp -a "$keep/etc/lvm/devices/system.devices" "$to/etc/lvm/devices/system.devices"
+        old_pvs "$from/root/etc/lvm/devices/system.devices" "$to/etc/lvm/devices/system.devices"
+    else
+        rm -f "$to/etc/lvm/devices/system.devices"
+    fi
+    # /etc/default/grub first: Rocky's kernel-install plugin runs grub2-mkconfig when
+    # /etc/kernel/cmdline is the older of the two
+    if [ -e "$keep/etc/default/grub" ]; then
+        awk -v extra="$extra" 'extra != "" && /^GRUB_CMDLINE_LINUX="/ { sub(/"$/, " " extra "\"") } { print }' \
+            "$keep/etc/default/grub" > "$to/etc/default/grub"
+    fi
+    mkdir -p "$to/etc/kernel"
+    printf '%s\n' "$new_cmd${extra:+ $extra}" > "$to/etc/kernel/cmdline"
+    touch -r "$to/etc/default/grub" -d '+1 second' "$to/etc/kernel/cmdline" 2>/dev/null || true
+    [ -z "$extra" ] || say "  kept from the restored system's kernel command line: $extra"
+    rm -rf "$keep"
+
+    mid=$(cat "$to/etc/machine-id")
+    for kv in "$to"/lib/modules/*/vmlinuz; do kv=${kv%/vmlinuz}; kernels+=("${kv##*/}"); done
+    say "  rebuilding boot entries and initramfs for ${kernels[*]}"
+    chroot_run "$to" "${kernels[@]}"
+    # This install's own entries, and kernels whose modules the restore replaced, go.
+    for entry in "$to"/boot/loader/entries/*.conf; do
+        [ -e "$entry" ] || continue
+        kv=$(awk '$1 == "linux" {n = split($2, p, "/"); print p[n]; exit}' "$entry")
+        kv=${kv#vmlinuz-}
+        case "$(basename "$entry")" in "$mid-"*) if [ -d "$to/lib/modules/$kv" ]; then continue; fi ;; esac
+        rm -f "$entry"
+        if [ ! -d "$to/lib/modules/$kv" ] && [ -n "$kv" ]; then
+            rm -f "$to/boot/vmlinuz-$kv" "$to/boot/initramfs-$kv.img" "$to/boot/initramfs-${kv}kdump.img" \
+                  "$to/boot/System.map-$kv" "$to/boot/config-$kv" "$to/boot/symvers-$kv".{gz,xz,bz} \
+                  "$to/boot/.vmlinuz-$kv.hmac"
+        fi
+    done
+    newest=$(printf '%s\n' "${kernels[@]}" | sort -V | tail -n 1)
+    for kv in "${kernels[@]}"; do
+        [ -e "$to/boot/loader/entries/$mid-$kv.conf" ] || die "no boot entry was made for $kv. Do not restart; ask for help with the messages above."
+        [ -s "$to/boot/initramfs-$kv.img" ] || die "no initramfs was made for $kv. Do not restart; ask for help with the messages above."
+    done
+    chroot "$to" grubby --set-default "/boot/vmlinuz-$newest" >/dev/null 2>&1 \
+        || say "  could not make $newest the default; the boot menu will offer it first anyway."
+    touch "$to/.autorelabel"
+    sync
+    say "Done. The first start relabels files for SELinux, which takes a few minutes."
+    say "Network settings tied to the old network card's name, and drives marked 'not connected' in /etc/fstab, may need a look."
+}
+
+# Make boot entries and an initramfs for each kernel, from inside the restored system,
+# with its tools, its machine id and the kernel command line written above.
+chroot_run() {
+    local to="$1" d
+    shift
+    # kernel-install and dracut work in /tmp and /var/tmp, which restore points leave out
+    install -d -m 1777 "$to/tmp" "$to/var/tmp"
+    for d in dev proc sys run; do
+        mkdir -p "$to/$d"
+        mount --rbind "/$d" "$to/$d"
+        mount --make-rslave "$to/$d"
+    done
+    # shellcheck disable=SC2064  # expand $to now
+    trap "for d in run sys proc dev; do umount -R '$to/\$d' 2>/dev/null || umount -lR '$to/\$d' 2>/dev/null; done" EXIT
+    local rc=0
+    chroot "$to" /usr/bin/env -i PATH=/usr/sbin:/usr/bin LC_ALL=C PVS="${PVS_TO_ADD[*]}" \
+        /bin/bash -e -o pipefail -c '
+        for pv in $PVS; do
+            echo "==>     adding the LVM disk $pv to the devices file"
+            lvmdevices --adddev "$pv" || echo "Could not add it. Later, run: sudo lvmdevices --adddev $pv"
+        done
+        for kv in "$@"; do
+            echo "==>     $kv"
+            kernel-install add "$kv" "/lib/modules/$kv/vmlinuz"
+        done' bash "$@" || rc=$?
+    for d in run sys proc dev; do umount -R "$to/$d" 2>/dev/null || umount -lR "$to/$d"; done
+    trap - EXIT
+    [ "$rc" = 0 ] || die "making the boot entries failed (exit $rc). Do not restart; ask for help with the messages above."
 }
 
 case "${1:-}" in
@@ -293,5 +557,5 @@ case "${1:-}" in
     delete) [ $# -eq 2 ] || die "usage: delete NAME"; cmd_delete "$2" ;;
     restore-file) [ $# -ge 3 ] || die "usage: restore-file NAME PATH [--to DIR]"; shift; cmd_restore_file "$@" ;;
     restore) shift; cmd_restore "$@" ;;
-    *) sed -n '5,13p' "$0"; exit 2 ;;
+    *) sed -n '5,15p' "$0"; exit 2 ;;
 esac

@@ -103,9 +103,50 @@ Use this when the computer no longer starts properly, or an update broke it badl
 were added since, and leaves alone everything restore points do not copy (other drives,
 container storage, and `/home` unless personal files were included).
 
-**It expects the same disks.** If you replaced the system drive or reinstalled Rocky,
-the new filesystems have new UUIDs and the restored `/etc/fstab` would point at the old
-ones. That case is not handled yet; restore single files instead, or ask for help.
+This is for the same disks. If the system drive was replaced, or Rocky was installed
+again, the filesystems have new UUIDs that the restored `/etc/fstab` and boot entries
+would not know, so `restore` stops and says to use `--new-install`, below.
+
+## Onto a replacement drive
+
+Use this when the system drive died, or you moved the system to a new one.
+
+1. Install Rocky Linux on the new drive, the same major version as the restore point
+   (10 for a Rocky 10 system), with the installer's normal layout. Any user name will
+   do: your own comes back from the restore point. Start it once to see it boots.
+2. Start from the live USB, mount the new install as in "Putting a whole system back",
+   step 2 (`lsblk -f` shows the new drive's names), and open the restore-point drive.
+3. Restore, adding `--new-install`:
+
+   ```bash
+   cd /run/media/liveuser/<drive>/petra-restore-points
+   sudo bash petra-restore-point restore --from <computer>/<restore point> --to /mnt/sysroot --new-install
+   ```
+
+4. Unmount and restart. The first start relabels files for SELinux and restarts once.
+
+What happens:
+
+- **Kept from the new install**, because they describe the new drive: `/etc/fstab`,
+  `/etc/crypttab`, the LVM devices file, the kernel command line (`/etc/kernel/cmdline`
+  and `GRUB_CMDLINE_LINUX`), `/boot` with its boot loader, and the EFI partition.
+- **Restored**: everything else, including the machine id, so daily restore points
+  carry on in the same folder, and your users, settings and installed software.
+- **Merged**: lines in the old `/etc/fstab` and `/etc/crypttab` for *other* drives come
+  back as they were if the drive is connected, commented out (`# not connected when
+  restored:`) if not, and commented out if the new install already uses that mount
+  point. LVM disks the old system used, if connected, are added to the new devices
+  file. Kernel arguments that do not name a disk (`rd.driver.blacklist=nouveau`, say)
+  are kept; those that do (`root=`, `rd.lvm.lv=`, `resume=`, `rd.luks.uuid=`) are the
+  new install's.
+- **Rebuilt**, from inside the restored system: a boot entry and an initramfs for each
+  restored kernel, with the new command line, and the newest one as the default. The
+  new install's own kernel goes, because the restore replaced its modules.
+
+It refuses a different major version, a different processor architecture, and a new
+install whose `/boot` or EFI partition is not mounted. If rebuilding the boot entries
+fails it says so and asks you not to restart. Network settings tied to the old network
+card's name may need a look; a card with a new name gets an automatic connection.
 
 ## Managing them
 
@@ -125,7 +166,7 @@ or what is included, run the "Restore points" step again.
 The restore points live in `<drive>/petra-restore-points/<machine id>/`, readable by
 root only, because they hold a copy of `/etc/shadow` and other private files. A copy of
 `petra-restore-point` and a README sit beside them, so the live USB needs nothing
-installed.
+installed; each new restore point refreshes that copy if the tool was updated.
 
 ## How it was tested
 
@@ -134,5 +175,22 @@ drive image: configure, two restore points sharing unchanged files, `/home` left
 default, pruning to the number kept while keeping hand-made ones, getting a file back
 into `~/Restored` owned by its person, refusing `..` in paths, a whole-system restore
 into a scratch copy (files added later removed, `.autorelabel` set), and refusing to
-write when the drive is unplugged. 34 checks, all passing on 2026-12-06. Not yet tested
-on real hardware: the full restore from a live USB onto a real installed system.
+write when the drive is unplugged. 36 checks, all passing on 2026-12-06.
+
+`tests/rocky/test-restore-new-install.sh` installs a minimal Rocky 10.3 with two kernels
+(dnf `--installroot`), makes its restore point, and restores it onto a "fresh install"
+on three loop images with its own machine id, UUIDs, LVM devices file, command line,
+boot loader, and a kernel newer than the restore point's. 42 checks, all passing on
+2026-12-06: the plain restore refuses and names `--new-install`; another major version
+is refused; fstab, crypttab and the devices file keep the new drive and carry over a
+connected data drive and LVM disk; driver arguments are carried over and disk arguments
+are not; a boot entry with the new root and a fresh initramfs (which can mount XFS) is
+made for each restored kernel; the new install's own entries, kernel and rescue image
+are gone; the newest restored kernel is the default; the boot loader is untouched; and
+nothing is left mounted.
+
+Not yet tested on real hardware: a full restore from a live USB onto a real installed
+system, either way. The test container has no device-mapper, so a new install on LVM
+or LUKS was represented by its files, not by real volumes; dracut ran in a container
+and fell back to a generic initramfs, where on a live USB it builds one for the
+computer's own hardware.

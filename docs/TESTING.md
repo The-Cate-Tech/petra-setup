@@ -80,14 +80,23 @@ erased), but it would have blocked every storage step there. The helpers now sto
 exit code 3 and one sentence when they refuse something on purpose, and print the line
 number for anything unexpected.
 
-**`tests/rocky/test-restore-point.sh`: 34 checks, all passing**, against a 7.4 GB system:
+**`tests/rocky/test-restore-point.sh`: 36 checks, all passing**, against a 7.4 GB system:
 configure refuses an unmounted folder and bad numbers; root-only folder and a copy of the
 tool for the live USB; unchanged files shared by hard link between restore points;
 owners kept; `/home`, `/proc` and the restore drive itself left out; `list --json`;
 pruning to the number kept while keeping hand-made ones; a file back into `~/Restored`
 owned by its person, the live file untouched; `..` and bad names refused; a whole-system
-restore into a scratch system (later files removed, `.autorelabel` set); delete; and
-nothing written to the empty folder of an unplugged drive.
+restore into a scratch system (later files removed, `.autorelabel` set); delete;
+nothing written to the empty folder of an unplugged drive; each restore point records
+the architecture and the system filesystem's UUID; a new restore point refreshes a stale
+live-USB copy of the tool.
+
+**`tests/rocky/test-restore-new-install.sh`: 42 checks, all passing** (added after
+0.2.0): a minimal Rocky 10.3 with two real kernels is restored with `--new-install` onto
+a "fresh install" on three loop images with a newer kernel of its own. The checks are
+listed in [RESTORE-POINTS.md](RESTORE-POINTS.md#how-it-was-tested). Run it with
+`PETRA_TEST_BASE=<folder>` to reuse a minimal Rocky made earlier, and `PETRA_TEST_KEEP=1`
+to leave everything in place to look at.
 
 **End to end through the program**: format and mount a loop drive with
 `petra-setup run format-drive` (and refused without the typed word), set up restore
@@ -126,7 +135,9 @@ off-screen with its bundled Qt.
   xpadneo need real hardware. They are unchanged from 0.1, where they were typed by hand
   on a real RTX 4070 Ti Super machine, except that the NVIDIA repository file is now
   written by the step rather than added with `config-manager`.
-- **A whole-system restore onto a real installed system from the live USB**, and the
+- **A whole-system restore onto a real installed system from the live USB**, either onto
+  the same disks or with `--new-install` onto a replacement drive (both pass in a
+  container: tests/rocky/test-restore-point.sh, test-restore-new-install.sh), and the
   daily timer firing.
 - **The Claude app's window on a real desktop** (it installs and reports its version;
   sign-in, Cowork and the GNOME search provider were not tried).

@@ -32,7 +32,9 @@ grep -q "^DEST=/mnt/rptest$" /etc/petra-restore-point.conf && ok "settings writt
 [ -x /mnt/rptest/petra-restore-points/petra-restore-point ] && ok "a copy for the live USB" || bad "no copy"
 echo "version 1" > /etc/petra-test-file
 useradd -m rptester 2>/dev/null; echo "mine" > /home/rptester/note.txt
+echo "# stale" > /mnt/rptest/petra-restore-points/petra-restore-point
 expect_ok   "first restore point"                       bash "$RP" create "First"
+cmp -s "$RP" /mnt/rptest/petra-restore-points/petra-restore-point && ok "it refreshes the live-USB copy" || bad "stale live-USB copy"
 sleep 1.1
 echo "version 2" > /etc/petra-test-file
 expect_ok   "second restore point"                      bash "$RP" create --auto Daily
@@ -53,6 +55,8 @@ for _ in 3 4 5; do sleep 1.1; bash "$RP" create --auto Daily >/dev/null 2>&1; do
 autos=$(grep -l '^kind=auto' "$repo"/*/info | wc -l)
 [ "$autos" = 3 ] && ok "only the newest 3 automatic ones are kept" || bad "kept $autos automatic"
 grep -q '^comment=First' "$repo"/*/info && ok "a hand-made one is never pruned" || bad "manual pruned"
+grep -q "^arch=$(uname -m)$" "$repo"/*/info && grep -q '^root_uuid=' "$repo"/*/info \
+    && ok "it records the architecture and the system's filesystem" || bad "arch and root_uuid not recorded"
 first=$(grep -l '^comment=First' "$repo"/*/info | xargs dirname | xargs basename)
 SUDO_USER=rptester SUDO_UID=$(id -u rptester) SUDO_GID=$(id -g rptester) \
     expect_ok "restore a file"                          bash "$RP" restore-file "$first" /etc/petra-test-file

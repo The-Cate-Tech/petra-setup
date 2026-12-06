@@ -12,6 +12,13 @@
 - **Secure Boot keys for DKMS modules**: the Xbox steps now enrol DKMS's signing key
   when Secure Boot is on, or their modules would never load. When one run enrols more
   than one key, it says which code works at the restart.
+- **Restore onto a replacement drive**: `petra-restore-point restore --new-install`
+  restores a restore point onto a fresh Rocky install on a new drive, keeping the new
+  drive's fstab, crypttab, LVM devices file, kernel command line and boot loader,
+  carrying over other drives that are connected, and rebuilding boot entries and
+  initramfs for the restored kernels. A plain `restore` onto different disks now stops
+  and says to use it. Restore points record the system filesystem's UUID and the
+  architecture.
 - xpadneo's done-check now asks DKMS whether the module is installed for the running
   kernel, so a half-finished build is not reported as done.
 

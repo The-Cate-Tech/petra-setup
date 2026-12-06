@@ -243,6 +243,16 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 - **Why this way**: putting a file in place is your decision (D-45); a broken system
   cannot be trusted to repair itself, so the live USB does it (D-46).
 
+### Onto a replacement drive
+- **For**: the system drive died, or you moved to a bigger one.
+- **Does**: install Rocky on the new drive, then from the live USB restore the newest
+  restore point onto it with `--new-install`. Everything comes back except what belongs
+  to the new drive (its UUIDs, LVM list, boot loader), and the boot entries and
+  initramfs are rebuilt for the restored kernels.
+- **Why this way**: a fresh install already knows its new disks and how to boot from
+  them; a restore point knows everything else. Keeping each side's half avoids editing
+  UUIDs by hand, and a fresh install is something anyone can do (D-81).
+
 ---
 
 ## Graphics

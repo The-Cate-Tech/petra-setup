@@ -729,6 +729,11 @@ class Window(QMainWindow):
             "Names in <angle brackets> are yours to fill in; `lsblk -f` shows them. The first "
             "start afterwards relabels files for SELinux, which takes a few minutes. Your "
             "personal files are put back only if restore points include them.", "note"))
+        self.rp_body.addWidget(label(
+            "Replaced the system drive? Install Rocky on the new one first (the same major "
+            "version), mount that install as above, and add --new-install: it keeps the new "
+            "drive's own settings and boot loader, restores everything else, and rebuilds the "
+            "boot entries. See docs/RESTORE-POINTS.md.", "note"))
 
     def rp_run(self, args: list[str], then, busy: str) -> None:
         if self.rp_task is not None and self.rp_task.isRunning():
