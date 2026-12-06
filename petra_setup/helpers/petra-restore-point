@@ -16,8 +16,9 @@
 # did not change since the restore point before is a hard link to it, so it takes no new
 # space: only what changed is copied. Owners, permissions, ACLs, SELinux labels and hard
 # links all come along (rsync -aAXH), which is why the drive must be XFS, ext4 or Btrfs.
-set -euo pipefail
+set -Eeuo pipefail
 export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: petra-restore-point failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
 
 CONF=/etc/petra-restore-point.conf
 LOCK=/run/petra-restore-point.lock
@@ -26,7 +27,7 @@ NAME_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$'
 MIN_FREE_GB=${MIN_FREE_GB:-10}
 
 say() { printf '==> %s\n' "$*"; }
-die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
 [ "$(id -u)" -eq 0 ] || die "restore points hold a copy of the whole system: run with sudo."
 
 # What a restore point leaves out of the system: things rebuilt at every boot, caches

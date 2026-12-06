@@ -55,7 +55,12 @@ read. For a key, say where the new fingerprint came from; a second source is bet
 
 - Python 3.11+, standard library only outside `gui.py` and `askpass.py`.
 - Shell helpers pass `shellcheck -S warning`. Never pipe into `grep -q` under
-  `pipefail` when the answer decides whether to erase something: capture first.
+  `pipefail` when the answer decides whether to erase something: capture first. Inside
+  a pipeline or at the end of a function, write `if [ … ]; then …; fi`, never
+  `[ … ] && …`: a false test there fails the whole pipeline (this bit `petra-disk` on
+  computers with a swap file).
+- In a helper, refuse with `die "reason"` (exit 3, one sentence). Anything else that
+  fails is reported with its line number by the `ERR` trap.
 - Text people read is plain and specific: what happens, to what. No exclamation marks.
 - Write for someone new to Linux who wants to understand, not just to finish.
 

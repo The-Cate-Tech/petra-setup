@@ -62,7 +62,8 @@ no LVM volumes), a GPU, a GNOME session, Secure Boot. Everything below ran for r
 **All twelve recorded key fingerprints** were checked against the live keys, and a
 made-up key, alone and hidden beside EPEL's, was refused.
 
-**`tests/rocky/test-petra-disk.sh`: 45 checks, all passing**, on loop devices: format
+**`tests/rocky/test-petra-disk.sh`: 46 checks, all passing**, on loop devices: a
+computer whose swap is a file rather than a partition; format
 XFS, ext4 and exFAT (exFAT's partition typed for Windows); mount at boot by UUID with
 `nofail`, ownership for the person on a new filesystem and not on one with files; refuse
 a mounted drive, a partition, a made-up path, a bad label or filesystem, a mount point
@@ -71,6 +72,13 @@ outside `/mnt` or with `..`, the same filesystem twice, a system mount, a drive 
 the files; a drive mounted at `/boot` is refused as the system drive; an LVM member is
 refused; pool arguments are checked (two drives, mirror of exactly two, no duplicates,
 valid name); `/etc/fstab` ends up exactly as it started.
+
+The swap-file check exists because GitHub's first CI run caught a real bug: on a
+computer with a swap *file*, the system-disk lookup failed under `pipefail` and
+`petra-disk` stopped before every check without a word. It failed safe (nothing was
+erased), but it would have blocked every storage step there. The helpers now stop with
+exit code 3 and one sentence when they refuse something on purpose, and print the line
+number for anything unexpected.
 
 **`tests/rocky/test-restore-point.sh`: 34 checks, all passing**, against a 7.4 GB system:
 configure refuses an unmounted folder and bad numbers; root-only folder and a copy of the

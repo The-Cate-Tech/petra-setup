@@ -21,8 +21,10 @@
 #   * /etc/fstab is copied before it is changed, a new line is tested on its own first,
 #     and if the whole file no longer parses afterwards the copy is put back.
 #   * Every mount added has `nofail`, so a missing drive never stops the computer booting.
-set -euo pipefail
+set -Eeuo pipefail
 export LC_ALL=C
+# an unexpected failure still says where, instead of stopping without a word
+trap '[ "$?" -eq 3 ] || printf "STOPPED: petra-disk failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
 
 FSTAB=/etc/fstab
 BACKUP=/etc/fstab.petra-setup.bak
@@ -37,7 +39,7 @@ DISK_TYPES="disk"
 [ "${PETRA_SETUP_TEST_LOOP:-}" != 1 ] || DISK_TYPES="disk loop"
 
 say() { printf '==> %s\n' "$*"; }
-die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
 [ "$(id -u)" -eq 0 ] || die "petra-disk changes disks and /etc/fstab: run it with sudo."
 # Inside a container the real system's mounts are invisible, so its disks look unused.
 # Only the container tests, on their own loop devices, may run here.
@@ -67,14 +69,17 @@ disk_of() {
 # encryption to the disks themselves.
 system_disks() {
     local m src
+    # `if`, never `[ -b ] && ...`: a swap *file* (not a block device) would make that
+    # line, and with pipefail the whole lookup, fail
     {
         for m in $SYSTEM_MOUNTS; do
             src=$(findmnt -nvo SOURCE --mountpoint "$m" 2>/dev/null) || continue
-            [ -b "$src" ] && lsblk -nsrpo NAME,TYPE "$src"
+            if [ -b "$src" ]; then lsblk -nsrpo NAME,TYPE "$src"; fi
         done
         swapon --show=NAME --noheadings 2>/dev/null | while read -r src; do
-            [ -b "$src" ] && lsblk -nsrpo NAME,TYPE "$src"
+            if [ -b "$src" ]; then lsblk -nsrpo NAME,TYPE "$src"; fi
         done
+        true
     } | disks_only | sort -u
 }
 

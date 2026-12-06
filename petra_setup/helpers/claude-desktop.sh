@@ -14,8 +14,9 @@
 #   3. Release gives the SHA-256 of the package list; the list must match it;
 #   4. the list gives the SHA-256 of the package; the package must match it.
 # Anything that does not match stops the script before a single file is installed.
-set -euo pipefail
+set -Eeuo pipefail
 export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: claude-desktop failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
 
 BASE=https://downloads.claude.ai/claude-desktop
 KEY_URL=$BASE/key.asc
@@ -25,7 +26,7 @@ APP=/opt/claude-desktop
 SELF=/usr/local/sbin/petra-claude-desktop
 
 say() { printf '==> %s\n' "$*"; }
-die() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
 [ "$(id -u)" -eq 0 ] || die "this installs under /opt: run it with sudo."
 
 remove() {

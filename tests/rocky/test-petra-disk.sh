@@ -28,6 +28,9 @@ cleanup() {
 trap cleanup EXIT
 
 expect_ok   "a blank disk passes the check"           bash "$DISK" check "$L0"
+# a computer whose swap is a file, not a partition (GitHub's runners are one)
+mkdir -p "$work/bin" && printf '#!/bin/sh\necho /swapfile\n' > "$work/bin/swapon" && chmod +x "$work/bin/swapon"
+PATH="$work/bin:$PATH" expect_ok "a swap file does not stop the check" bash "$DISK" check "$L0"
 expect_stop "a made-up path is refused"                "not a disk" bash "$DISK" check /dev/nothing-here
 expect_ok   "format as XFS"                            bash "$DISK" format "$L0" xfs Store
 [ "$(blkid -s TYPE -o value "${L0}p1")" = xfs ] && ok "the partition holds XFS" || bad "no XFS on ${L0}p1"

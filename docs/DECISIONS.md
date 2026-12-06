@@ -237,7 +237,9 @@ that opens it, exported scripts embed it byte for byte, and STEPS.md names it. H
 are copied into the run's private folder before use, because inside a running AppImage
 they sit on a FUSE mount that root cannot read, so `sudo bash <helper>` would fail.
 A test forbids `mkfs`, `wipefs`, `parted`, `lvremove` and friends anywhere in step
-commands, so erasing can only happen through the helper.
+commands, so erasing can only happen through the helper. A helper that refuses says why in one
+sentence and exits 3; any other failure is reported with its line number, so a helper
+never stops silently.
 
 **D-31. Format: one partition, three filesystem choices.** GPT, one partition from 1 MiB
 to the end. XFS (Rocky's own), ext4 (most widely understood, can shrink from a live
