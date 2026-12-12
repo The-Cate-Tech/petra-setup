@@ -35,6 +35,12 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   to work somewhere it was never run. One catalog with per-step Fedora forms keeps the
   two from drifting apart (D-83, [FEDORA.md](FEDORA.md)).
 
+### What lasts is said first
+- **For**: no surprises a month later: a port still open, a sign-in that expired, an app
+  that never updated.
+- **Does**: each step says what it changes for later, and every run lists all of that
+  together and asks once before anything starts (D-84).
+
 ### Shown before it runs
 - **For**: trust. Nobody should have to guess what a tool did to their computer.
 - **Does**: every command appears with a sentence saying what it does, and by default

@@ -2,11 +2,11 @@
 
 Petra Setup runs commands as root, and some of its steps erase drives. You should know
 exactly how much of it has been proven, so here it is without rounding up. Status as of
-0.3.0, 2026-12-06.
+0.3.1, 2026-12-12.
 
 ## 1. Automated, on every change
 
-`python3 -m pytest`: **180 tests**, all passing.
+`python3 -m pytest`: **192 tests**, all passing.
 
 - **The catalog's rules**: unique ids; groups in order; prerequisites before the steps
   that need them; an explanation, licence and a note on every command; terms exactly on

@@ -10,7 +10,7 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-83. Numbers never move: a later decision keeps its number even where it sits in an
+84. Numbers never move: a later decision keeps its number even where it sits in an
 earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
@@ -634,6 +634,17 @@ differ in the rest (no EPEL or CRB, dnf 5, other package names, Steam as an RPM)
 step already declares when it applies, so Fedora support means adding and adjusting
 steps, not rewriting the program. Not attempted in 0.2, so nothing claims to work there
 that was never tested there.
+
+**D-84. Lasting effects are said before the run, not only in the notes.** Notes explain;
+they are read after deciding, if at all. Anything a step leaves changed for later (a
+repository that stays on, a key the firmware trusts, a port left open, a service at every
+boot, a sign-in that expires, software dnf will never update, space that cannot be taken
+back) is now a field of its own, `Step.afterwards`, kept in one dictionary in catalog.py
+so the whole list can be read and checked together. It shows in the step's details
+above the commands, and every run lists all of them at once and asks before anything
+starts. A step that becomes ready only during a run never got that question (nor its
+terms or typed word), so it waits for the next run. Considered: a badge on every card
+(40 badges say nothing), and asking per step (one question per run is enough to be read).
 
 **D-83. Fedora, started in parallel: each step says where it runs.** Dennis asked to
 start Fedora now, with Rocky and RHEL staying the focus. Every step now lists the

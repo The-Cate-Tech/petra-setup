@@ -98,6 +98,8 @@ QLabel#cardTitle {{ color: {HOVER_FG}; font-size: 14px; font-weight: 600; }}
 QLabel#cardSummary {{ color: {NOTE}; font-size: 12px; }}
 QLabel#body {{ color: {LABEL}; font-size: 13px; }}
 QLabel#note {{ color: {NOTE}; font-size: 12px; }}
+QLabel#plateWarn {{ color: {AMBER}; font-size: 10px; font-weight: 700; letter-spacing: 1px; }}
+QLabel#later {{ color: {INPUT_FG}; font-size: 12px; padding-left: 2px; }}
 QLabel#pill {{ font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9px;
               background: {BTN}; }}
 QLabel#licence {{ color: {DIM}; font-size: 11px; }}

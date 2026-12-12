@@ -160,7 +160,7 @@ class StepCard(QFrame):
     # ----------------------------------------------------------------- the details
     def build_detail(self) -> None:
         self._built = True
-        s = self.step
+        s = self.planner.here(self.step)    # its Fedora form on Fedora
         lay = QVBoxLayout(self.detail)
         lay.setContentsMargins(26, 4, 0, 2)
         lay.setSpacing(8)
@@ -211,6 +211,10 @@ class StepCard(QFrame):
             form.setColumnStretch(2, 3)
             lay.addLayout(form)
             self.reload_choices()
+        if s.afterwards:   # before the commands: it is part of deciding
+            lay.addWidget(label("WHAT THIS CHANGES FOR LATER", "plateWarn"))
+            for line in s.afterwards:
+                lay.addWidget(label("•  " + line, "later", select=True))
         lay.addWidget(label("WHAT RUNS", "plate"))
         self.code = label("", "code", select=True)
         lay.addWidget(self.code)
@@ -369,6 +373,8 @@ class Window(QMainWindow):
         self.preview_only = False
         self.stopping = False
         self.ran_reboot = False
+        self.ran_relogin = False
+        self.cleared: set[str] = set()
         self.waiting: list[str] = []
         self._cr = False
         self._first_states = True
@@ -1021,7 +1027,12 @@ class Window(QMainWindow):
         wanted = self.selected()
         if not wanted:
             return
-        steps = self.planner.plan(wanted)
+        try:
+            steps = self.planner.plan(wanted)
+        except ParamError as exc:
+            self.set_status(str(exc))
+            QMessageBox.warning(self, "Petra Setup", str(exc))
+            return
         for step in steps:  # every value must be good before anything runs
             card = self.cards[step.id]
             if card.state.code in (DONE, RESTART, NA, BLOCKED):
@@ -1037,10 +1048,15 @@ class Window(QMainWindow):
             return
         if not preview and not self.confirm_danger(todo):
             return
+        if not preview and not self.confirm_lasting(todo):
+            return
+        self.cleared = {s.id for s in todo}
+        self._asked_before = self.ask_each.isChecked()
         self.preview_only = preview or self.planner.info.demo or bool(self.planner.info.blockers())
         if not self.preview_only and self.rp_first.isVisible() and self.rp_first.isChecked():
             steps = self.planner.safety_first(steps)
         self.running, self.stopping, self.ran_reboot, self.waiting = True, False, False, []
+        self.ran_relogin = False
         self.queue = list(steps)
         self.log = None if self.preview_only else Log()
         self.term_panel.show()
@@ -1074,6 +1090,48 @@ class Window(QMainWindow):
         box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
         box.exec()
         return box.clickedButton() is go
+
+    def confirm_lasting(self, steps: list[Step]) -> bool:
+        """What this run changes for later, all in one place, before anything runs."""
+        later = self.planner.lasting(steps)
+        if not later:
+            return True
+        box = QDialog(self)
+        box.setWindowTitle("Before you run")
+        box.setMinimumWidth(620)
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(22, 20, 22, 18)
+        lay.setSpacing(8)
+        lay.addWidget(label("What this run changes for later", "h1"))
+        lay.addWidget(label("These stay in place after the run. Nothing has run yet.", "lede"))
+        inner = QWidget()
+        body = QVBoxLayout(inner)
+        body.setContentsMargins(0, 0, 8, 0)
+        body.setSpacing(6)
+        for i, s in enumerate(later):
+            if i:
+                body.addSpacing(8)
+            body.addWidget(label(s.title, "cardTitle"))
+            for line in self.planner.here(s).afterwards:
+                body.addWidget(label("•  " + line, "body"))
+        body.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(inner)
+        scroll.setMinimumHeight(min(460, 120 + 70 * len(later)))
+        lay.addWidget(scroll, 1)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel = QPushButton("Not now")
+        ok = QPushButton("Run")
+        ok.setObjectName("primary")
+        cancel.clicked.connect(box.reject)
+        ok.clicked.connect(box.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(ok)
+        lay.addLayout(buttons)
+        return box.exec() == QDialog.DialogCode.Accepted
 
     def describe_value(self, param, value) -> str:
         if param.kind in ("choice", "multichoice"):
@@ -1156,6 +1214,14 @@ class Window(QMainWindow):
         if state.code in (DONE, RESTART):
             self.write(state.reason + "\n", theme.STATE_COLORS[state.code])
             self.ran_reboot |= state.code == RESTART
+            return self.next_step()
+        if state.code == READY and step.id not in self.cleared and not self.preview_only \
+                and (step.needs_terms or step.destructive or step.afterwards):
+            # it became ready during the run, so its terms, typed word or lasting effects
+            # were never put to the person: it waits for the next run
+            self.write("Waiting. It became ready during this run; press Run again to "
+                       "confirm it.\n", theme.AMBER)
+            self.waiting.append(step.title)
             return self.next_step()
         if state.code in (NA, BLOCKED, INPUT):
             self.write(("Skipped. " if state.code == NA else "Waiting. ") + state.reason + "\n",
@@ -1264,6 +1330,7 @@ class Window(QMainWindow):
         step = self.current
         self.write("Done.\n", theme.GREEN)
         self.ran_reboot |= step.reboot
+        self.ran_relogin |= step.relogin
         self.set_prompt(False)
         self.prompt_step.setText("CHECKING WHAT CHANGED")
         self.refresh(self.next_step)   # states can change: a new kernel, a loaded driver
@@ -1291,6 +1358,8 @@ class Window(QMainWindow):
             return
         self.running, self.queue, self.commands = False, [], []
         self.prompt.hide()
+        # "Run the rest without asking" was for that run only
+        self.ask_each.setChecked(getattr(self, "_asked_before", self.ask_each.isChecked()))
         lines = []
         if self.preview_only:
             lines.append(("Preview finished: nothing was changed.", theme.AMBER))
@@ -1301,6 +1370,9 @@ class Window(QMainWindow):
             if self.ran_reboot or not self.planner.info.kernel_current:
                 lines.append(("Restart the computer, then open Petra Setup again. It checks "
                               "what is already in place and carries on.", theme.AMBER))
+            elif self.ran_relogin:
+                lines.append(("Log out and back in once: some of this takes effect at the "
+                              "next login.", theme.AMBER))
             if self.log and self.log.path:
                 lines.append((f"Log: {self.log.path}", theme.DIM))
             if failed is None and not self.stopping and not self.waiting:

@@ -205,6 +205,7 @@ class SysInfo:
     fstab: list[FstabEntry] = field(default_factory=list)
     free_bytes: dict = field(default_factory=dict)   # mount point -> bytes free
     restore_points: bool = False   # petra-restore-point is installed and configured
+    restore_dest: str = ""         # the folder restore points are kept in, if configured
     in_container: bool = False     # Docker, Podman, toolbox, distrobox...
     demo: bool = False
 
@@ -366,8 +367,14 @@ class SysInfo:
                     not e.mountpoint.startswith("/"):
                 continue
             where = "mounted now" if self._mounted_at(e.mountpoint) else "not mounted now"
+            if self.holds_restore_points(e.mountpoint):
+                where += " · YOUR RESTORE POINTS ARE HERE"
             out.append((e.mountpoint, f"{e.mountpoint} · {e.fstype} · {where}"))
         return out
+
+    def holds_restore_points(self, mountpoint: str) -> bool:
+        d = self.restore_dest.rstrip("/")
+        return bool(d) and (d == mountpoint or d.startswith(mountpoint.rstrip("/") + "/"))
 
     def _mounted_at(self, mountpoint: str) -> bool:
         return any(mountpoint in v.mountpoints for _d, v in self.volumes())
@@ -671,10 +678,24 @@ def detect() -> SysInfo:
                 pass
     info.restore_points = (os.access("/usr/local/sbin/petra-restore-point", os.X_OK)
                            and os.path.exists("/etc/petra-restore-point.conf"))
+    info.restore_dest = restore_dest(_read("/etc/petra-restore-point.conf"))
     virt = _run(["systemd-detect-virt", "--container"]).strip()
     info.in_container = (virt not in ("", "none") or os.path.exists("/run/.containerenv")
                          or os.path.exists("/.dockerenv"))
     return info
+
+
+def restore_dest(conf: str) -> str:
+    """DEST from /etc/petra-restore-point.conf, which the helper writes with printf %q."""
+    import shlex
+    for line in conf.splitlines():
+        if line.startswith("DEST="):
+            try:
+                words = shlex.split(line[5:])
+            except ValueError:
+                return ""
+            return words[0] if words else ""
+    return ""
 
 
 def demo() -> SysInfo:

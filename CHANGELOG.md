@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.3.1 (2026-12-12)
+
+A bug and capability check of the whole program.
+
+**Warnings for what lasts**
+- **"What this changes for later"**: 40 steps now say what stays changed after the run:
+  repositories left switched on and how they behave at a Rocky point release, keys the
+  firmware trusts, ports left open (and Docker's published ports, which go past
+  firewalld), services started at every boot, sign-ins that expire, things dnf will
+  never update, choices that cannot be reversed. It shows in each step's details,
+  before its commands; in the text mode's `show`; in STEPS.md; and in exported scripts.
+- **One look before each run**: the window and the text mode list every lasting effect
+  of the run together, before anything starts, and ask once.
+- A step that only became ready during a run (so its terms, typed word or lasting
+  effects were never shown) now waits for the next run instead of running unasked.
+- Stopping the mount of the drive that holds restore points now says that restore
+  points will be skipped until it is back, and the list of mounts marks that drive.
+
+**Fixes**
+- On Fedora, the window kept Rocky's commands: its step list was made before the
+  computer was looked at and never remade. It is now remade when the platform is known.
+  (The text mode was not affected.)
+- A plan that would install a step over one it conflicts with (one NVIDIA driver over
+  the other, including through a requirement) is refused with the reason; in the window
+  it used to fail silently.
+- "Fixed address" refused the computer's own current address as "already in use", the
+  most common choice. It now keeps it.
+- The window never said to log out and back in after steps that need it (the text mode
+  did).
+- "Run the rest without asking" now lasts for that run only.
+- The guided text mode's "a" (all) no longer picks two steps that cannot go together.
+- `petra-setup show` on Fedora showed Rocky's notes and checks.
+- Run logs are kept to the newest 50.
+
+Checked again: every pinned vendor key (unchanged), every Flathub app, the RPM Fusion
+and Phosphor downloads, and both pinned driver commits.
+
 ## 0.3.0 (2026-12-06)
 
 The first published release. 0.2.0 was finished but never published; everything in it

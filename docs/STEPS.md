@@ -2,7 +2,7 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Petra Setup 0.3.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Petra Setup 0.3.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 
@@ -32,6 +32,10 @@ Counts as done when this succeeds:
 ```
 
 - Open a new terminal afterwards: the prompt keeps the old name until then.
+
+What this changes for later:
+
+- Other devices that know this computer by its old name (file shares, SSH, bookmarks) need the new one. Tailscale keeps the old name until you rename the machine in its admin console.
 
 ### Update everything
 
@@ -78,6 +82,10 @@ On Fedora, done when this succeeds:
 grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf /etc/dnf/libdnf5.conf.d/*.conf
 ```
 
+What this changes for later:
+
+- Only the newest three kernels are kept: the oldest one you could fall back to is removed at each kernel update.
+
 ## Software sources
 
 Every repository beyond Rocky's own. Each is optional and says what it brings.
@@ -114,6 +122,10 @@ Counts as done when this succeeds:
 ```bash
 rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -q '^crb'
 ```
+
+What this changes for later:
+
+- EPEL and CodeReady Builder stay switched on, and `dnf upgrade` updates their packages from then on. EPEL is a community project: right after a Rocky point release (10.3 to 10.4, say) one of its packages can hold an update back for a few days until EPEL rebuilds it.
 
 To undo:
 
@@ -155,6 +167,10 @@ rpm -q rpmfusion-free-release >/dev/null 2>&1
 ```
 
 - RPM Fusion for Enterprise Linux builds against EPEL, so EPEL comes first.
+
+What this changes for later:
+
+- RPM Fusion stays switched on and its packages update with the rest. Right after a Rocky point release its builds can lag a few days, and `dnf upgrade` may report a dependency problem until they catch up.
 
 To undo:
 
@@ -202,6 +218,10 @@ Counts as done when this succeeds:
 rpm -q rpmfusion-nonfree-release >/dev/null 2>&1
 ```
 
+What this changes for later:
+
+- RPM Fusion nonfree stays switched on and updates with the rest.
+
 To undo:
 
 ```bash
@@ -228,6 +248,10 @@ rpm -q rpmfusion-free-release-tainted >/dev/null 2>&1
 ```
 
 - RPM Fusion also has a nonfree tainted repository. On Enterprise Linux 10 it holds only firmware for TV tuner cards, so it is not set up here: `sudo dnf install rpmfusion-nonfree-release-tainted` if you need it.
+
+What this changes for later:
+
+- RPM Fusion tainted stays switched on and updates with the rest.
 
 To undo:
 
@@ -268,6 +292,10 @@ rpm -q elrepo-release >/dev/null 2>&1
 - Only ELRepo's main repository is turned on. Its kernel repository (newer mainline kernels) stays off: those kernels have no NVIDIA packages, no Rocky support, and are not what this tool sets up.
 - ELRepo also builds a Secure Boot-signed NVIDIA driver (kmod-nvidia). Petra Setup uses NVIDIA's own repository instead; see docs/DECISIONS.md.
 
+What this changes for later:
+
+- ELRepo stays switched on. Its driver packages are built for each Rocky point release; right after a new one, a driver from ELRepo can wait a few days for its rebuild.
+
 To undo:
 
 ```bash
@@ -296,6 +324,10 @@ flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub
 - If Flathub also exists system-wide, plain `flatpak` commands stop with 'No remote chosen ... exists in multiple installations'. Name the scope every time: `--user` or `--system`.
 - A Flatpak finds its extensions (the NVIDIA libraries, say) only in its own scope. Mixing scopes is how an app ends up without the graphics card.
 - GNOME Software shows these apps too, and updates them with everything else.
+
+What this changes for later:
+
+- Flathub is added for your user. Apps from it update with `flatpak update` or GNOME Software, not with dnf.
 
 To undo:
 
@@ -330,6 +362,10 @@ rpm -q snapd >/dev/null 2>&1 && systemctl is-enabled --quiet snapd.socket
 - On Ubuntu, AppArmor confines snaps. Rocky uses SELinux, so a snap here is held by snapd's own sandbox and SELinux, which is looser. Prefer the Flatpak or the RPM of an app when there is one.
 - Snaps update themselves, four times a day by default.
 - Try it: `snap install hello-world`, then `hello-world`.
+
+What this changes for later:
+
+- snapd runs all the time and updates snaps by itself in the background.
 
 To undo:
 
@@ -404,6 +440,10 @@ findmnt -n @{mountpoint} >/dev/null 2>&1
 - The UUID is read by Petra Setup and written out in full. Building the line with `$(blkid ...)` writes an empty UUID if blkid prints nothing.
 - `findmnt A B` does not check two mounts: it looks for device A mounted at B, and prints nothing. Check one path at a time, or use `mountpoint <path>`.
 
+What this changes for later:
+
+- The drive is mounted at every start from now on. If it is unplugged the computer still starts; the folder is simply empty until it is back.
+
 To undo:
 
 ```bash
@@ -426,6 +466,10 @@ sudo bash "$PETRA_HELPERS"/petra-disk forget <mountpoint>
 
 - If a program still has a file open on the drive, nothing is changed and the program is named. Close it and run this again.
 - The copy of fstab is /etc/fstab.petra-setup.bak.
+
+What this changes for later:
+
+- Anything that keeps files on that drive (restore points, a Jellyfin library, a Steam library) stops finding them until it is mounted again. Restore points kept there are skipped, never written elsewhere.
 
 To undo:
 
@@ -462,6 +506,10 @@ sudo bash "$PETRA_HELPERS"/petra-disk mount-disk <disk> <mountpoint> <label>
 - exFAT is for a drive that also goes to Windows or a Mac. It has no Linux permissions, no SELinux labels, and cannot hold restore points.
 - XFS cannot be shrunk later; ext4 can, from the live USB.
 
+What this changes for later:
+
+- It is mounted at every start from now on, and owned by you.
+
 To undo:
 
 ```bash
@@ -493,6 +541,10 @@ sudo bash "$PETRA_HELPERS"/petra-disk mount-pool <name> <mountpoint> <name>
 - A pool is not a backup. Even a mirror protects against a drive dying, not against a deleted file, a bad update or a burglar.
 - Use drives of similar size and speed: a stripe runs at the pace of the slowest, a mirror is the size of the smallest.
 - `sudo lvs -a -o name,copy_percent,devices` shows a mirror's health.
+
+What this changes for later:
+
+- In a spanned or striped pool, one failed drive loses everything in the pool. Only a mirror survives a failed drive. The pool is mounted at every start.
 
 To undo:
 
@@ -536,6 +588,10 @@ sudo bash "$PETRA_HELPERS"/petra-disk grow-root <size>
 - With no free space next to /, use 'Take room from /home for /', which finishes from the live USB.
 - LVM keeps a copy of the layout before every change in /etc/lvm/archive.
 
+What this changes for later:
+
+- / can never be made smaller again (XFS does not shrink), and the space it takes is no longer free for other volumes.
+
 ### Take room from /home for /
 
 `home-to-root` · petra-home-move (GPL-3.0-or-later, part of Petra Setup); rsync, lvm2, xfsprogs, already installed
@@ -565,6 +621,10 @@ grep -q '^finished=' /etc/petra-home-move.conf 2>/dev/null
 - If the power goes in the middle, run `finish` again: it reads from LVM where it got to and carries on.
 - With an encrypted system drive, unlock it in Files on the live USB first.
 - Better next time: in the installer choose Custom and give / 150 to 250 GiB.
+
+What this changes for later:
+
+- After the live-USB half, /home is smaller for good. Keep the copy on the other drive until you have restarted and checked your files.
 
 ## Restore points
 
@@ -604,6 +664,12 @@ test -x /usr/local/sbin/petra-restore-point && test -e /etc/petra-restore-point.
 - The folder on the drive is readable by root only. It holds a copy of /etc/shadow, among others.
 - To go back a whole system: docs/RESTORE-POINTS.md, from the live USB.
 - See them: 'Your restore points' in the window, or `petra-setup restore-points`.
+
+What this changes for later:
+
+- A restore point is taken every day and before each run, and the oldest automatic ones are deleted to keep the number you chose.
+- The drive must stay connected and mounted. While it is not, restore points are skipped. Stopping its mount later stops them too.
+- They are not a backup: a fire or a thief takes both drives.
 
 To undo:
 
@@ -648,6 +714,10 @@ Counts as done when this succeeds:
 ```bash
 rpm -q kernel-devel-matched kernel-headers dkms gcc make git >/dev/null 2>&1
 ```
+
+What this changes for later:
+
+- Each new kernel brings its headers with it from now on, so drivers can rebuild. That is about 70 MB a kernel.
 
 ### NVIDIA driver
 
@@ -706,6 +776,12 @@ rpm -q nvidia-open >/dev/null 2>&1
 - A card that is seated but has no power cable does not appear at all, in `lspci` or anywhere else. That is not a driver problem.
 - If the key check fails, NVIDIA may have rotated its key. Do not bypass it: compare against NVIDIA's documentation and update KEYS in stepkit.py.
 - With Secure Boot on, use 'NVIDIA driver, Secure Boot-ready (ELRepo)' instead: this one is compiled here and is not signed.
+
+What this changes for later:
+
+- Every kernel update rebuilds the driver (DKMS). If a rebuild ever fails, the next start falls back to a basic display; the step's notes say how to fix it.
+- From now on NVIDIA can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- Switching to the ELRepo route later means removing this one first.
 
 To undo:
 
@@ -779,6 +855,12 @@ rpm -q kmod-nvidia-open nvidia-x11-drv >/dev/null 2>&1
 - ELRepo also has the 580 legacy driver for cards older than GTX 16 / RTX 20: `sudo dnf install kmod-nvidia-580xx nvidia-x11-drv-580xx` instead.
 - If you turn Secure Boot on later: `sudo mokutil --import /etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der`, restart, and enrol it.
 - After the restart, `nvidia-smi` should list every card and `mokutil --test-key /etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der` should say it is enrolled.
+
+What this changes for later:
+
+- The firmware trusts ELRepo's signing key from now on (`mokutil --delete` removes it).
+- After a Rocky point release, the driver waits for ELRepo's rebuild; until then the computer can start on a basic display.
+- Switching to NVIDIA's own repository later means removing this one first.
 
 To undo:
 
@@ -875,6 +957,10 @@ rpm -q ffmpeg gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer
 
 - Whether these patents bind you depends on where you live. RPM Fusion explains the situation; you decide.
 - Firefox plays H.264 through FFmpeg once this is in place. Restart it.
+
+What this changes for later:
+
+- ffmpeg comes from RPM Fusion from now on, in place of Rocky's ffmpeg-free.
 
 To undo:
 
@@ -977,6 +1063,10 @@ rpm -q gnome-shell-extension-appindicator >/dev/null 2>&1 && gsettings get org.g
 ```
 
 - Log out and back in once: GNOME on Wayland loads a new extension only at login.
+
+What this changes for later:
+
+- A major GNOME update can switch extensions off until they are updated for it.
 
 To undo:
 
@@ -1142,6 +1232,10 @@ Counts as done when this succeeds:
 
 - This is your user's setting and applies while you are logged in. The screen still blanks and locks as before.
 - To switch a screen off, use the monitor's own button. Forcing GNOME's power-save mode over D-Bus left an NVIDIA Wayland session with no way to wake the display short of a hard reset. That command is not in this tool.
+
+What this changes for later:
+
+- Plugged in and idle, this computer never sleeps on its own while you are logged in, so it uses more power. The screen still locks.
 
 To undo:
 
@@ -1375,6 +1469,10 @@ test -x /opt/claude-desktop/claude-desktop
 - Your sign-in is kept in GNOME's keyring, which Rocky Workstation has.
 - Claude Code, the command-line tool, has a Rocky repository of its own: see 'Claude Code' under Developer tools.
 
+What this changes for later:
+
+- It is unpacked under /opt, not installed as a package, so dnf never updates it: run this step again for a newer version.
+
 To undo:
 
 ```bash
@@ -1416,6 +1514,10 @@ test -x ~/Applications/Phosphor-x86_64.AppImage
 - On its first start Phosphor offers to add itself to the app menu.
 - Run this step again to update to the newest release.
 - The checksum proves the download is the file GitHub published for the release. It is not a signature: it trusts GitHub and the Cate-Tech account.
+
+What this changes for later:
+
+- The AppImage does not update itself: run this step again for a newer version.
 
 To undo:
 
@@ -1478,6 +1580,10 @@ rpm -q librewolf >/dev/null 2>&1
   sudo dnf clean all
   ```
 
+What this changes for later:
+
+- From now on LibreWolf can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+
 To undo:
 
 ```bash
@@ -1529,6 +1635,10 @@ rpm -q brave-browser >/dev/null 2>&1
 
 - Brave's key file holds three keys, for its release, beta and nightly channels; all three were recorded.
 - Brave Rewards, Wallet, VPN and Leo are off until you turn them on.
+
+What this changes for later:
+
+- From now on Brave can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
 
 To undo:
 
@@ -1584,6 +1694,11 @@ rpm -q google-chrome-stable >/dev/null 2>&1
 - Chrome sends usage statistics to Google unless you untick that on its first start.
 - Its package rewrites /etc/yum.repos.d/google-chrome.repo when it updates. The file it writes is the same as this one.
 
+What this changes for later:
+
+- From now on Google can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- Chrome's package also rewrites its repository file when it updates.
+
 To undo:
 
 ```bash
@@ -1619,6 +1734,10 @@ Counts as done when this succeeds:
 ```bash
 git config --global user.email >/dev/null 2>&1
 ```
+
+What this changes for later:
+
+- Your name and e-mail go into every commit you make from now on, and are public wherever you push.
 
 To undo:
 
@@ -1675,6 +1794,10 @@ rpm -q code >/dev/null 2>&1
 
 - Telemetry: File, Preferences, Settings, search 'telemetry', set it to off.
 - VSCodium is the same editor built without Microsoft's licence and telemetry; Flathub has it as com.vscodium.codium.
+
+What this changes for later:
+
+- From now on Microsoft can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
 
 To undo:
 
@@ -1779,6 +1902,12 @@ sudo docker run --rm hello-world
 - If dnf reports a conflict with `runc`, something installed needs runc, which containerd.io replaces. Remove that first, or use Podman.
 - Docker adds its own firewalld zone and rules for published ports.
 
+What this changes for later:
+
+- Ports a container publishes (`-p 8080:80`) are opened by Docker itself, past firewalld's rules for your network: to keep one private, publish it as `-p 127.0.0.1:8080:80`.
+- podman-docker (Podman's `docker` command) is removed; Podman stays.
+- From now on Docker can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+
 To undo:
 
 ```bash
@@ -1864,6 +1993,10 @@ rpm -q claude-code >/dev/null 2>&1
 - Run `claude` in a project folder and sign in in the browser it opens. It needs a Pro, Max, Team, Enterprise or Console account.
 - This is the 'stable' channel, about a week behind the newest release. For the newest: change `stable` to `latest` in /etc/yum.repos.d/claude-code.repo.
 - Installed from dnf, it does not update itself: `sudo dnf upgrade` does.
+
+What this changes for later:
+
+- From now on Anthropic can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
 
 To undo:
 
@@ -1968,6 +2101,12 @@ sudo tailscale up --operator="$USER"
 - A VPN kill switch (Proton VPN's, for one) can block tailnet traffic.
 - With 'Tray icons' on, `tailscale systray` puts a Tailscale menu in the top bar. Add it to Tweaks' startup apps to have it every time.
 
+What this changes for later:
+
+- This computer stays on your tailnet, with tailscaled started at every boot.
+- Its sign-in expires after 180 days unless you turn off key expiry for it in Tailscale's admin console; then it drops off the tailnet until you run `sudo tailscale up` again.
+- From now on Tailscale can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+
 To undo:
 
 ```bash
@@ -1985,8 +2124,12 @@ A server whose address moves breaks every app that remembers it. A router reserv
 You are asked for: Connection (The NetworkManager connection to change.), Address (With its prefix. Pick one high in the range, outside what the router hands out.), Router, DNS server (The router's address keeps lookups as they are now.)
 
 ```bash
-# Make sure the address is free.
-if ping -c 2 -W 1 <ip_only> >/dev/null 2>&1; then echo "Something already answers on that address. Pick another."; exit 1; fi
+# Make sure no other device has the address (this computer's own current one is fine).
+if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qxF <ip_only>; then
+  echo "That is this computer's own address now: keeping it."
+elif ping -c 2 -W 1 <ip_only> >/dev/null 2>&1; then
+  echo "Something already answers on that address. Pick another."; exit 1
+fi
 # Store the fixed address in the connection.
 sudo nmcli connection modify <connection> ipv4.method manual ipv4.addresses <address> ipv4.gateway <gateway> ipv4.dns <dns>
 # Apply it. The link drops for a second.
@@ -2004,6 +2147,11 @@ ip -4 -o addr show | awk '{print $4}' | grep -qxF @{address}
 - The router does not know about this address, so it could hand the same one to another device. Choosing one near the top of the range makes that unlikely.
 - Do not run this over SSH on the connection you are changing.
 - Every app that stored the old address needs the new one.
+
+What this changes for later:
+
+- The address is fixed on this one connection; others still use DHCP. Reserve it in your router, or another device may be handed the same one.
+- Taking this connection to another network means setting it back: `nmcli connection modify NAME ipv4.method auto`.
 
 To undo:
 
@@ -2044,6 +2192,10 @@ flatpak info --user com.valvesoftware.Steam >/dev/null 2>&1
 - RPM Fusion nonfree has a `steam` package, but it needs the 32-bit libraries Enterprise Linux 10 no longer has. Use this one.
 - Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
 
+What this changes for later:
+
+- Games and saves live in ~/.var/app/com.valvesoftware.Steam. Moving to another Steam later means moving that folder.
+
 To undo:
 
 ```bash
@@ -2081,6 +2233,10 @@ v=$(tr . - < /sys/module/nvidia/version 2>/dev/null) && [ -n "$v" ] && flatpak i
 - Run this again after a driver update, or run `flatpak update --user`.
 - A brand-new driver can reach NVIDIA's repository days before Flathub has the matching runtime. Until then Flatpak apps render in software.
 - To test: start a game, and `nvidia-smi` should list it as a process.
+
+What this changes for later:
+
+- These runtimes match the driver version exactly. After a driver update, run this step again (or `flatpak update`), or Flatpak games lose the graphics card.
 
 ### Controller access for Steam
 
@@ -2179,6 +2335,10 @@ dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
 - DKMS signs what it builds with its own key. With Secure Boot on, that key has to be enrolled once (this step does it) or the module will not load.
 - A kernel module is one more thing DKMS rebuilds at every kernel update.
 
+What this changes for later:
+
+- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
+
 To undo:
 
 ```bash
@@ -2268,6 +2428,10 @@ dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
 - The fix applied to xpad.c changes one `#if`, and only when the kernel already has the newer timer API. It belongs upstream in paroj/xpad.
 - Rumble needs the kernel's ff-memless module, which Rocky installs by default. The compiler's 'may fall through' warnings are xpad's own and harmless.
 - With Secure Boot on, DKMS's signing key must be enrolled once (this step does it, with a code it prints) or the module will not load.
+
+What this changes for later:
+
+- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
 
 To undo:
 
@@ -2417,6 +2581,10 @@ flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null | grep -q
 
 - Drop the `:ro` (in Flatseal) only if you want Jellyfin to save artwork next to your files.
 
+What this changes for later:
+
+- Jellyfin can read that folder (read-only) for as long as the permission stays.
+
 To undo:
 
 ```bash
@@ -2466,6 +2634,10 @@ systemctl --user is-enabled --quiet jellyfin.service 2>/dev/null
 - Add `--no-pager` to systemctl, or press q: a status screen ending in (END) is the pager, and Ctrl+C does not leave it.
 - Also run 'Never suspend', or the server sleeps with the desktop.
 
+What this changes for later:
+
+- Jellyfin starts at boot and keeps running after you log out. That is 'lingering' for your user, which keeps any other user service you add running too.
+
 To undo:
 
 ```bash
@@ -2492,6 +2664,10 @@ sudo firewall-cmd --reload && sudo firewall-cmd --list-rich-rules
 - Test from a phone's browser first, on Wi-Fi: http://<this computer>:8096. A phone on mobile data is outside your network and will always fail.
 - A device on a guest network or a second router has an address in a different range, and this rule does not cover it.
 - Remote access belongs to Tailscale, not to a port opened on your router.
+
+What this changes for later:
+
+- The port stays open to the addresses you gave, at every boot, until the rule is removed (see To undo).
 
 To undo:
 

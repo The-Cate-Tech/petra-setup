@@ -493,3 +493,93 @@ def test_fedora_script_has_fedora_commands(fedora):
     script = p.script(["kernel-cap", "docker"])
     assert "setopt installonly_limit=3" in script and "linux/fedora/" in script
     assert "epel" not in script.lower().replace("epel on rocky", "")
+
+
+# ------------------------------------------------- the 0.3.1 audit (docs/CHANGELOG.md)
+def test_a_planner_made_before_looking_takes_fedora_forms_once_it_looks(fedora):
+    """The window builds its planner before it has detected the computer."""
+    p = Planner(system.SysInfo(os_name="Looking at this computer…"), "full")
+    assert "--setopt" in p.commands(BY_ID["kernel-cap"])[0].run
+    p.refresh(fedora)
+    assert p.commands(BY_ID["kernel-cap"])[0].run.endswith("setopt installonly_limit=3")
+    assert "libdnf5" in p.here(BY_ID["kernel-cap"]).check
+
+
+def test_a_step_cannot_be_planned_over_the_one_it_conflicts_with():
+    info = system.demo()
+    info.demo = False
+    p = Planner(info, "full", checker=lambda text: "kmod-nvidia-open" in text)
+    assert p.own_state(BY_ID["nvidia-elrepo"]).code in (DONE, RESTART)
+    with pytest.raises(ParamError, match="is installed"):
+        p.plan(["nvidia-driver"])
+
+
+def test_lasting_effects_are_listed_and_kept_in_scripts(planner):
+    later = [s.id for s in planner.lasting(planner.plan(["docker", "archives"]))]
+    assert later == ["epel", "docker"]           # archives needs EPEL, which stays on
+    script = planner.script(["docker"])
+    assert "# These steps change things for later" in script
+    assert "# Later: Ports a container publishes" in script
+
+
+def test_every_step_that_leaves_something_running_or_open_says_so():
+    for sid in ("restore-points", "docker", "tailscale", "static-ip", "jellyfin-firewall",
+                "jellyfin-service", "nvidia-elrepo", "xpad", "xpadneo", "claude-desktop",
+                "no-suspend", "epel", "elrepo", "rpmfusion-free", "unmount-drive"):
+        assert BY_ID[sid].afterwards, sid
+
+
+def test_restore_point_folder_is_read_from_its_settings():
+    assert system.restore_dest("DEST=/mnt/backup\nKEEP=5\n") == "/mnt/backup"
+    assert system.restore_dest("DEST=/mnt/my\\ drive\n") == "/mnt/my drive"
+    assert system.restore_dest("KEEP=5\n") == ""
+
+
+def test_stopping_the_mount_that_holds_restore_points_is_flagged(info):
+    info.fstab = [system.FstabEntry("UUID=x", "/mnt/backup", "xfs", "defaults,nofail"),
+                  system.FstabEntry("UUID=y", "/mnt/games", "xfs", "defaults,nofail")]
+    info.restore_dest = "/mnt/backup"
+    labels = dict(info.fstab_mounts())
+    assert "RESTORE POINTS" in labels["/mnt/backup"] and "RESTORE" not in labels["/mnt/games"]
+
+
+def test_static_address_keeps_the_computers_own_address(tmp_path):
+    """The free-address check must not refuse the address this computer has now."""
+    import subprocess
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "ip").write_text("#!/bin/sh\necho '2: enp5s0    inet 192.168.1.50/24 brd x'\n")
+    (bindir / "ping").write_text("#!/bin/sh\nexit 0\n")      # everything answers
+    for f in bindir.iterdir():
+        f.chmod(0o755)
+    run = BY_ID["static-ip"].commands[0].run
+    env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+    own = subprocess.run(["bash", "-e", "-c", run.replace("@{ip_only}", "192.168.1.50")],
+                         env=env, capture_output=True, text=True)
+    other = subprocess.run(["bash", "-e", "-c", run.replace("@{ip_only}", "192.168.1.60")],
+                           env=env, capture_output=True, text=True)
+    assert own.returncode == 0 and "own address" in own.stdout
+    assert other.returncode == 1 and "already answers" in other.stdout
+
+
+def test_run_logs_are_kept_to_fifty(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    folder = tmp_path / "petra-setup"
+    folder.mkdir()
+    for i in range(60):
+        (folder / f"run-20260101-{i:06d}.log").write_text("x")
+    engine.Log()
+    assert len(list(folder.glob("run-*.log"))) == 50
+
+
+def test_text_mode_holds_back_a_step_that_became_ready_during_the_run(monkeypatch):
+    from petra_setup import cli
+    info = system.demo()
+    info.demo = False
+    p = Planner(info, "full", checker=lambda _t: False)
+    calls = []
+    monkeypatch.setattr(cli.subprocess, "call", lambda *a, **k: calls.append(a) or 0)
+    r = cli.Runner(p, dry=False, yes=True, accept=True, restore_point=False)
+    r.log = engine.Log()
+    assert r.run_step(BY_ID["chrome"]) == 0          # non-free, never cleared before the run
+    assert not calls and r.waiting == [BY_ID["chrome"]]

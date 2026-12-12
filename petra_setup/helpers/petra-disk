@@ -283,6 +283,15 @@ cmd_forget() {
     [[ "$mp" == /* ]] || die "'$mp' is not a mount point."
     esc=${mp// /\\040}
     fstab_has_mountpoint "$esc" || die "/etc/fstab has nothing mounted at $mp."
+    local rp_dest=""
+    if [ -r /etc/petra-restore-point.conf ]; then
+        rp_dest=$(sed -n 's/^DEST=//p' /etc/petra-restore-point.conf | head -n 1)
+    fi
+    case "$rp_dest" in
+        "$mp"|"$mp"/*)
+            say "NOTE: restore points are kept on this drive. Until it is mounted again,"
+            say "      no new restore points are taken (they are skipped, not put elsewhere)." ;;
+    esac
     if mountpoint -q "$mp"; then
         if ! umount "$mp"; then
             fuser -vm "$mp" 2>&1 || true

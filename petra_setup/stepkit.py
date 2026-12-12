@@ -128,6 +128,10 @@ class Step:
     also_in: tuple[str, ...] = ()   # editions this step joins besides the ones it earns
     unsupported: str = ""    # said plainly when the publisher does not support this route
     untested: str = ""       # said plainly when a step has not yet run on a real computer
+    # What this step changes for later, beyond the run: lasting effects a person should
+    # know before saying yes (a port left open, a key the firmware trusts, updates that
+    # now come from a vendor). Shown in the step's details and once more before the run.
+    afterwards: tuple[str, ...] = ()
     when: Callable[[SysInfo], tuple[str, str]] | None = None
     derive: Callable[[dict, SysInfo], dict] | None = None
     # The systems a step is written and tested for (D-83): "el10" (Rocky, AlmaLinux, RHEL

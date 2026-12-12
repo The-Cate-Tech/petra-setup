@@ -97,6 +97,7 @@ def cmd_list(planner: Planner) -> int:
 
 
 def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
+    step = planner.here(step)      # its Fedora form on Fedora
     st = planner.state(step)
     print("\n" + c(step.title, "bold") + "  "
           + c(STATE_WORDS[st.code], _STATE_COLOR[st.code]))
@@ -138,6 +139,10 @@ def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
     if step.check:
         print("\n  " + c("How Petra Setup tells it is done", "dim"))
         print("    " + c(step.check, "dim"))
+    if step.afterwards:
+        print("\n  " + c("What this changes for later", "amber"))
+        for line in step.afterwards:
+            say("- " + line, 4)
     if step.notes:
         print("\n  " + c("Good to know", "dim"))
         for note in step.notes:
@@ -257,6 +262,9 @@ def cmd_docs(planner: Planner) -> int:
                     out += ["", "  ```", *("  " + r.strip() for r in rest), "  ```"]
             if s.notes:
                 out.append("")
+            if s.afterwards:
+                out += ["What this changes for later:", ""]
+                out += [f"- {line}" for line in s.afterwards] + [""]
             if s.undo:
                 out += ["To undo:", "", "```bash", *s.undo, "```", ""]
     print("\n".join(out))
@@ -275,6 +283,9 @@ class Runner:
         self.waiting: list[Step] = []
         self.work: tempfile.TemporaryDirectory | None = None
         self.env = dict(os.environ)
+        # steps whose terms, typed confirmation and lasting effects were seen before the
+        # run; a step that only became ready during it waits for the next run instead
+        self.cleared: set[str] = set()
 
     def prepare(self) -> None:
         """A private folder for this run, with the helper scripts copied into it."""
@@ -381,8 +392,10 @@ class Runner:
                     "(--no-restore-point to skip it).", color="dim")
             steps = first
         todo = [s for s in steps if self.p.state(s).code in (READY, INPUT)]
-        if not self.fill_values(todo) or not self.accept_terms(todo):
+        if not self.fill_values(todo) or not self.accept_terms(todo) \
+                or not self.confirm_lasting(todo):
             return 2
+        self.cleared = {s.id for s in todo}
         if not self.dry:
             self.prepare()
         failed = 0
@@ -393,12 +406,35 @@ class Runner:
         self.finish(failed)
         return 1 if failed else 0
 
+    def confirm_lasting(self, steps: list[Step]) -> bool:
+        """Say, once and together, what this run changes for later; then ask."""
+        later = self.p.lasting(steps)
+        if not later:
+            return True
+        print()
+        say("What this run changes for later:", color="amber")
+        for s in later:
+            print("  " + c(s.title, "bold"))
+            for line in self.p.here(s).afterwards:
+                say("- " + line, 4)
+        if self.dry or self.yes or not sys.stdin.isatty():
+            return True
+        return ask(c("Go ahead? [Enter = yes, n = no] ", "accent")).lower() not in ("n", "no")
+
     def run_step(self, step: Step) -> int:
         state = self.p.state(step)
         print("\n" + c("== " + step.title + " ==", "bold"))
         if state.code in (DONE, RESTART):
             say(state.reason, 2, _STATE_COLOR[state.code])
             self.restart |= state.code == RESTART
+            return 0
+        if state.code == READY and step.id not in self.cleared and not self.dry and \
+                (step.needs_terms or step.destructive or step.afterwards):
+            # it was not ready when the run began, so its terms, typed word or lasting
+            # effects were never put to the person: it waits for the next run
+            say("Waiting. It became ready during this run; run Petra Setup again to "
+                "confirm it.", 2, "amber")
+            self.waiting.append(step)
             return 0
         if state.code in (NA, BLOCKED, INPUT):
             say(("Skipped. " if state.code == NA else "Waiting. ") + state.reason, 2,
@@ -495,8 +531,10 @@ def cmd_guide(planner: Planner, runner: Runner) -> int:
             if n.isdigit() and 0 < int(n) <= len(open_steps):
                 show_step(planner, open_steps[int(n) - 1])
             answer = ask(c("  Which? ", "accent"))
-        if answer.lower() == "a":   # "all" never includes a step that erases data
-            wanted += [s.id for s in open_steps if not s.destructive]
+        if answer.lower() == "a":   # "all" never includes a step that erases data,
+            for s in open_steps:     # nor the second of two that cannot go together
+                if not s.destructive and not any(x in wanted for x in s.conflicts):
+                    wanted.append(s.id)
         elif answer == "*":
             wanted += [s.id for s in open_steps if s.id in suggested]
         else:

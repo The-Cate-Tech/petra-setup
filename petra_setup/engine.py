@@ -200,15 +200,24 @@ class Planner:
     def __init__(self, info: SysInfo, which: str | None = None, checker=run_check):
         self.info = info
         self.edition = which or edition.current()
-        # each step as it runs on this platform (its Fedora commands on Fedora, say)
-        self.steps: list[Step] = [s.on_platform(info.platform)
-                                  for s in for_edition(self.edition)]
-        self.by_id = {s.id: s for s in self.steps}
-        self.ids = set(self.by_id)
+        self._platform = None
+        self._load_steps()
         self.values: dict[str, str] = {}      # "step.key" -> what the person typed
         self.accepted: set[str] = set()       # non-free steps whose terms were accepted
         self._checker = checker
         self._cache: dict[str, State] = {}
+
+    def _load_steps(self) -> None:
+        """Each step as it runs on this platform (its Fedora commands on Fedora, say).
+        Done again when the platform changes: the window starts before it has looked at
+        the computer, and must not keep the Rocky forms on Fedora."""
+        if self._platform == self.info.platform:
+            return
+        self._platform = self.info.platform
+        self.steps: list[Step] = [s.on_platform(self.info.platform)
+                                  for s in for_edition(self.edition)]
+        self.by_id = {s.id: s for s in self.steps}
+        self.ids = set(self.by_id)
 
     def here(self, step: Step) -> Step:
         """The form of a step that runs on this computer's platform."""
@@ -270,6 +279,7 @@ class Planner:
     def refresh(self, info: SysInfo | None = None) -> None:
         if info is not None:
             self.info = info
+            self._load_steps()
         self._cache.clear()
 
     def own_state(self, step: Step) -> State:
@@ -352,7 +362,25 @@ class Planner:
                 add((usable or alts)[0])
         for sid in wanted:
             add(sid)
+        # what a requirement brought in may clash with what was ticked, or with what is
+        # already installed (one NVIDIA driver over the other)
+        for sid in need:
+            for other in BY_ID[sid].conflicts:
+                if other in need:
+                    raise ParamError(f"'{BY_ID[sid].title}' and '{BY_ID[other].title}' "
+                                     "cannot both be installed. Pick one.")
+                if other in self.ids and self.own_state(self.here(BY_ID[other])).code in (DONE, RESTART) \
+                        and self.own_state(self.here(BY_ID[sid])).code not in (DONE, RESTART):
+                    raise ParamError(f"'{BY_ID[other].title}' is installed, so "
+                                     f"'{BY_ID[sid].title}' cannot be. Undo it first (its "
+                                     "Details say how).")
         return [s for s in self.steps if s.id in need]
+
+    def lasting(self, steps: list[Step]) -> list[Step]:
+        """The steps of a plan, not yet done, whose effects last beyond the run in ways
+        worth knowing before saying yes: what they change for later (Step.afterwards)."""
+        return [s for s in steps if self.here(s).afterwards
+                and self.state(s).code in (READY, INPUT)]
 
     def safety_first(self, steps: list[Step]) -> list[Step]:
         """The same steps, with a restore point taken first when restore points are set up
@@ -443,6 +471,10 @@ class Planner:
                     "# patents in some countries. Whether that matters where you live is yours",
                     "# to decide:"]
             out += [f"#   {s.title}: {s.terms_url}" for s in encumbered]
+        later = [s for s in steps if s.afterwards]
+        if later:
+            out += ["", "# These steps change things for later (each one says what, below):"]
+            out += [f"#   {s.title}" for s in later]
         dangerous = [s for s in steps if s.destructive]
         if dangerous:
             out += ["", "# DANGER: this script contains steps that ERASE DATA or cannot be undone:"]
@@ -473,6 +505,9 @@ class Planner:
                 out += ["("] + body + [")"]
             if step.reboot:
                 out.append('echo "Restart the computer before the steps that depend on this."')
+            for line in step.afterwards:
+                out += [f"# Later: {w}" if i == 0 else f"#        {w}"
+                        for i, w in enumerate(_wrap(line, 78))]
         out += ["", 'printf \'\\nAll done.\\n\'', ""]
         return "\n".join(out)
 
@@ -546,6 +581,9 @@ class Log:
         try:
             folder = state_dir()
             folder.mkdir(parents=True, exist_ok=True)
+            # keep the newest 50 runs' logs; older ones go
+            for old in sorted(folder.glob("run-*.log"))[:-49]:
+                old.unlink(missing_ok=True)
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
             self.path = folder / f"run-{stamp}.log"
             self.write(f"Petra Setup {__version__} ({edition.current()})")

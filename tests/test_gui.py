@@ -158,3 +158,38 @@ def test_ticking_one_nvidia_route_unticks_the_other(window):
     assert b.tick.isChecked() and not a.tick.isChecked()
     a.tick.setChecked(True)
     assert a.tick.isChecked() and not b.tick.isChecked()
+
+
+def test_a_card_says_what_it_changes_for_later(window):
+    card = window.cards["docker"]
+    card.toggle(True)
+    texts = [w.text() for w in card.detail.findChildren(type(card.title))]
+    assert "WHAT THIS CHANGES FOR LATER" in texts
+    assert any("past firewalld" in t for t in texts)
+
+
+def test_lasting_effects_are_shown_once_before_a_run(window, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+    seen = []
+
+    def fake_exec(box):
+        seen.extend(w.text() for w in box.findChildren(type(window.status)))
+        return QDialog.DialogCode.Rejected
+    monkeypatch.setattr(QDialog, "exec", fake_exec)
+    steps = window.planner.plan(["tailscale", "archives"])
+    assert window.confirm_lasting(steps) is False          # "Not now" stops the run
+    assert "What this run changes for later" in seen
+    assert any("180 days" in t for t in seen) and "Archives" not in " ".join(seen)
+
+
+def test_a_plan_that_cannot_be_made_says_why_instead_of_failing(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    window.clear_ticks()
+    window.cards["nvidia-driver"].tick.setChecked(True)
+    window.cards["nvidia-elrepo"].tick.blockSignals(True)   # as a profile could leave them
+    window.cards["nvidia-elrepo"].tick.setChecked(True)
+    window.cards["nvidia-elrepo"].tick.blockSignals(False)
+    window.start(preview=True)
+    assert not window.running and shown and "cannot both" in shown[0]

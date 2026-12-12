@@ -95,9 +95,13 @@ STEPS = (
         ),
         check="ip -4 -o addr show | awk '{print $4}' | grep -qxF @{address}",
         commands=(
-            Cmd("if ping -c 2 -W 1 @{ip_only} >/dev/null 2>&1; then "
-                "echo \"Something already answers on that address. Pick another.\"; exit 1; fi",
-                "Make sure the address is free."),
+            Cmd("if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qxF @{ip_only}; then\n"
+                "  echo \"That is this computer's own address now: keeping it.\"\n"
+                "elif ping -c 2 -W 1 @{ip_only} >/dev/null 2>&1; then\n"
+                "  echo \"Something already answers on that address. Pick another.\"; exit 1\n"
+                "fi",
+                "Make sure no other device has the address (this computer's own current "
+                "one is fine)."),
             Cmd("sudo nmcli connection modify @{connection} ipv4.method manual "
                 "ipv4.addresses @{address} ipv4.gateway @{gateway} ipv4.dns @{dns}",
                 "Store the fixed address in the connection."),

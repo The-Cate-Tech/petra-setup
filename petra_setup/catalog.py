@@ -54,8 +54,123 @@ FEDORA_TOO = {
     "jellyfin", "jellyfin-access", "jellyfin-service", "jellyfin-firewall",
 }
 
+# What each step changes for later, beyond the run (Step.afterwards, D-84). Kept in one
+# place so the list of lasting effects can be read and checked as a whole. Each line says
+# what stays changed and, where it matters, what to do about it.
+_VENDOR = ("From now on {who} can deliver updates to this computer through `dnf upgrade`, "
+           "checked against the signing key recorded in Petra Setup.")
+_DKMS = ("Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read "
+         "and built; a much newer kernel may need a newer commit, which comes with an "
+         "update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own "
+         "signing key from now on.")
+AFTERWARDS: dict[str, tuple[str, ...]] = {
+    "hostname": ("Other devices that know this computer by its old name (file shares, SSH, "
+                 "bookmarks) need the new one. Tailscale keeps the old name until you "
+                 "rename the machine in its admin console.",),
+    "kernel-cap": ("Only the newest three kernels are kept: the oldest one you could fall "
+                   "back to is removed at each kernel update.",),
+    "epel": ("EPEL and CodeReady Builder stay switched on, and `dnf upgrade` updates "
+             "their packages from then on. EPEL is a community project: right after a "
+             "Rocky point release (10.3 to 10.4, say) one of its packages can hold an "
+             "update back for a few days until EPEL rebuilds it.",),
+    "rpmfusion-free": ("RPM Fusion stays switched on and its packages update with the "
+                       "rest. Right after a Rocky point release its builds can lag a few "
+                       "days, and `dnf upgrade` may report a dependency problem until "
+                       "they catch up.",),
+    "rpmfusion-nonfree": ("RPM Fusion nonfree stays switched on and updates with the rest.",),
+    "rpmfusion-tainted": ("RPM Fusion tainted stays switched on and updates with the rest.",),
+    "elrepo": ("ELRepo stays switched on. Its driver packages are built for each Rocky "
+               "point release; right after a new one, a driver from ELRepo can wait a few "
+               "days for its rebuild.",),
+    "flathub": ("Flathub is added for your user. Apps from it update with "
+                "`flatpak update` or GNOME Software, not with dnf.",),
+    "snap": ("snapd runs all the time and updates snaps by itself in the background.",),
+    "mount-drive": ("The drive is mounted at every start from now on. If it is unplugged "
+                    "the computer still starts; the folder is simply empty until it is "
+                    "back.",),
+    "unmount-drive": ("Anything that keeps files on that drive (restore points, a "
+                      "Jellyfin library, a Steam library) stops finding them until it is "
+                      "mounted again. Restore points kept there are skipped, never "
+                      "written elsewhere.",),
+    "format-drive": ("It is mounted at every start from now on, and owned by you.",),
+    "create-pool": ("In a spanned or striped pool, one failed drive loses everything in "
+                    "the pool. Only a mirror survives a failed drive. The pool is "
+                    "mounted at every start.",),
+    "grow-root": ("/ can never be made smaller again (XFS does not shrink), and the space "
+                  "it takes is no longer free for other volumes.",),
+    "home-to-root": ("After the live-USB half, /home is smaller for good. Keep the copy on "
+                     "the other drive until you have restarted and checked your files.",),
+    "restore-points": ("A restore point is taken every day and before each run, and the "
+                       "oldest automatic ones are deleted to keep the number you chose.",
+                       "The drive must stay connected and mounted. While it is not, "
+                       "restore points are skipped. Stopping its mount later stops them "
+                       "too.",
+                       "They are not a backup: a fire or a thief takes both drives."),
+    "build-tools": ("Each new kernel brings its headers with it from now on, so drivers can "
+                    "rebuild. That is about 70 MB a kernel.",),
+    "nvidia-driver": ("Every kernel update rebuilds the driver (DKMS). If a rebuild ever "
+                      "fails, the next start falls back to a basic display; the step's "
+                      "notes say how to fix it.",
+                      _VENDOR.format(who="NVIDIA"),
+                      "Switching to the ELRepo route later means removing this one first."),
+    "nvidia-elrepo": ("The firmware trusts ELRepo's signing key from now on (`mokutil "
+                      "--delete` removes it).",
+                      "After a Rocky point release, the driver waits for ELRepo's "
+                      "rebuild; until then the computer can start on a basic display.",
+                      "Switching to NVIDIA's own repository later means removing this one "
+                      "first."),
+    "nvidia-flatpak": ("These runtimes match the driver version exactly. After a driver "
+                       "update, run this step again (or `flatpak update`), or Flatpak "
+                       "games lose the graphics card.",),
+    "codecs": ("ffmpeg comes from RPM Fusion from now on, in place of Rocky's ffmpeg-free.",),
+    "tray-icons": ("A major GNOME update can switch extensions off until they are updated "
+                   "for it.",),
+    "no-suspend": ("Plugged in and idle, this computer never sleeps on its own while you "
+                   "are logged in, so it uses more power. The screen still locks.",),
+    "claude-desktop": ("It is unpacked under /opt, not installed as a package, so dnf "
+                       "never updates it: run this step again for a newer version.",),
+    "phosphor": ("The AppImage does not update itself: run this step again for a newer "
+                 "version.",),
+    "librewolf": (_VENDOR.format(who="LibreWolf"),),
+    "brave": (_VENDOR.format(who="Brave"),),
+    "chrome": (_VENDOR.format(who="Google"),
+               "Chrome's package also rewrites its repository file when it updates."),
+    "vscode": (_VENDOR.format(who="Microsoft"),),
+    "claude-code": (_VENDOR.format(who="Anthropic"),),
+    "git-identity": ("Your name and e-mail go into every commit you make from now on, and "
+                     "are public wherever you push.",),
+    "docker": ("Ports a container publishes (`-p 8080:80`) are opened by Docker itself, "
+               "past firewalld's rules for your network: to keep one private, publish it "
+               "as `-p 127.0.0.1:8080:80`.",
+               "podman-docker (Podman's `docker` command) is removed; Podman stays.",
+               _VENDOR.format(who="Docker")),
+    "tailscale": ("This computer stays on your tailnet, with tailscaled started at every "
+                  "boot.",
+                  "Its sign-in expires after 180 days unless you turn off key expiry for "
+                  "it in Tailscale's admin console; then it drops off the tailnet until "
+                  "you run `sudo tailscale up` again.",
+                  _VENDOR.format(who="Tailscale")),
+    "static-ip": ("The address is fixed on this one connection; others still use DHCP. "
+                  "Reserve it in your router, or another device may be handed the same "
+                  "one.",
+                  "Taking this connection to another network means setting it back: "
+                  "`nmcli connection modify NAME ipv4.method auto`."),
+    "steam": ("Games and saves live in ~/.var/app/com.valvesoftware.Steam. Moving to "
+              "another Steam later means moving that folder.",),
+    "xpadneo": (_DKMS,),
+    "xpad": (_DKMS,),
+    "jellyfin-access": ("Jellyfin can read that folder (read-only) for as long as the "
+                        "permission stays.",),
+    "jellyfin-service": ("Jellyfin starts at boot and keeps running after you log out. "
+                         "That is 'lingering' for your user, which keeps any other user "
+                         "service you add running too.",),
+    "jellyfin-firewall": ("The port stays open to the addresses you gave, at every boot, "
+                          "until the rule is removed (see To undo).",),
+}
+
 STEPS: tuple[Step, ...] = tuple(
-    replace(s, platforms=("el10", "fedora")) if s.id in FEDORA_TOO else s
+    replace(s, **({"platforms": ("el10", "fedora")} if s.id in FEDORA_TOO else {}),
+            **({"afterwards": AFTERWARDS[s.id]} if s.id in AFTERWARDS else {}))
     for s in (start.STEPS + sources.STEPS + storage.STEPS + restore.STEPS + graphics.STEPS
               + media.STEPS + desktop.STEPS + apps.STEPS + browsers.STEPS + dev.STEPS
               + network.STEPS + gaming.STEPS + server.STEPS))
