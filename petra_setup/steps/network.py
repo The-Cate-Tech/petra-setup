@@ -93,9 +93,9 @@ STEPS = (
             Param("dns", "DNS server", "The router's address keeps lookups as they are now.",
                   kind="ipv4", default_from="gateway"),
         ),
-        check="ip -4 -o addr show | awk '{print $4}' | grep -qxF @{address}",
+        check="ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null",
         commands=(
-            Cmd("if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qxF @{ip_only}; then\n"
+            Cmd("if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -cxF @{ip_only} >/dev/null; then\n"
                 "  echo \"That is this computer's own address now: keeping it.\"\n"
                 "elif ping -c 2 -W 1 @{ip_only} >/dev/null 2>&1; then\n"
                 "  echo \"Something already answers on that address. Pick another.\"; exit 1\n"

@@ -70,7 +70,7 @@ expect_ok   "forget ext4"                              bash "$DISK" forget /mnt/
 if command -v mkfs.exfat >/dev/null; then
     expect_ok "format as exFAT"                        bash "$DISK" format "$L1" exfat Share
     [ "$(blkid -s TYPE -o value "${L1}p1")" = exfat ] && ok "exFAT made" || bad "no exFAT"
-    parted -s "$L1" print | grep -q msftdata && ok "exFAT partition typed for Windows" || bad "no msftdata flag"
+    parted -s "$L1" print | grep msftdata >/dev/null && ok "exFAT partition typed for Windows" || bad "no msftdata flag"
 fi
 # the system disk: put loop2 under /boot, which makes it a system disk
 expect_ok   "format a disk to play the system disk"    bash "$DISK" format "$L2" xfs Boot

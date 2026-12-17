@@ -574,7 +574,28 @@ def cmd_check_brief(planner: Planner) -> None:
         say("NOTE  " + text, 2, "amber")
 
 
+def cmd_app_menu(steps: list[str]) -> int:
+    from . import integrate
+    if steps[:1] == ["remove"]:
+        say("Removed from the app menu." if integrate.remove()
+            else "Petra Setup was not in the app menu.")
+        return 0
+    if steps:
+        say("app-menu takes nothing, or 'remove'.", color="red")
+        return 2
+    try:
+        path = integrate.install()
+    except RuntimeError as exc:
+        say(str(exc) + " Installed copies are in the menu already.", color="red")
+        return 2
+    say(f"Added to the app menu, for your user ({path}). If you move the AppImage, "
+        "start it once from the new place.")
+    return 0
+
+
 def main(args) -> int:
+    if args.command == "app-menu":
+        return cmd_app_menu(args.steps)
     planner = Planner(system.detect())
     try:
         if args.profile:

@@ -61,7 +61,7 @@ install_app() {
     curl -fsSL -o "$work/Release" "$REPO/dists/stable/Release"
     curl -fsSL -o "$work/Release.gpg" "$REPO/dists/stable/Release.gpg"
     gpg --status-fd 1 --verify "$work/Release.gpg" "$work/Release" 2>/dev/null \
-        | grep -q "^\[GNUPG:\] VALIDSIG .* $FPR$" || die "Release is not signed by Anthropic's key."
+        | grep "^\[GNUPG:\] VALIDSIG .* $FPR$" >/dev/null || die "Release is not signed by Anthropic's key."
     local until
     until=$(sed -n 's/^Valid-Until: //p' "$work/Release")
     [ -n "$until" ] && [ "$(date -d "$until" +%s)" -gt "$(date +%s)" ] \

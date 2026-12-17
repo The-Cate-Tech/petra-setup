@@ -18,7 +18,7 @@ STEPS = (
         source_url="https://github.com/ubuntu/gnome-shell-extension-appindicator",
         check="rpm -q gnome-shell-extension-appindicator >/dev/null 2>&1 && "
               f"gsettings get org.gnome.shell enabled-extensions 2>/dev/null "
-              f"| grep -q {APPINDICATOR}",
+              f"| grep -c {APPINDICATOR} >/dev/null",
         commands=(
             Cmd("sudo dnf install -y gnome-shell-extension-appindicator",
                 "Install the extension (EPEL on Rocky; Fedora has it)."),

@@ -37,7 +37,7 @@ petra-setup = "petra_setup.__main__:main"
 packages = ["petra_setup", "petra_setup.steps"]
 
 [tool.setuptools.package-data]
-petra_setup = ["assets/*", "helpers/*"]
+petra_setup = ["assets/*", "assets/icons/*", "helpers/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

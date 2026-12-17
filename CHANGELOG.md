@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 (2026-12-12)
+## 0.3.1 (2026-12-17)
 
 A bug and capability check of the whole program.
 
@@ -17,6 +17,20 @@ A bug and capability check of the whole program.
   effects were never shown) now waits for the next run instead of running unasked.
 - Stopping the mount of the drive that holds restore points now says that restore
   points will be skipped until it is back, and the list of mounts marks that drive.
+
+**The AppImage and its icon**
+- The icon now ships at every size (16 to 512 pixels, and the SVG) inside the AppImage,
+  the tarball and the program itself, and the window uses them directly, so it is sharp
+  in every panel and needs no SVG support.
+- **Add to the app menu**: run from the AppImage, the first page offers to add Petra
+  Setup to the app menu, with its icon, for your user only (also `app-menu`, and
+  `app-menu remove`). GNOME then shows the right icon in the dash. If the AppImage is
+  moved, the entry follows it at the next start.
+- Each release also carries `Petra-Setup-x86_64.AppImage`, so
+  `releases/latest/download/Petra-Setup-x86_64.AppImage` always gives the newest one.
+- `grep -q` at the end of a pipeline can make the pipeline fail under `pipefail` when it
+  finds its match early; every such check and command (in steps and helpers) now reads
+  its whole input.
 
 **Fixes**
 - On Fedora, the window kept Rocky's commands: its step list was made before the

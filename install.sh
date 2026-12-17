@@ -24,7 +24,7 @@ share="${XDG_DATA_HOME:-$HOME/.local/share}"
 home="$share/petra-setup"
 bin="$HOME/.local/bin"
 desktop="$share/applications/petra-setup.desktop"
-icon="$share/icons/hicolor/256x256/apps/petra-setup.png"
+sizes="16 24 32 48 64 128 256 512"
 mode="${1:-}"
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -33,7 +33,8 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 if [ "$mode" = "--uninstall" ]; then
-    rm -rf "$home" "$bin/petra-setup" "$desktop" "$icon"
+    rm -rf "$home" "$bin/petra-setup" "$desktop"
+    for n in $sizes; do rm -f "$share/icons/hicolor/${n}x${n}/apps/petra-setup.png"; done
     echo "Removed. Your logs (~/.local/state/petra-setup) and profiles"
     echo "(~/.config/petra-setup) were left alone."
     exit 0
@@ -53,10 +54,10 @@ echo "Installing into $home"
 rm -rf "$home"
 mkdir -p "$home/app" "$bin"
 # Petra Setup is plain Python: copying it is the whole install. Nothing is built.
-cp -r "$here/petra_setup" "$home/app/"
+cp -R "$here/petra_setup" "$home/app/"
 find "$home/app" -name __pycache__ -type d -prune -exec rm -rf {} +
 install -m 644 "$here/LICENSE" "$here/THIRD-PARTY.md" "$here/TRADEMARKS.md" "$here/README.md" "$home/"
-cp -r "$here/docs" "$home/docs"
+cp -R "$here/docs" "$home/docs"
 
 run="$python"
 if [ "$mode" != "--cli-only" ]; then
@@ -77,7 +78,12 @@ LAUNCH
 chmod 755 "$bin/petra-setup"
 
 if [ "$mode" != "--cli-only" ]; then
-    install -D -m 644 "$here/data/petra-setup-256.png" "$icon"
+    for n in $sizes; do
+        install -D -m 644 "$here/petra_setup/assets/icons/petra-setup-$n.png" \
+            "$share/icons/hicolor/${n}x${n}/apps/petra-setup.png"
+    done
+    command -v gtk-update-icon-cache >/dev/null && \
+        gtk-update-icon-cache -q -f -t "$share/icons/hicolor" 2>/dev/null || true
     install -D -m 644 "$here/data/petra-setup.desktop" "$desktop"
     sed -i "s|^Exec=petra-setup|Exec=$bin/petra-setup|" "$desktop"
     command -v update-desktop-database >/dev/null && \

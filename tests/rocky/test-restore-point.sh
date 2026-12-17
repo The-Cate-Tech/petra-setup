@@ -48,8 +48,8 @@ a="$repo/${names[0]}/root/usr/bin/bash"; b="$repo/${names[1]}/root/usr/bin/bash"
 [ -e "$repo/${names[0]}/root/home/rptester/note.txt" ] && bad "home included in system mode" || ok "home left out in system mode"
 [ -e "$repo/${names[0]}/root/proc/1" ] && bad "/proc copied" || ok "/proc left out"
 [ -e "$repo/${names[0]}/root/mnt/rptest" ] && [ -z "$(ls -A "$repo/${names[0]}/root/mnt/" 2>/dev/null)" ] || ok "the restore drive is not copied into itself"
-stat -c %U "$repo/${names[0]}/root/etc/shadow" | grep -qx root && ok "owners kept" || bad "owner"
-bash "$RP" list | grep -q "First" && ok "list shows the comment" || bad "list"
+stat -c %U "$repo/${names[0]}/root/etc/shadow" | grep -x root >/dev/null && ok "owners kept" || bad "owner"
+bash "$RP" list | grep "First" >/dev/null && ok "list shows the comment" || bad "list"
 bash "$RP" list --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["restore_points"]) == 2' && ok "list --json parses" || bad "json"
 for _ in 3 4 5; do sleep 1.1; bash "$RP" create --auto Daily >/dev/null 2>&1; done
 autos=$(grep -l '^kind=auto' "$repo"/*/info | wc -l)

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
                                QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import __version__, edition, system, theme
+from . import __version__, edition, integrate, system, theme
 from .catalog import BY_ID, GROUPS, PRESETS, Step
 from .engine import (BLOCKED, DONE, HELPERS, INPUT, NA, PLACEHOLDER, READY, RESTART,
                      STATE_WORDS, Log, ParamError, Planner, State, choices, config_dir,
@@ -384,9 +384,7 @@ class Window(QMainWindow):
         self._closed = False
 
         self.setWindowTitle(edition.name())
-        icon = DATA / "petra-setup.svg"
-        if icon.exists():
-            self.setWindowIcon(QIcon(str(icon)))
+        self.setWindowIcon(app_icon())
         self.resize(1180, 800)
         root = QWidget()
         root.setObjectName("root")
@@ -575,6 +573,10 @@ class Window(QMainWindow):
         menu.addAction("Open the log folder", lambda: QDesktopServices.openUrl(
             QUrl.fromLocalFile(str(state_dir()))))
         menu.addAction("About and licences", self.about)
+        if integrate.appimage():
+            menu.addSeparator()
+            self.menu_entry = menu.addAction("", self.toggle_menu_entry)
+            menu.aboutToShow.connect(self._name_menu_entry)
         menu_button.setMenu(menu)
         self.preview = QPushButton("Preview")
         self.preview.setToolTip("Walk through the commands without running any of them.")
@@ -627,6 +629,16 @@ class Window(QMainWindow):
                    "first. None of that software is inside this program: each publisher's "
                    "servers supply it, after you accept its terms. ") + how
         self.home_body.addWidget(label(how, "body"))
+        if integrate.appimage() and not integrate.is_installed():
+            row = QHBoxLayout()
+            row.addWidget(label("Running from the AppImage. Add Petra Setup to the app menu "
+                                "to start it from there, with its own icon in the dock.",
+                                "note"), 1)
+            b = QPushButton("Add to the app menu")
+            b.setObjectName("preset")
+            b.clicked.connect(self.toggle_menu_entry)
+            row.addWidget(b)
+            self.home_body.addLayout(row)
         self.home_body.addWidget(label("START FROM", "plate"))
         row = QHBoxLayout()
         b = QPushButton("Recommended")
@@ -997,6 +1009,24 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "Petra Setup", str(exc))
             return
         self.set_status(f"Saved {path}. Read it before you run it.")
+
+    def _name_menu_entry(self) -> None:
+        self.menu_entry.setText("Remove Petra Setup from the app menu"
+                                if integrate.is_installed()
+                                else "Add Petra Setup to the app menu")
+
+    def toggle_menu_entry(self) -> None:
+        try:
+            if integrate.is_installed():
+                integrate.remove()
+                self.set_status("Removed from the app menu.")
+            else:
+                integrate.install()
+                self.set_status("Added to the app menu, for your user. If the AppImage moves, "
+                                "start it once from the new place.")
+        except (OSError, RuntimeError) as exc:
+            QMessageBox.warning(self, "Petra Setup", str(exc))
+        self.fill_home()
 
     def about(self) -> None:
         box = QMessageBox(self)
@@ -1461,6 +1491,16 @@ def show_helper(parent, name: str) -> None:
     box.exec()
 
 
+def app_icon() -> QIcon:
+    """The mark at every size, from PNGs: no SVG plugin needed, sharp in every panel."""
+    icon = QIcon()
+    for n in integrate.SIZES:
+        png = integrate.ICONS / f"petra-setup-{n}.png"
+        if png.exists():
+            icon.addFile(str(png))
+    return icon
+
+
 def first_boot_stamp() -> Path:
     return config_dir() / "first-boot-done"
 
@@ -1471,6 +1511,11 @@ def main(args=None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("petra-setup")
     app.setDesktopFileName("petra-setup")
+    app.setWindowIcon(app_icon())
+    try:
+        integrate.follow_moves()     # the AppImage was moved: keep the menu entry working
+    except OSError:
+        pass
     app.setStyleSheet(theme.stylesheet(str(DATA)))
     window = Window(args)
     window.show()

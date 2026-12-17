@@ -114,7 +114,7 @@ STEPS = (
         why="Over Bluetooth these controllers need xpadneo for correct buttons, rumble "
             "and battery level. It is a kernel module built here by DKMS.",
         license="GPL-3.0", source_url="https://github.com/atar-axis/xpadneo",
-        check='dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -q ": installed"',
+        check='dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -c ": installed" >/dev/null',
         commands=(
             Cmd("sudo dnf install -y bluez", "Bluetooth tools (GNOME already has them)."),
             Cmd('src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git '
@@ -150,7 +150,7 @@ STEPS = (
             "Steam. paroj/xpad is the maintained copy of the kernel's own driver, with "
             "newer devices added, and DKMS rebuilds it for every kernel update.",
         license="GPL-2.0-or-later", source_url="https://github.com/paroj/xpad",
-        check='dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -q ": installed"',
+        check='dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -c ": installed" >/dev/null',
         commands=(
             Cmd('src=$(mktemp -d)\n'
                 'git clone -q https://github.com/paroj/xpad.git "$src"\n'
@@ -213,7 +213,7 @@ STEPS = (
             "branch matches the runtime Steam itself runs on.",
         license="MIT (MangoHud), BSD-2-Clause (gamescope)",
         check="flatpak list --user --runtime --columns=application 2>/dev/null "
-              "| grep -q VulkanLayer.MangoHud",
+              "| grep -c VulkanLayer.MangoHud >/dev/null",
         commands=(
             Cmd("branch=$(flatpak info --user --show-runtime com.valvesoftware.Steam "
                 "| cut -d/ -f3)\n"

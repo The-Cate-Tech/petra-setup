@@ -42,7 +42,7 @@ STEPS = (
         params=(Param("media_path", "Media folder", "The folder holding your library.",
                       kind="dir", example="/mnt/static_storage/media"),),
         check="flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null "
-              "| grep -qF -- @{media_ro}",
+              "| grep -cF -- @{media_ro} >/dev/null",
         commands=(
             Cmd("flatpak override --user org.jellyfin.JellyfinServer "
                 "--filesystem=@{media_ro}", "Allow reading that folder, and only that."),

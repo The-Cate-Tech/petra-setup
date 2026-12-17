@@ -23,6 +23,8 @@ commands:
   drives            a map of every drive, by model and serial number
   presets           the starting points (Everyday desktop, Gaming, ...)
   restore-points    list the restore points (asks for sudo)
+  app-menu          from the AppImage: add it to your app menu with its icon
+                    (app-menu remove takes it out again)
   docs              print docs/STEPS.md from the catalog
 
 examples:
@@ -43,7 +45,7 @@ def parser() -> argparse.ArgumentParser:
         epilog=EPILOG)
     p.add_argument("command", nargs="?", choices=["guide", "list", "show", "run", "script",
                                                   "check", "drives", "docs", "presets",
-                                                  "restore-points"])
+                                                  "restore-points", "app-menu"])
     p.add_argument("steps", nargs="*", metavar="STEP")
     p.add_argument("--cli", action="store_true", help="text mode even when a display exists")
     p.add_argument("--dry-run", action="store_true", help="show every command, run none")

@@ -448,7 +448,7 @@ restore_new_install() {
     if [ -d /sys/firmware/efi ] && [ -d "$from/efi" ] && ! mountpoint -q "$to/boot/efi"; then
         die "$to/boot/efi is not mounted. Mount the new install's EFI partition there first."
     fi
-    find "$from/root/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz 2>/dev/null | grep -q . \
+    find "$from/root/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz 2>/dev/null | grep . >/dev/null \
         || die "the restore point holds no kernel (lib/modules/*/vmlinuz)."
     new_cmd=$(cmdline_of "$to" "$to/boot")
     [ -n "$new_cmd" ] || die "cannot find the new install's kernel command line (etc/kernel/cmdline, or a boot entry)."

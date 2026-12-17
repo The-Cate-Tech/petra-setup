@@ -25,7 +25,7 @@ STEPS = (
             "dependencies, which many EPEL packages need.",
         license="EPEL and CRB packages are free software, each under its own licence",
         check="rpm -q epel-release >/dev/null 2>&1 && "
-              "dnf -C repolist --enabled 2>/dev/null | grep -q '^crb'",
+              "dnf -C repolist --enabled 2>/dev/null | grep -c '^crb' >/dev/null",
         commands=(
             Cmd("sudo dnf install -y epel-release dnf-plugins-core",
                 "EPEL's release package, from Rocky's own extras repository, and the plugin "
@@ -76,7 +76,7 @@ STEPS = (
                 "Fetch the release package from RPM Fusion and unpack the signing key "
                 "inside it."),
             key_check("rpmfusion-nonfree", f'"$PETRA_WORK"/nonfree/{NONFREE_KEY}'),
-            Cmd('rpm -K "$PETRA_WORK/nonfree.rpm" | grep -q "digests signatures OK" '
+            Cmd('rpm -K "$PETRA_WORK/nonfree.rpm" | grep -c "digests signatures OK" >/dev/null '
                 '|| { echo "The signature does not verify. Stopping."; exit 1; }\n'
                 'sudo dnf install -y "$PETRA_WORK/nonfree.rpm"',
                 "Verify the package's signature with that key, and only then install it."),
@@ -134,7 +134,7 @@ STEPS = (
         license="Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free "
                 "and non-free apps",
         source_url="https://flathub.org/setup/Rocky%20Linux",
-        check="flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub",
+        check="flatpak remotes --user --columns=name 2>/dev/null | grep -cx flathub >/dev/null",
         commands=(
             Cmd("command -v flatpak >/dev/null || sudo dnf install -y flatpak",
                 "Install Flatpak if it is missing (Rocky and Fedora Workstation have it)."),

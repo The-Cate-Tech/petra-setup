@@ -57,7 +57,7 @@ copy_drive_ok() {
     [ -b "$src" ] || die "$dir is not on a drive ($src)."
     for pv in $(pvs "${LVMX[@]}" --noheadings -o pv_name --select "vg_name=$vg"); do
         for d in $(disks_under "$pv"); do
-            if disks_under "$src" | grep -qxF "$d"; then
+            if disks_under "$src" | grep -xF "$d" >/dev/null; then
                 die "$dir is on $d, which is part of the system's volume group. Use another drive."
             fi
         done
@@ -234,7 +234,7 @@ cmd_finish() {
     # Anything else is refused rather than guessed at.
     if lvs "${LVMX[@]}" "$VG/$HOME_LV" >/dev/null 2>&1; then
         uuid=$(blkid -s UUID -o value "$home_dev" 2>/dev/null || true)
-        if lvs "${LVMX[@]}" --noheadings -o lv_tags "$VG/$HOME_LV" | grep -qw "$TAG"; then phase=fill
+        if lvs "${LVMX[@]}" --noheadings -o lv_tags "$VG/$HOME_LV" | grep -w "$TAG" >/dev/null; then phase=fill
         elif [ "$uuid" = "$HOME_UUID" ]; then phase=check
         else die "$home_dev is neither the /home the plan was made with nor one this made. Nothing was changed."; fi
     else
@@ -311,7 +311,7 @@ cmd_finish() {
     awk -v u="UUID=$new_uuid" '
         $2 == "/home" && $1 !~ /^#/ && $1 ~ /^(UUID|LABEL|PARTUUID|PARTLABEL)=/ { sub(/^[^ \t]+/, u) }
         { print }' "$SYSROOT/etc/fstab.before-petra-home-move" > "$SYSROOT/etc/fstab.petra-new"
-    awk '$2 == "/home" && $1 !~ /^#/ {print $1}' "$SYSROOT/etc/fstab.petra-new" | grep -qxE "UUID=$new_uuid|/dev/mapper/$VG-$HOME_LV|/dev/$VG/$HOME_LV" \
+    awk '$2 == "/home" && $1 !~ /^#/ {print $1}' "$SYSROOT/etc/fstab.petra-new" | grep -xE "UUID=$new_uuid|/dev/mapper/$VG-$HOME_LV|/dev/$VG/$HOME_LV" >/dev/null \
         || { rm -f "$SYSROOT/etc/fstab.petra-new"; die "could not find the /home line in /etc/fstab. It is unchanged; fix it by hand before restarting."; }
     mv "$SYSROOT/etc/fstab.petra-new" "$SYSROOT/etc/fstab"
 

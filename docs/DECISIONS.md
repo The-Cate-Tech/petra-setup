@@ -10,7 +10,7 @@ was considered, and what settled it. Many come from rebuilding a real workstatio
 hand (Ryzen 5900X, RTX 4070 Ti Super, one NVMe for the system, SATA SSDs, an 8 TB disk),
 including the mistakes, because the mistakes are why the steps look the way they do.
 Entries are numbered so code and other documents can point at them (`D-20`); there are
-84. Numbers never move: a later decision keeps its number even where it sits in an
+85. Numbers never move: a later decision keeps its number even where it sits in an
 earlier section.
 
 Why the project exists at all, and why it is an installer rather than a distribution:
@@ -634,6 +634,16 @@ differ in the rest (no EPEL or CRB, dnf 5, other package names, Steam as an RPM)
 step already declares when it applies, so Fedora support means adding and adjusting
 steps, not rewriting the program. Not attempted in 0.2, so nothing claims to work there
 that was never tested there.
+
+**D-85. The AppImage adds itself to the app menu only when asked, and only for the
+user.** An AppImage is one file: GNOME knows nothing of it, so it shows a generic icon
+and no menu entry. Rather than writing a menu entry on every start (what some AppImages
+do, unasked), the first page offers it, and `app-menu` does it in the text mode. It
+writes one .desktop file and the icon sizes under `~/.local/share`, marked as its own,
+and removes exactly those; an entry it did not write is never touched. When the
+AppImage moves, the next start points the entry at the new place. Considered:
+AppImageLauncher (unmaintained, needs root) and leaving it to Gear Lever (fine for those
+who have it; Petra Setup still installs Gear Lever as a step).
 
 **D-84. Lasting effects are said before the run, not only in the notes.** Notes explain;
 they are read after deciding, if at all. Anything a step leaves changed for later (a

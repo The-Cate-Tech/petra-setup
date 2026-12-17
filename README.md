@@ -99,21 +99,32 @@ against `SHA256SUMS` first.
 | **Petra Setup** | everyone: every step |
 | **Petra Setup: Add-ons** | only the steps whose software is not free software or is patent-encumbered, and what they need ([docs/EDITIONS.md](docs/EDITIONS.md)) |
 
-**AppImage**: one file, nothing to install.
+**AppImage**: one file, nothing to install. The newest one is always at the same link:
 
 ```bash
+cd ~/Downloads
+curl -LO https://github.com/The-Cate-Tech/petra-setup/releases/latest/download/Petra-Setup-x86_64.AppImage
+curl -LO https://github.com/The-Cate-Tech/petra-setup/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-chmod +x Petra-Setup-0.2.0-x86_64.AppImage
-./Petra-Setup-0.2.0-x86_64.AppImage
+chmod +x Petra-Setup-x86_64.AppImage
+./Petra-Setup-x86_64.AppImage
 ```
 
-If it says it cannot mount itself, Rocky is missing FUSE 2: `sudo dnf install fuse-libs`,
-or run it once with `--appimage-extract-and-run`.
+Rocky 10 has no FUSE 2, which an AppImage needs to open by double-click. The first time,
+run it with `--appimage-extract-and-run`, or `sudo dnf install fuse-libs`; its own
+"AppImage support" step sets that up for good.
+
+**Its icon in the app menu and the dock**: on the first page press **Add to the app
+menu** (or run `./Petra-Setup-x86_64.AppImage app-menu`). That writes a menu entry and the
+icon, for your user only, under `~/.local/share`; **More → Remove Petra Setup from the
+app menu** (or `app-menu remove`) takes them away. If you move the AppImage, start it
+once from the new place and the entry follows it. Gear Lever, if you use it, does the
+same job its own way.
 
 **Tarball**: installs for your user only, never system-wide.
 
 ```bash
-tar xf petra-setup-0.2.0.tar.gz && cd petra-setup-0.2.0
+tar xf petra-setup-VERSION.tar.gz && cd petra-setup-VERSION
 ./install.sh              # window and text mode; fetches PySide6 from PyPI
 ./install.sh --cli-only   # text mode only, nothing downloaded
 ./install.sh --uninstall

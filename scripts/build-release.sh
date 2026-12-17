@@ -8,6 +8,10 @@
 #   petra-setup-addons-VERSION.tar.gz              Add-ons edition
 #   Petra-Setup-VERSION-x86_64.AppImage            full edition, one file, no install
 #   Petra-Setup-Add-ons-VERSION-x86_64.AppImage    Add-ons edition
+#   Petra-Setup-x86_64.AppImage                    the full AppImage again, under a name
+#                                                  that never changes, so that
+#                                                  .../releases/latest/download/... always
+#                                                  gives the newest one
 #   SHA256SUMS
 #
 #   scripts/build-release.sh              everything
@@ -78,7 +82,7 @@ appimage() { # appimage EDITION FOLDER_NAME OUTPUT_NAME
     stage "$1" "$2"
     rm -rf "$app"
     mkdir -p "$app/usr" "$app/usr/share/applications" "$app/usr/share/doc/petra-setup" \
-        "$app/usr/share/icons/hicolor/256x256/apps"
+        "$app/usr/share/icons/hicolor/scalable/apps"
     cp -a "$PYSRC" "$app/usr/python"
     # uv marks its Pythons "managed, do not install into". This is our own copy.
     find "$app/usr/python/lib" -maxdepth 2 -name EXTERNALLY-MANAGED -delete
@@ -86,7 +90,7 @@ appimage() { # appimage EDITION FOLDER_NAME OUTPUT_NAME
     "$py" -I -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
         "PySide6-Essentials>=6.6"
     # Petra Setup is plain Python: copying it in is the whole install
-    cp -r "$WORK/stage/$2/petra_setup" \
+    cp -R "$WORK/stage/$2/petra_setup" \
         "$(find "$app/usr/python/lib" -maxdepth 2 -type d -name site-packages | head -1)/"
 
     # Trim what a widgets-only program never loads. Everything kept is still LGPL Qt,
@@ -122,12 +126,19 @@ RUN
     chmod 755 "$app/AppRun"
     cp "$ROOT/data/petra-setup.desktop" "$app/petra-setup.desktop"
     cp "$ROOT/data/petra-setup.desktop" "$app/usr/share/applications/"
-    cp "$ROOT/data/petra-setup-256.png" "$app/petra-setup.png"
-    cp "$ROOT/data/petra-setup-256.png" "$app/usr/share/icons/hicolor/256x256/apps/petra-setup.png"
+    # the icon: at the top for the AppImage itself (.DirIcon is what file managers and
+    # Gear Lever show), and at every size for desktops that integrate it
+    local icons="$ROOT/petra_setup/assets/icons" n
+    cp "$icons/petra-setup-256.png" "$app/petra-setup.png"
     ln -sf petra-setup.png "$app/.DirIcon"
+    for n in 16 24 32 48 64 128 256 512; do
+        install -D -m 644 "$icons/petra-setup-$n.png" \
+            "$app/usr/share/icons/hicolor/${n}x${n}/apps/petra-setup.png"
+    done
+    cp "$ROOT/data/petra-setup.svg" "$app/usr/share/icons/hicolor/scalable/apps/petra-setup.svg"
     cp "$ROOT/LICENSE" "$ROOT/THIRD-PARTY.md" "$ROOT/TRADEMARKS.md" "$ROOT/README.md" \
         "$app/usr/share/doc/petra-setup/"
-    cp -r "$ROOT/docs" "$app/usr/share/doc/petra-setup/docs"
+    cp -R "$ROOT/docs" "$app/usr/share/doc/petra-setup/docs"
     # exactly what is bundled, for anyone who wants the corresponding source
     {
         echo "Bundled in this AppImage (see THIRD-PARTY.md for licences and sources):"
@@ -162,6 +173,9 @@ if [ "$WHAT" != "tarballs" ]; then
     appimage full "petra-setup-$VERSION" "Petra-Setup-$VERSION-$ARCH.AppImage"
     appimage addons "petra-setup-addons-$VERSION" \
         "Petra-Setup-Add-ons-$VERSION-$ARCH.AppImage"
+    cp "$DIST/Petra-Setup-$VERSION-$ARCH.AppImage" "$DIST/Petra-Setup-$ARCH.AppImage"
 fi
 # this version's files only, whatever older builds are still lying in dist/
-(cd "$DIST" && sha256sum -- *-"$VERSION".tar.gz *-"$VERSION"-*.AppImage 2>/dev/null > SHA256SUMS; cat SHA256SUMS)
+(cd "$DIST" && sha256sum -- *-"$VERSION".tar.gz *-"$VERSION"-*.AppImage \
+    $([ -e "Petra-Setup-$ARCH.AppImage" ] && echo "Petra-Setup-$ARCH.AppImage") \
+    2>/dev/null > SHA256SUMS; cat SHA256SUMS)

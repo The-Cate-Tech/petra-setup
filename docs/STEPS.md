@@ -120,7 +120,7 @@ sudo dnf config-manager --set-enabled crb
 Counts as done when this succeeds:
 
 ```bash
-rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -q '^crb'
+rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -c '^crb' >/dev/null
 ```
 
 What this changes for later:
@@ -208,7 +208,7 @@ done
 echo "Every signing key matches a fingerprint recorded in Petra Setup."
 sudo rpm --import "$key"
 # Verify the package's signature with that key, and only then install it.
-rpm -K "$PETRA_WORK/nonfree.rpm" | grep -q "digests signatures OK" || { echo "The signature does not verify. Stopping."; exit 1; }
+rpm -K "$PETRA_WORK/nonfree.rpm" | grep -c "digests signatures OK" >/dev/null || { echo "The signature does not verify. Stopping."; exit 1; }
 sudo dnf install -y "$PETRA_WORK/nonfree.rpm"
 ```
 
@@ -318,7 +318,7 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 Counts as done when this succeeds:
 
 ```bash
-flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub
+flatpak remotes --user --columns=name 2>/dev/null | grep -cx flathub >/dev/null
 ```
 
 - If Flathub also exists system-wide, plain `flatpak` commands stop with 'No remote chosen ... exists in multiple installations'. Name the scope every time: `--user` or `--system`.
@@ -1059,7 +1059,7 @@ PY
 Counts as done when this succeeds:
 
 ```bash
-rpm -q gnome-shell-extension-appindicator >/dev/null 2>&1 && gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -q appindicatorsupport@rgcjonas.gmail.com
+rpm -q gnome-shell-extension-appindicator >/dev/null 2>&1 && gsettings get org.gnome.shell enabled-extensions 2>/dev/null | grep -c appindicatorsupport@rgcjonas.gmail.com >/dev/null
 ```
 
 - Log out and back in once: GNOME on Wayland loads a new extension only at login.
@@ -2125,7 +2125,7 @@ You are asked for: Connection (The NetworkManager connection to change.), Addres
 
 ```bash
 # Make sure no other device has the address (this computer's own current one is fine).
-if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -qxF <ip_only>; then
+if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -cxF <ip_only> >/dev/null; then
   echo "That is this computer's own address now: keeping it."
 elif ping -c 2 -W 1 <ip_only> >/dev/null 2>&1; then
   echo "Something already answers on that address. Pick another."; exit 1
@@ -2141,7 +2141,7 @@ ip -4 -brief addr show && ping -c 2 <gateway>
 Counts as done when this succeeds:
 
 ```bash
-ip -4 -o addr show | awk '{print $4}' | grep -qxF @{address}
+ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null
 ```
 
 - The router does not know about this address, so it could hand the same one to another device. Choosing one near the top of the range makes that unlikely.
@@ -2325,7 +2325,7 @@ fi
 Counts as done when this succeeds:
 
 ```bash
-dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
+dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -c ": installed" >/dev/null
 ```
 
 - The installer's warning 'Kernel uhid module not found' only means uhid is not loaded at that moment. `modinfo uhid` shows the kernel has it.
@@ -2420,7 +2420,7 @@ fi
 Counts as done when this succeeds:
 
 ```bash
-dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -q ": installed"
+dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -c ": installed" >/dev/null
 ```
 
 - Plug the pad in by cable; `sudo dmesg | grep -i xpad` should name it, and Steam's controller settings should see it.
@@ -2487,7 +2487,7 @@ flatpak install --user -y flathub "org.freedesktop.Platform.VulkanLayer.MangoHud
 Counts as done when this succeeds:
 
 ```bash
-flatpak list --user --runtime --columns=application 2>/dev/null | grep -q VulkanLayer.MangoHud
+flatpak list --user --runtime --columns=application 2>/dev/null | grep -c VulkanLayer.MangoHud >/dev/null
 ```
 
 - These follow Steam's runtime branch (26.08, say). The NVIDIA runtime does not: it stays on 1.4. Those are the only two numbers to keep apart.
@@ -2576,7 +2576,7 @@ flatpak override --user --show org.jellyfin.JellyfinServer
 Counts as done when this succeeds:
 
 ```bash
-flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null | grep -qF -- @{media_ro}
+flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null | grep -cF -- @{media_ro} >/dev/null
 ```
 
 - Drop the `:ro` (in Flatseal) only if you want Jellyfin to save artwork next to your files.
