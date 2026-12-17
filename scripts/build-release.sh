@@ -176,6 +176,9 @@ if [ "$WHAT" != "tarballs" ]; then
     cp "$DIST/Petra-Setup-$VERSION-$ARCH.AppImage" "$DIST/Petra-Setup-$ARCH.AppImage"
 fi
 # this version's files only, whatever older builds are still lying in dist/
-(cd "$DIST" && sha256sum -- *-"$VERSION".tar.gz *-"$VERSION"-*.AppImage \
-    $([ -e "Petra-Setup-$ARCH.AppImage" ] && echo "Petra-Setup-$ARCH.AppImage") \
-    2>/dev/null > SHA256SUMS; cat SHA256SUMS)
+(cd "$DIST" && {
+    files=(*-"$VERSION".tar.gz *-"$VERSION"-*.AppImage)
+    [ ! -e "Petra-Setup-$ARCH.AppImage" ] || files+=("Petra-Setup-$ARCH.AppImage")
+    sha256sum -- "${files[@]}" 2>/dev/null > SHA256SUMS
+    cat SHA256SUMS
+})
