@@ -1,3 +1,5 @@
+<p align="center"><img src="data/petra-setup.svg" width="128" alt="Petra Setup icon: a black floppy disk with a green CRT label reading P.I."></p>
+
 # Petra Setup
 
 **Turn a fresh Rocky Linux 10 GNOME install into a computer that is ready for everything:**

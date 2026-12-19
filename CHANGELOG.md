@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 (2026-12-17)
+## 0.3.1 (2026-12-18)
 
 A bug and capability check of the whole program.
 
@@ -19,6 +19,9 @@ A bug and capability check of the whole program.
   points will be skipped until it is back, and the list of mounts marks that drive.
 
 **The AppImage and its icon**
+- **A new icon**: a modern black floppy disk whose label is Phosphor's green CRT glass,
+  with "P.I." glowing on it. It is drawn as shapes (no font needed), and the same icon
+  is used by the window, the AppImage, the tarball install and the app menu entry.
 - The icon now ships at every size (16 to 512 pixels, and the SVG) inside the AppImage,
   the tarball and the program itself, and the window uses them directly, so it is sharp
   in every panel and needs no SVG support.
