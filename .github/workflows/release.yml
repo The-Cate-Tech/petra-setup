@@ -1,52 +1,37 @@
-name: release
-# Builds both editions (AppImage and tarball) and publishes them, with SHA256SUMS, as a
-# GitHub release named after petra_setup/__version__.
+# Releases: GitHub only makes an empty DRAFT.
 #
-# Two ways to start it:
-#   - push a tag such as v0.3.0 (it must match the version), or
-#   - Actions -> release -> "Run workflow" on main: the release and its tag are created
-#     from that commit.
-# Run again for a version that already has a release, it replaces the files.
+# Every release file (AppImage, RPM, Flatpak, tarballs, SHA256SUMS) is built
+# and tested on Rocky Linux (Petra) and uploaded to this draft, then the
+# draft is published by hand. GitHub never builds release files itself, so
+# the files people download are exactly the ones that were tested, and the
+# checksums always match.
+name: Draft release
+
 on:
   push:
-    tags: ["v*"]
-  workflow_dispatch:
+    tags: ['v*']
+
 permissions:
   contents: write
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  draft:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Libraries Qt needs to start without a screen
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-      - name: Work out the version and tag
-        id: version
-        run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' petra_setup/__init__.py)
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "The tag is $GITHUB_REF_NAME but the version is $version."; exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Build both editions
-        run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) bash scripts/build-release.sh
-      - name: The built AppImages start
-        run: |
-          ./dist/Petra-Setup-*-x86_64.AppImage --appimage-extract-and-run --version
-          ./dist/Petra-Setup-Add-ons-*-x86_64.AppImage --appimage-extract-and-run --version
-      - name: Publish the release
+      - name: Create an empty draft (files come from Petra)
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ github.ref_name }}
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
-          awk -v v="## $VERSION " 'index($0, v) == 1 {on=1; next} /^## / && on {exit} on' \
-            CHANGELOG.md > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
-              --title "Petra Setup $VERSION" --notes-file notes.md
+            echo "Release $TAG already exists; leaving it alone."
+            exit 0
           fi
+          notes=""
+          if [ -f CHANGELOG.md ]; then
+            notes=$(awk -v v="${TAG#v}" '/^## /{p = index($0, v) > 0; next} p' CHANGELOG.md)
+          fi
+          [ -n "$notes" ] || notes="Release $TAG. Files are built and tested on Rocky Linux, then attached here."
+          gh release create "$TAG" --draft --verify-tag --title "$REPO_NAME $TAG" --notes "$notes"
