@@ -191,6 +191,7 @@ explains.
 | [LICENSING.md](docs/LICENSING.md) | how the licences fit together |
 | [FIRST-LOGIN.md](docs/FIRST-LOGIN.md) | opening it at each person's first login, profiles for several machines |
 | [TESTING.md](docs/TESTING.md) | exactly what was tested, where, and what was not |
+| [ROADMAP.md](docs/ROADMAP.md) | what's next: real-hardware runs, Fedora, Rocky 11 |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | everything it installs or bundles, and every key fingerprint |
 
 ## Not affiliated
