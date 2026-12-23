@@ -2656,7 +2656,7 @@ You are asked for: Home network (Addresses allowed to connect.)
 
 ```bash
 # Allow TCP 8096 from that network, permanently.
-sudo firewall-cmd --permanent --add-rich-rule=<rule>
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8096" protocol="tcp" accept'
 # Apply it and show the rules now in force.
 sudo firewall-cmd --reload && sudo firewall-cmd --list-rich-rules
 ```
