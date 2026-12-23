@@ -1,6 +1,6 @@
-<p align="center"><img src="data/petra-setup.svg" width="128" alt="Petra Setup icon: a black floppy disk with a green CRT label reading P.I."></p>
+<p align="center"><img src="data/petra-setup.svg" width="128" alt="Phosphor Petra Installer icon: a black floppy disk with a green CRT label reading P.I."></p>
 
-# Petra Setup
+# Phosphor Petra Installer
 
 **Turn a fresh Rocky Linux 10 GNOME install into a computer that is ready for everything:**
 video and music that play, the apps people ask for, games, drives that mount, a safety
@@ -16,7 +16,7 @@ a fresh install shows it: videos do not play, there is no office suite, Steam wi
 install, tray apps vanish, second drives do not appear. Fixing that takes a day of forum
 commands written for other versions, and a few mistakes that are hard to undo.
 
-**Petra Setup is a simple installer that turns a stable Rocky Linux 10 install into a
+**Phosphor Petra Installer is a simple installer that turns a stable Rocky Linux 10 install into a
 workable PC for everyday people, without them having to tinker.** They pick what they
 want ("play every video format", "gaming"); it shows exactly what it will do, does it
 from signed sources, and can put things back if a later update goes wrong.
@@ -39,7 +39,7 @@ same platform, on x86_64. That is the focus. **Fedora** support has started: 45 
 66 steps run on Fedora 45 too, and the rest say plainly that they are not for Fedora yet
 ([docs/FEDORA.md](docs/FEDORA.md)).
 
-![Petra Setup showing the NVIDIA driver step: why it exists, the exact commands, and what to know](docs/screenshots/step.png)
+![Phosphor Petra Installer showing the NVIDIA driver step: why it exists, the exact commands, and what to know](docs/screenshots/step.png)
 
 ## What it does
 
@@ -98,8 +98,8 @@ against `SHA256SUMS` first.
 
 | Edition | For |
 |---|---|
-| **Petra Setup** | everyone: every step |
-| **Petra Setup: Add-ons** | only the steps whose software is not free software or is patent-encumbered, and what they need ([docs/EDITIONS.md](docs/EDITIONS.md)) |
+| **Phosphor Petra Installer** | everyone: every step |
+| **Phosphor Petra Installer: Add-ons** | only the steps whose software is not free software or is patent-encumbered, and what they need ([docs/EDITIONS.md](docs/EDITIONS.md)) |
 
 **AppImage**: one file, nothing to install. The newest one is always at the same link:
 
@@ -118,7 +118,7 @@ run it with `--appimage-extract-and-run`, or `sudo dnf install fuse-libs`; its o
 
 **Its icon in the app menu and the dock**: on the first page press **Add to the app
 menu** (or run `./Petra-Setup-x86_64.AppImage app-menu`). That writes a menu entry and the
-icon, for your user only, under `~/.local/share`; **More → Remove Petra Setup from the
+icon, for your user only, under `~/.local/share`; **More → Remove Phosphor Petra Installer from the
 app menu** (or `app-menu remove`) takes them away. If you move the AppImage, start it
 once from the new place and the entry follows it. Gear Lever, if you use it, does the
 same job its own way.
@@ -196,7 +196,7 @@ explains.
 
 ## Not affiliated
 
-Rocky Linux is a trademark of the Rocky Enterprise Software Foundation. Petra Setup is
+Rocky Linux is a trademark of the Rocky Enterprise Software Foundation. Phosphor Petra Installer is
 not made, endorsed or supported by it, or by Red Hat, Fedora, RPM Fusion, ELRepo,
 Anthropic, Google, Microsoft, Docker, Brave, NVIDIA, Valve, Proton, Tailscale, The
 Document Foundation or any other project named here. See [TRADEMARKS.md](TRADEMARKS.md).

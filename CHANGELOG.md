@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The program is called **Phosphor Petra Installer** now (it was Petra Setup), in the app menu
+  and its own window. Searching for "phosphor" finds it next to the other Phosphor apps. The
+  command is still `petra-setup`, and settings, profiles and file names stay.
+
 ## 0.3.1 (2026-12-18)
 
 A bug and capability check of the whole program.

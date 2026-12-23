@@ -169,7 +169,7 @@ class StepCard(QFrame):
             lay.addWidget(label(
                 ("This step ERASES DATA. " if s.danger == "erases" else
                  "This step CANNOT BE UNDONE. ") + "It runs only after you type the word "
-                "below, and Petra Setup shows you exactly what it will touch before it "
+                "below, and Phosphor Petra Installer shows you exactly what it will touch before it "
                 "starts. Your system drive is never offered.", "stop"))
         if s.unsupported:
             lay.addWidget(label("Not supported by its publisher: " + s.unsupported, "warn"))
@@ -223,7 +223,7 @@ class StepCard(QFrame):
         if helpers:
             row = QHBoxLayout()
             row.addWidget(label("Commands that say \"$PETRA_HELPERS\" run a script shipped "
-                                "with Petra Setup. Read it:", "note"), 1)
+                                "with Phosphor Petra Installer. Read it:", "note"), 1)
             for name in helpers:
                 b = QPushButton(name)
                 b.setObjectName("link")
@@ -631,7 +631,7 @@ class Window(QMainWindow):
         self.home_body.addWidget(label(how, "body"))
         if integrate.appimage() and not integrate.is_installed():
             row = QHBoxLayout()
-            row.addWidget(label("Running from the AppImage. Add Petra Setup to the app menu "
+            row.addWidget(label("Running from the AppImage. Add Phosphor Petra Installer to the app menu "
                                 "to start it from there, with its own icon in the dock.",
                                 "note"), 1)
             b = QPushButton("Add to the app menu")
@@ -695,7 +695,7 @@ class Window(QMainWindow):
             status = label(why or "Not in use: the Storage steps may offer to erase it.", "note")
             status.setStyleSheet(f"color: {theme.GREEN if d.is_system else theme.NOTE};")
             if d.is_system:
-                status.setText("System drive: holds the running system. Petra Setup never "
+                status.setText("System drive: holds the running system. Phosphor Petra Installer never "
                                "erases it.")
             lay.addWidget(status)
             self.drives_body.addWidget(card)
@@ -962,7 +962,7 @@ class Window(QMainWindow):
         try:
             steps, values = load_profile(path)
         except ParamError as exc:
-            QMessageBox.warning(self, "Petra Setup", str(exc))
+            QMessageBox.warning(self, "Phosphor Petra Installer", str(exc))
             return False
         self.planner.values.update(values)
         self._profile_ticks = [s for s in steps if s in self.cards]
@@ -1006,14 +1006,14 @@ class Window(QMainWindow):
             Path(path).write_text(self.planner.script(wanted))
             os.chmod(path, 0o755)
         except (OSError, ParamError) as exc:
-            QMessageBox.warning(self, "Petra Setup", str(exc))
+            QMessageBox.warning(self, "Phosphor Petra Installer", str(exc))
             return
         self.set_status(f"Saved {path}. Read it before you run it.")
 
     def _name_menu_entry(self) -> None:
-        self.menu_entry.setText("Remove Petra Setup from the app menu"
+        self.menu_entry.setText("Remove Phosphor Petra Installer from the app menu"
                                 if integrate.is_installed()
-                                else "Add Petra Setup to the app menu")
+                                else "Add Phosphor Petra Installer to the app menu")
 
     def toggle_menu_entry(self) -> None:
         try:
@@ -1025,20 +1025,20 @@ class Window(QMainWindow):
                 self.set_status("Added to the app menu, for your user. If the AppImage moves, "
                                 "start it once from the new place.")
         except (OSError, RuntimeError) as exc:
-            QMessageBox.warning(self, "Petra Setup", str(exc))
+            QMessageBox.warning(self, "Phosphor Petra Installer", str(exc))
         self.fill_home()
 
     def about(self) -> None:
         box = QMessageBox(self)
-        box.setWindowTitle("About Petra Setup")
+        box.setWindowTitle("About Phosphor Petra Installer")
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"{edition.name()} {__version__} by Cate-Tech")
         box.setInformativeText(
             "Copyright (C) 2026 Dennis Godowsky.\n\n"
-            "Petra Setup is free software: you can redistribute it and/or modify it under "
+            "Phosphor Petra Installer is free software: you can redistribute it and/or modify it under "
             "the terms of the GNU General Public License, version 3 or (at your option) "
             "any later version. It comes with ABSOLUTELY NO WARRANTY.\n\n"
-            "Petra Setup contains none of the software it installs. Each step fetches its "
+            "Phosphor Petra Installer contains none of the software it installs. Each step fetches its "
             "software from that software's own publisher, under that publisher's licence, "
             "which the step shows. Steps marked NON-FREE fetch software that is not free "
             "software; steps marked PATENTS install free software for patented formats. "
@@ -1061,7 +1061,7 @@ class Window(QMainWindow):
             steps = self.planner.plan(wanted)
         except ParamError as exc:
             self.set_status(str(exc))
-            QMessageBox.warning(self, "Petra Setup", str(exc))
+            QMessageBox.warning(self, "Phosphor Petra Installer", str(exc))
             return
         for step in steps:  # every value must be good before anything runs
             card = self.cards[step.id]
@@ -1186,7 +1186,7 @@ class Window(QMainWindow):
             lay.addWidget(label("Not free software", "h1"))
             lay.addWidget(label(
                 "These steps download software from its publisher. It is not free software, "
-                "it is not part of Petra Setup, and the publisher's terms apply to you:", "lede"))
+                "it is not part of Phosphor Petra Installer, and the publisher's terms apply to you:", "lede"))
             for s in nonfree:
                 row = QHBoxLayout()
                 row.addWidget(label(f"{s.title}  ({s.license})", "body"), 1)
@@ -1398,7 +1398,7 @@ class Window(QMainWindow):
                 lines.append(("Waiting for a restart or a value: " + ", ".join(self.waiting) + ".",
                               theme.AMBER))
             if self.ran_reboot or not self.planner.info.kernel_current:
-                lines.append(("Restart the computer, then open Petra Setup again. It checks "
+                lines.append(("Restart the computer, then open Phosphor Petra Installer again. It checks "
                               "what is already in place and carries on.", theme.AMBER))
             elif self.ran_relogin:
                 lines.append(("Log out and back in once: some of this takes effect at the "
@@ -1447,7 +1447,7 @@ class Window(QMainWindow):
     def closeEvent(self, event) -> None:
         if self.busy:
             answer = QMessageBox.question(
-                self, "Petra Setup", "A command is still running. Closing stops it, "
+                self, "Phosphor Petra Installer", "A command is still running. Closing stops it, "
                 "which can leave a package half installed. Close anyway?")
             if answer != QMessageBox.StandardButton.Yes:
                 event.ignore()
@@ -1458,7 +1458,7 @@ class Window(QMainWindow):
         self.session.close()
         if getattr(self.args, "first_boot", False):
             first_boot_stamp().parent.mkdir(parents=True, exist_ok=True)
-            first_boot_stamp().write_text("Petra Setup was shown at first login.\n")
+            first_boot_stamp().write_text("Phosphor Petra Installer was shown at first login.\n")
         event.accept()
 
 
@@ -1477,7 +1477,7 @@ def show_helper(parent, name: str) -> None:
     box.setWindowTitle(name)
     box.resize(860, 640)
     lay = QVBoxLayout(box)
-    lay.addWidget(label(f"petra_setup/helpers/{name}, exactly as Petra Setup runs it.", "note"))
+    lay.addWidget(label(f"petra_setup/helpers/{name}, exactly as Phosphor Petra Installer runs it.", "note"))
     text = QPlainTextEdit((HELPERS / name).read_text())
     text.setObjectName("code")
     text.setReadOnly(True)

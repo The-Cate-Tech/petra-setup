@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Petra Setup in a terminal: the same steps as the window, one prompt at a time.
+"""Phosphor Petra Installer in a terminal: the same steps as the window, one prompt at a time.
 
 Commands run attached to your terminal, so sudo asks for its password there as it
 always does, and you see exactly what any tool prints.
@@ -137,7 +137,7 @@ def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
         for line in cmd.run.splitlines():
             print("    " + c(line, "you"))
     if step.check:
-        print("\n  " + c("How Petra Setup tells it is done", "dim"))
+        print("\n  " + c("How Phosphor Petra Installer tells it is done", "dim"))
         print("    " + c(step.check, "dim"))
     if step.afterwards:
         print("\n  " + c("What this changes for later", "amber"))
@@ -197,7 +197,7 @@ def cmd_docs(planner: Planner) -> int:
     out = ["# Every step", "",
            "This file is generated: `petra-setup docs > docs/STEPS.md`. Edit "
            "the step modules in `petra_setup/steps/`, not this file.", "",
-           f"Petra Setup {__version__}. Steps run in the order shown. A step marked "
+           f"Phosphor Petra Installer {__version__}. Steps run in the order shown. A step marked "
            "**non-free** fetches software that is not free software; one marked "
            "**patents** is free software implementing formats patented in some "
            "countries. Both ask you to accept terms first, and together they make up the "
@@ -354,7 +354,7 @@ class Runner:
         encumbered = [s for s in need if s.encumbered and not s.nonfree]
         if nonfree:
             say("These steps fetch software that is not free software. Its publisher's "
-                "terms apply to you, not Petra Setup's licence:", color="amber")
+                "terms apply to you, not Phosphor Petra Installer's licence:", color="amber")
             for s in nonfree:
                 print(f"  {s.title}: {s.terms_url}")
         if encumbered:
@@ -432,7 +432,7 @@ class Runner:
                 (step.needs_terms or step.destructive or step.afterwards):
             # it was not ready when the run began, so its terms, typed word or lasting
             # effects were never put to the person: it waits for the next run
-            say("Waiting. It became ready during this run; run Petra Setup again to "
+            say("Waiting. It became ready during this run; run Phosphor Petra Installer again to "
                 "confirm it.", 2, "amber")
             self.waiting.append(step)
             return 0
@@ -485,7 +485,7 @@ class Runner:
             say("Waiting for a restart or a value: "
                 + ", ".join(s.title for s in self.waiting) + ".", color="amber")
         if self.restart or not self.p.info.kernel_current:
-            say("Restart the computer, then run Petra Setup again. It checks what is "
+            say("Restart the computer, then run Phosphor Petra Installer again. It checks what is "
                 "already done and carries on from there.", color="amber")
         elif self.relogin:
             say("Log out and back in once: some of this takes effect at the next login.",
@@ -578,7 +578,7 @@ def cmd_app_menu(steps: list[str]) -> int:
     from . import integrate
     if steps[:1] == ["remove"]:
         say("Removed from the app menu." if integrate.remove()
-            else "Petra Setup was not in the app menu.")
+            else "Phosphor Petra Installer was not in the app menu.")
         return 0
     if steps:
         say("app-menu takes nothing, or 'remove'.", color="red")

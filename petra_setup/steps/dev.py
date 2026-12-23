@@ -119,7 +119,7 @@ STEPS = (
         check="rpm -q docker-ce >/dev/null 2>&1 && systemctl is-enabled --quiet docker",
         commands=_DOCKER_COMMANDS,
         notes=(
-            "Petra Setup does not add you to the `docker` group: membership is the same "
+            "Phosphor Petra Installer does not add you to the `docker` group: membership is the same "
             "as having root, without a password. Use `sudo docker`, or Docker's rootless "
             "mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/"
             "rootless/).",

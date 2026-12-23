@@ -119,7 +119,7 @@ STEPS = (
                 "Install ELRepo's signed open kernel modules and NVIDIA's libraries. ELRepo's "
                 "package also keeps nouveau from loading."),
             Cmd(f'echo "{ELREPO_SB_SHA256}  {ELREPO_SB_CERT}" | sha256sum -c --quiet \\\n'
-                '  || { echo "ELRepo\'s Secure Boot certificate is NOT the one Petra Setup '
+                '  || { echo "ELRepo\'s Secure Boot certificate is NOT the one Phosphor Petra Installer '
                 'recorded. Stopping."; exit 1; }',
                 "Check ELRepo's Secure Boot certificate against the SHA-256 recorded in Petra "
                 "Setup."),

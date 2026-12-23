@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
 #
-# Install Petra Setup for your user from this unpacked folder. No root, nothing outside
+# Install Phosphor Petra Installer for your user from this unpacked folder. No root, nothing outside
 # your home folder:
 #
 #   ~/.local/share/petra-setup/         the program (and, for the window, Qt for Python
@@ -28,7 +28,7 @@ sizes="16 24 32 48 64 128 256 512"
 mode="${1:-}"
 
 if [ "$(id -u)" -eq 0 ]; then
-    echo "Install Petra Setup as your own user, not as root." >&2
+    echo "Install Phosphor Petra Installer as your own user, not as root." >&2
     exit 1
 fi
 
@@ -46,14 +46,14 @@ fi
 
 python=$(command -v python3 || true)
 if [ -z "$python" ] || ! "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-    echo "Petra Setup needs Python 3.11 or newer (Rocky Linux 10 has 3.12)." >&2
+    echo "Phosphor Petra Installer needs Python 3.11 or newer (Rocky Linux 10 has 3.12)." >&2
     exit 1
 fi
 
 echo "Installing into $home"
 rm -rf "$home"
 mkdir -p "$home/app" "$bin"
-# Petra Setup is plain Python: copying it is the whole install. Nothing is built.
+# Phosphor Petra Installer is plain Python: copying it is the whole install. Nothing is built.
 cp -R "$here/petra_setup" "$home/app/"
 find "$home/app" -name __pycache__ -type d -prune -exec rm -rf {} +
 install -m 644 "$here/LICENSE" "$here/THIRD-PARTY.md" "$here/TRADEMARKS.md" "$here/README.md" "$home/"
@@ -62,7 +62,7 @@ cp -R "$here/docs" "$home/docs"
 run="$python"
 if [ "$mode" != "--cli-only" ]; then
     # Qt for Python goes into an environment of its own, so nothing else on this
-    # computer is touched and removing Petra Setup removes it too.
+    # computer is touched and removing Phosphor Petra Installer removes it too.
     echo "Fetching Qt for Python from PyPI (about 80 MB)…"
     "$python" -m venv "$home/venv"
     "$home/venv/bin/python" -m pip install --quiet --disable-pip-version-check \

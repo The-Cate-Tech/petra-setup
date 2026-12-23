@@ -24,7 +24,7 @@ def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setStyleSheet(theme.stylesheet(str(Path(__file__).resolve().parent / "assets")))
     box = QDialog()
-    box.setWindowTitle("Petra Setup")
+    box.setWindowTitle("Phosphor Petra Installer")
     box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
     box.setMinimumWidth(420)
     lay = QVBoxLayout(box)
@@ -32,7 +32,7 @@ def main() -> None:
     lay.setSpacing(10)
     title = QLabel("Administrator password")
     title.setObjectName("h1")
-    why = QLabel("The command shown in Petra Setup needs administrator rights. sudo is "
+    why = QLabel("The command shown in Phosphor Petra Installer needs administrator rights. sudo is "
                  "asking; the password goes to sudo and nowhere else.")
     why.setObjectName("lede")
     why.setWordWrap(True)

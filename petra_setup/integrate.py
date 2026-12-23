@@ -47,7 +47,7 @@ def entry(path: str) -> str:
     return "\n".join([
         "[Desktop Entry]",
         "Type=Application",
-        "Name=Petra Setup",
+        "Name=Phosphor Petra Installer",
         "GenericName=After-install setup",
         "Comment=The steps after a fresh Rocky Linux install, each shown before it runs",
         f"Exec={quoted}",
@@ -55,7 +55,7 @@ def entry(path: str) -> str:
         f"Icon={NAME}",
         "Terminal=false",
         "Categories=System;Settings;",
-        "Keywords=setup;install;NVIDIA;driver;Steam;Flatpak;Rocky;Petra;",
+        "Keywords=setup;install;NVIDIA;driver;Steam;Flatpak;Rocky;Petra;Phosphor;",
         "StartupNotify=true",
         f"StartupWMClass={NAME}",
         "X-Petra-Setup-AppImage=true",
@@ -93,7 +93,7 @@ def install(path: str | None = None) -> Path:
     """Add the menu entry and icons. Returns the .desktop file written."""
     path = path or appimage()
     if not path:
-        raise RuntimeError("This copy of Petra Setup is not running from an AppImage.")
+        raise RuntimeError("This copy of Phosphor Petra Installer is not running from an AppImage.")
     for n, target in zip(SIZES, icon_files()):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ICONS / f"{NAME}-{n}.png", target)

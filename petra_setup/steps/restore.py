@@ -29,12 +29,12 @@ STEPS = (
         id="restore-points", group="restore", title="Restore points",
         summary="A daily copy of the system on another drive, to go back to if an update "
                 "or a change goes wrong.",
-        why="Timeshift is not available for Rocky 10, so Petra Setup carries its own: "
+        why="Timeshift is not available for Rocky 10, so Phosphor Petra Installer carries its own: "
             "rsync copies the system to another drive every day, and every file that did "
             "not change is a hard link to the copy before, so a restore point costs only "
             "what changed. Single files come back from the 'Your restore points' page; a whole "
             "system comes back from the live USB with one command.",
-        license="petra-restore-point (GPL-3.0-or-later, part of Petra Setup); rsync "
+        license="petra-restore-point (GPL-3.0-or-later, part of Phosphor Petra Installer); rsync "
                 "(GPL-3.0-or-later), already installed",
         params=(
             Param("dest", "Keep them on", "A mounted drive that is not the system drive, "
@@ -85,7 +85,7 @@ STEPS = (
     Step(
         id="restore-point-now", group="restore", title="Take a restore point now",
         summary="Before a big change: a copy of the system as it is this minute.",
-        why="The daily one may be most of a day old. Petra Setup takes one before every "
+        why="The daily one may be most of a day old. Phosphor Petra Installer takes one before every "
             "run once restore points are set up; this is the same thing on demand.",
         license="petra-restore-point (GPL-3.0-or-later)",
         commands=(Cmd(f"sudo {RP} create 'Taken by hand'",

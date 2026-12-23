@@ -5,7 +5,7 @@
 Every probe here is read-only. Each one tolerates a missing tool (it answers "unknown"),
 so the same code runs on a bare server, inside a test, and on a system that is not Rocky.
 
-The storage part answers one question above all: which disks may Petra Setup ever offer
+The storage part answers one question above all: which disks may Phosphor Petra Installer ever offer
 to erase? The rule (docs/STORAGE.md) is that a disk is offered only when nothing on it is
 mounted, nothing on it is in use as swap, LVM, RAID or encryption, and it does not hold
 the running system. The system disk is never offered for erasing, by anything.
@@ -130,7 +130,7 @@ class Drive:
     def why_not_erasable(self) -> str:
         """'' if this disk may be offered for erasing, else the reason, for a person."""
         if self.is_system:
-            return "This is the system drive. Petra Setup never erases it."
+            return "This is the system drive. Phosphor Petra Installer never erases it."
         if self.readonly:
             return "This drive is read-only."
         if self.bytes == 0:
@@ -248,7 +248,7 @@ class SysInfo:
         """Reasons nothing may run here at all. Previewing and exporting still work."""
         out = []
         if not self.supported:
-            out.append(f"This is {self.os_name} ({self.arch or 'unknown CPU'}). Petra Setup "
+            out.append(f"This is {self.os_name} ({self.arch or 'unknown CPU'}). Phosphor Petra Installer "
                        "runs its steps on Rocky Linux 10 and other Enterprise Linux 10 "
                        "systems, and some of them on Fedora, on x86_64. You can still read "
                        "every step and export a script.")
@@ -257,7 +257,7 @@ class SysInfo:
                        "Anything installed here is gone at the next restart. Restart into "
                        "the installed system first.")
         if self.is_root:
-            out.append("Petra Setup is running as root. Run it as your own user: it asks "
+            out.append("Phosphor Petra Installer is running as root. Run it as your own user: it asks "
                        "for sudo only for the commands that need it, and several steps "
                        "(Flatpak apps, desktop settings) belong to your user, not to root.")
         return out
@@ -270,7 +270,7 @@ class SysInfo:
                        f"running ({self.kernel}). Restart before installing drivers, so "
                        "they are built for the kernel you will actually boot.")
         if self.platform == "fedora":
-            out.append("Fedora support has only just started. Petra Setup is written for "
+            out.append("Fedora support has only just started. Phosphor Petra Installer is written for "
                        "Rocky Linux; steps that have not been written and tested for Fedora "
                        "yet are shown as not applicable, with the reason (docs/FEDORA.md).")
         if self.has_nvidia and self.secure_boot and self.platform == "el10":
@@ -284,7 +284,7 @@ class SysInfo:
         if 0 < self.root_total_gb < SMALL_ROOT_GB:
             out.append(f"The root volume is {self.root_total_gb:.0f} GiB. The installer's "
                        "automatic layout gives / 70 GiB, and drivers, kernels and "
-                       "system-wide Flatpaks all land there. Petra Setup installs Flatpaks "
+                       "system-wide Flatpaks all land there. This program installs Flatpaks "
                        "for your user (in /home) for that reason."
                        + (" Storage has two steps that can grow it; read docs/STORAGE.md "
                           "before using either." if self.platform == "el10" else ""))
@@ -348,7 +348,7 @@ class SysInfo:
         return out
 
     def erasable(self) -> list[tuple[str, str]]:
-        """(stable path, description) for every disk Petra Setup may offer to erase."""
+        """(stable path, description) for every disk Phosphor Petra Installer may offer to erase."""
         return [(d.path, d.describe()) for d in self._drives_for_storage()
                 if not d.why_not_erasable()]
 

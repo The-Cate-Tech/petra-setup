@@ -224,23 +224,23 @@ def key_check(which: str, path: str = "") -> Cmd:
         'for f in $got; do',
         '  case " $want " in',
         '    *" $f "*) ;;',
-        '    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see '
+        '    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see '
         'this step\'s notes."; exit 1 ;;',
         '  esac',
         'done',
-        'echo "Every signing key matches a fingerprint recorded in Petra Setup."',
+        'echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."',
     ]
     if where.startswith("https://"):
         lines += ['sudo rpm --import "$key"']
         note = ("Fetch the publisher's signing key, refuse it unless every key in it "
-                "matches a fingerprint recorded in Petra Setup, then trust it.")
+                "matches a fingerprint recorded in Phosphor Petra Installer, then trust it.")
     elif path:
         lines += ['sudo rpm --import "$key"']
         note = ("Compare the key inside the package with the fingerprint recorded in "
-                "Petra Setup, and trust it only if it matches.")
+                "Phosphor Petra Installer, and trust it only if it matches.")
     else:
         note = ("Check the signing key the release package installed against the "
-                "fingerprint recorded in Petra Setup.")
+                "fingerprint recorded in Phosphor Petra Installer.")
     return Cmd("\n".join(lines), note)
 
 

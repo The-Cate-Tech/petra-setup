@@ -20,8 +20,8 @@ import os
 BUILT = ""  # written by scripts/build-release.sh: "full" or "addons"
 
 NAMES = {
-    "full": "Petra Setup",
-    "addons": "Petra Setup: Add-ons",
+    "full": "Phosphor Petra Installer",
+    "addons": "Phosphor Petra Installer: Add-ons",
 }
 
 

@@ -149,7 +149,7 @@ def render(text: str, values: dict) -> str:
         if key.startswith("helper:"):
             name = key[7:]
             if not (HELPERS / name).is_file():
-                raise ParamError(f"Petra Setup is missing its file {name}.")
+                raise ParamError(f"Phosphor Petra Installer is missing its file {name}.")
             return f'"$PETRA_HELPERS"/{name}'
         if key not in values:
             raise ParamError(f"no value for {key}")
@@ -225,7 +225,7 @@ class Planner:
 
     def for_here(self, sid: str) -> bool:
         """Whether a step is written for this platform (always, when the platform is not
-        one Petra Setup knows: then nothing runs, and everything can still be read)."""
+        one Phosphor Petra Installer knows: then nothing runs, and everything can still be read)."""
         return not self.info.platform or self.info.platform in BY_ID[sid].platforms
 
     def needed(self, requirement: str) -> list[str]:
@@ -434,7 +434,7 @@ class Planner:
         out = [
             "#!/usr/bin/env bash",
             "# SPDX-License-Identifier: GPL-3.0-or-later",
-            f"# Written by Petra Setup {__version__} ({edition.name(self.edition)}) on {when}.",
+            f"# Written by Phosphor Petra Installer {__version__} ({edition.name(self.edition)}) on {when}.",
             "#",
             "# Read it before you run it. Run it as your own user, not as root: it calls",
             "# sudo itself where a command needs it. A step that is already done is skipped,",
@@ -455,7 +455,7 @@ class Planner:
             marker = "PETRA_HELPER_END"
             if any(line.strip() == marker for line in body.splitlines()):
                 raise ParamError(f"{name} contains its own end marker")
-            out += ["", f"# Helper script {name}, shipped with Petra Setup "
+            out += ["", f"# Helper script {name}, shipped with Phosphor Petra Installer "
                         f"(petra_setup/helpers/{name}).",
                     f"cat > \"$PETRA_HELPERS/{name}\" <<'{marker}'"]
             out += body.rstrip("\n").splitlines()
@@ -549,7 +549,7 @@ def save_profile(path: str, selected: list[str], values: dict[str, str]) -> None
     risky = {s.id for s in BY_ID.values() if s.destructive}
     selected = [s for s in selected if s not in risky]
     values = {k: v for k, v in values.items() if k.split(".", 1)[0] not in risky}
-    lines = ["# Petra Setup profile. Use it with: petra-setup run --profile THIS_FILE",
+    lines = ["# Phosphor Petra Installer profile. Use it with: petra-setup run --profile THIS_FILE",
              "steps = [" + ", ".join(quote(s) for s in selected) + "]", "", "[values]"]
     lines += [f"{quote(k)} = {quote(v)}" for k, v in sorted(values.items()) if v]
     Path(path).write_text("\n".join(lines) + "\n")
@@ -563,7 +563,7 @@ def load_profile(path: str) -> tuple[list[str], dict[str, str]]:
         raise ParamError(f"Could not read the profile {path}: {exc}") from None
     steps, values = data.get("steps", []), data.get("values", {})
     if not isinstance(steps, list) or not isinstance(values, dict):
-        raise ParamError(f"{path} is not a Petra Setup profile.")
+        raise ParamError(f"{path} is not a Phosphor Petra Installer profile.")
     risky = [str(s) for s in steps if str(s) in BY_ID and BY_ID[str(s)].destructive]
     if risky:
         raise ParamError(f"{path} lists {', '.join(risky)}, which erase data or cannot be "
@@ -574,7 +574,7 @@ def load_profile(path: str) -> tuple[list[str], dict[str, str]]:
 # ------------------------------------------------------------------------------- log
 class Log:
     """One plain-text file per run, in ~/.local/state/petra-setup: what ran and how it
-    ended. Never a password: Petra Setup does not see one (see askpass.py)."""
+    ended. Never a password: Phosphor Petra Installer does not see one (see askpass.py)."""
 
     def __init__(self) -> None:
         self.path: Path | None = None
@@ -586,7 +586,7 @@ class Log:
                 old.unlink(missing_ok=True)
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
             self.path = folder / f"run-{stamp}.log"
-            self.write(f"Petra Setup {__version__} ({edition.current()})")
+            self.write(f"Phosphor Petra Installer {__version__} ({edition.current()})")
         except OSError:
             self.path = None
 

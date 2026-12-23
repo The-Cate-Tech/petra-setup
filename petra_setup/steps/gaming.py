@@ -103,7 +103,7 @@ STEPS = (
         notes=("The rules grant `uaccess`: the person at the keyboard, and nobody else, "
                "may open the listed controllers. They add no group and open nothing wider.",
                "Unplug and replug the controller, then restart Steam.",
-               "Petra Setup 0.1 copied these rules from Valve's git by hand. EPEL now "
+               "Phosphor Petra Installer 0.1 copied these rules from Valve's git by hand. EPEL now "
                "carries them, at the same commit; remove the old copies with "
                "`sudo rm /etc/udev/rules.d/60-steam-*.rules` if you have them."),
         undo=("sudo dnf remove steam-devices",),

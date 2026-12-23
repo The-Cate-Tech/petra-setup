@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
 #
-# petra-disk: the storage steps of Petra Setup, in one script you can read.
+# petra-disk: the storage steps of Phosphor Petra Installer, in one script you can read.
 #
 #   petra-disk check DISK                        refuse unless DISK may be erased
 #   petra-disk format DISK FS LABEL              erase DISK: GPT, one partition, FS
@@ -17,7 +17,7 @@
 # Rules it keeps (docs/STORAGE.md):
 #   * The disk holding the running system is never erased, whatever it is called. Every
 #     command that erases runs `check` on the disk immediately before, so a disk that
-#     changed since Petra Setup looked (plugged in, mounted, renamed) is refused.
+#     changed since Phosphor Petra Installer looked (plugged in, mounted, renamed) is refused.
 #   * /etc/fstab is copied before it is changed, a new line is tested on its own first,
 #     and if the whole file no longer parses afterwards the copy is put back.
 #   * Every mount added has `nofail`, so a missing drive never stops the computer booting.
@@ -105,7 +105,7 @@ cmd_check() {
     local sys swaps
     sys=$(system_disks)
     if grep -qxF "$dev" <<< "$sys"; then
-        die "$dev holds the running system. Petra Setup never erases it."
+        die "$dev holds the running system. Phosphor Petra Installer never erases it."
     fi
     [ "$(blockdev --getro "$dev")" = 0 ] || die "$dev is read-only."
     [ "$(blockdev --getsize64 "$dev")" -gt 0 ] || die "$dev has no medium in it."
@@ -125,7 +125,7 @@ cmd_check() {
         case "$kind" in
             LVM2_member) die "$p belongs to a storage pool (LVM). Take the pool apart first." ;;
             linux_raid_member) die "$p belongs to a RAID array." ;;
-            crypto_LUKS) die "$p is an encrypted volume. Petra Setup does not erase those." ;;
+            crypto_LUKS) die "$p is an encrypted volume. Phosphor Petra Installer does not erase those." ;;
         esac
     done
     say "$name is not the system disk and nothing on it is in use."
@@ -242,7 +242,7 @@ add_mount() {
         ntfs) type=ntfs-3g
               command -v ntfs-3g >/dev/null || die "NTFS needs ntfs-3g: sudo dnf install ntfs-3g"
               opts="$opts,uid=$uid,gid=$gid,umask=022,windows_names" ;;
-        *) die "Petra Setup does not mount $fs filesystems." ;;
+        *) die "Phosphor Petra Installer does not mount $fs filesystems." ;;
     esac
     [ -z "$name" ] || opts="$opts,x-gvfs-name=$name"
     mkdir -p "$mp"
@@ -278,7 +278,7 @@ cmd_mount_pool() {
 cmd_forget() {
     local mp="$1" m esc
     for m in $SYSTEM_MOUNTS; do
-        [ "$mp" != "$m" ] || die "$mp belongs to the system. Petra Setup never removes it."
+        [ "$mp" != "$m" ] || die "$mp belongs to the system. Phosphor Petra Installer never removes it."
     done
     [[ "$mp" == /* ]] || die "'$mp' is not a mount point."
     esc=${mp// /\\040}
@@ -356,7 +356,7 @@ cmd_pool_remove() {
     for m in $SYSTEM_MOUNTS; do
         dev=$(findmnt -nvo SOURCE --mountpoint "$m" 2>/dev/null) || continue
         root_vg=$(lvs --noheadings -o vg_name "$dev" 2>/dev/null | tr -d ' ') || true
-        [ "$root_vg" != "$vg" ] || die "$vg holds $m. Petra Setup never removes the system."
+        [ "$root_vg" != "$vg" ] || die "$vg holds $m. Phosphor Petra Installer never removes the system."
     done
     for lv in $(lvs --noheadings -o lv_name "$vg" | tr -d ' '); do
         dev="/dev/$vg/$lv"

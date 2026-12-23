@@ -2,7 +2,7 @@
 
 The GPL covers Petra Setup's code. It does not hand out its names.
 
-"Petra", "Petra Setup", "PetraOS", "Cate-Tech" and the Petra Setup stone mark
+"Petra", "Phosphor Petra Installer", "Petra Setup", "PetraOS", "Cate-Tech" and the Petra Setup stone mark
 (`data/petra-setup.svg`) are names and marks used by Dennis Godowsky to identify his own
 projects. None is a registered trademark at the time of writing.
 

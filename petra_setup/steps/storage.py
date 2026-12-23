@@ -180,7 +180,7 @@ STEPS = (
             "access to console, the root account is locked'. The fix is from the live "
             "USB: mount the system volume and correct the line (docs/STORAGE.md).",
             "This step never formats, partitions or resizes.",
-            "The UUID is read by Petra Setup and written out in full. Building the line with "
+            "The UUID is read by Phosphor Petra Installer and written out in full. Building the line with "
             "`$(blkid ...)` writes an empty UUID if blkid prints nothing.",
             "`findmnt A B` does not check two mounts: it looks for device A mounted at B, "
             "and prints nothing. Check one path at a time, or use `mountpoint <path>`.",
@@ -371,7 +371,7 @@ STEPS = (
             "with nothing running, checks the copy file by file, asks you to type MOVE, "
             "then removes /home, grows /, makes a new /home with the rest and copies "
             "everything back.",
-        license="petra-home-move (GPL-3.0-or-later, part of Petra Setup); rsync, lvm2, "
+        license="petra-home-move (GPL-3.0-or-later, part of Phosphor Petra Installer); rsync, lvm2, "
                 "xfsprogs, already installed",
         check="grep -q '^finished=' /etc/petra-home-move.conf 2>/dev/null",
         params=(

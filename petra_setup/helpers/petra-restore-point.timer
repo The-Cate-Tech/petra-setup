@@ -1,5 +1,5 @@
 [Unit]
-Description=Take a Petra Setup restore point every day
+Description=Take a Phosphor Petra Installer restore point every day
 
 [Timer]
 OnCalendar=daily

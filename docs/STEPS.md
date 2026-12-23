@@ -2,7 +2,7 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Petra Setup 0.3.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Phosphor Petra Installer 0.3.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 
@@ -48,7 +48,7 @@ A driver is built against the kernel that is running. If a newer kernel arrives 
 sudo dnf upgrade --refresh -y
 ```
 
-- If this installs a new kernel, Petra Setup holds the driver steps until you restart, and says so.
+- If this installs a new kernel, Phosphor Petra Installer holds the driver steps until you restart, and says so.
 - After any later kernel update, run `sudo dkms status` before restarting: every module should say `installed` for the new kernel.
 - Rocky 10.2 shipped tmux 3.3a-13, where `tmux capture-pane -p` kills the tmux server and every session in it (RHEL-80294). This update fixes it.
 
@@ -101,7 +101,7 @@ EPEL (Extra Packages for Enterprise Linux) is maintained by Fedora volunteers an
 # provides `dnf config-manager`.
 sudo dnf install -y epel-release dnf-plugins-core
 # Check the signing key the release package installed against the fingerprint recorded
-# in Petra Setup.
+# in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10
 got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
 want="7D8D15CBFC4E62688591FB2633D98517E37ED158"
@@ -109,10 +109,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 # Turn CRB on.
 sudo dnf config-manager --set-enabled crb
 ```
@@ -146,7 +146,7 @@ Needs first: EPEL and CRB.
 # RPM Fusion's release package, from Rocky's own extras repository.
 sudo dnf install -y rpmfusion-free-release
 # Check the signing key the release package installed against the fingerprint recorded
-# in Petra Setup.
+# in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10
 got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
 want="5FC4AE73FC2B08B9DFE7EB990C8489D8DB85DDD7"
@@ -154,10 +154,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 ```
 
 Counts as done when this succeeds:
@@ -182,7 +182,7 @@ sudo dnf remove rpmfusion-free-release
 
 `rpmfusion-nonfree` · RPM Fusion nonfree: each package under its own, non-free, terms · in Add-ons
 
-Some software may be shared but not changed or studied. RPM Fusion keeps it apart from the free repository so you choose it knowingly. Rocky does not carry this release package, so Petra Setup fetches it from RPM Fusion and checks its signature against the key recorded here before installing it.
+Some software may be shared but not changed or studied. RPM Fusion keeps it apart from the free repository so you choose it knowingly. Rocky does not carry this release package, so Phosphor Petra Installer fetches it from RPM Fusion and checks its signature against the key recorded here before installing it.
 
 Needs first: RPM Fusion free.
 
@@ -193,8 +193,8 @@ command -v cpio >/dev/null || sudo dnf install -y cpio
 curl -fsSL -o "$PETRA_WORK/nonfree.rpm" https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-10.noarch.rpm
 mkdir -p "$PETRA_WORK/nonfree" && cd "$PETRA_WORK/nonfree"
 rpm2cpio ../nonfree.rpm | cpio -idm --quiet ./etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
-# Compare the key inside the package with the fingerprint recorded in Petra Setup, and
-# trust it only if it matches.
+# Compare the key inside the package with the fingerprint recorded in Phosphor Petra
+# Installer, and trust it only if it matches.
 key="$PETRA_WORK"/nonfree/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
 got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
 want="06DEE60AC32C1F081BD547DBF447105D1BC7B804"
@@ -202,10 +202,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Verify the package's signature with that key, and only then install it.
 rpm -K "$PETRA_WORK/nonfree.rpm" | grep -c "digests signatures OK" >/dev/null || { echo "The signature does not verify. Stopping."; exit 1; }
@@ -269,7 +269,7 @@ ELRepo builds kernel drivers (kmod packages) for Enterprise Linux, each one sign
 # ELRepo's release package, from Rocky's own extras repository.
 sudo dnf install -y elrepo-release
 # Check the signing key the release package installed against the fingerprint recorded
-# in Petra Setup.
+# in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-v2-elrepo.org
 got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
 want="B8A755874DA240C9DAC4E71551600989EAA31D4A"
@@ -277,10 +277,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 ```
 
 Counts as done when this succeeds:
@@ -290,7 +290,7 @@ rpm -q elrepo-release >/dev/null 2>&1
 ```
 
 - Only ELRepo's main repository is turned on. Its kernel repository (newer mainline kernels) stays off: those kernels have no NVIDIA packages, no Rocky support, and are not what this tool sets up.
-- ELRepo also builds a Secure Boot-signed NVIDIA driver (kmod-nvidia). Petra Setup uses NVIDIA's own repository instead; see docs/DECISIONS.md.
+- ELRepo also builds a Secure Boot-signed NVIDIA driver (kmod-nvidia). Phosphor Petra Installer uses NVIDIA's own repository instead; see docs/DECISIONS.md.
 
 What this changes for later:
 
@@ -306,7 +306,7 @@ sudo dnf remove elrepo-release
 
 `flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons · **Fedora too**
 
-Flatpak apps installed system-wide live on /, which the installer makes small. Installed for your user they live in /home. Petra Setup uses the user scope for every Flatpak, so there is exactly one place to look.
+Flatpak apps installed system-wide live on /, which the installer makes small. Installed for your user they live in /home. Phosphor Petra Installer uses the user scope for every Flatpak, so there is exactly one place to look.
 
 ```bash
 # Install Flatpak if it is missing (Rocky and Fedora Workstation have it).
@@ -437,7 +437,7 @@ findmnt -n @{mountpoint} >/dev/null 2>&1
 
 - A wrong line in /etc/fstab without `nofail` stops the boot at 'Cannot open access to console, the root account is locked'. The fix is from the live USB: mount the system volume and correct the line (docs/STORAGE.md).
 - This step never formats, partitions or resizes.
-- The UUID is read by Petra Setup and written out in full. Building the line with `$(blkid ...)` writes an empty UUID if blkid prints nothing.
+- The UUID is read by Phosphor Petra Installer and written out in full. Building the line with `$(blkid ...)` writes an empty UUID if blkid prints nothing.
 - `findmnt A B` does not check two mounts: it looks for device A mounted at B, and prints nothing. Check one path at a time, or use `mountpoint <path>`.
 
 What this changes for later:
@@ -594,7 +594,7 @@ What this changes for later:
 
 ### Take room from /home for /
 
-`home-to-root` · petra-home-move (GPL-3.0-or-later, part of Petra Setup); rsync, lvm2, xfsprogs, already installed
+`home-to-root` · petra-home-move (GPL-3.0-or-later, part of Phosphor Petra Installer); rsync, lvm2, xfsprogs, already installed
 
 The installer's automatic layout gives / 70 GiB and everything else to /home, and once drivers, kernels and system apps fill /, there is nowhere to grow. XFS cannot shrink, so /home has to be removed and made again, smaller, and that cannot happen while you are logged in. This step does the half that can happen now: it copies /home to another drive and leaves a plan and a script beside the copy. The other half runs from the Rocky live USB: it copies again with nothing running, checks the copy file by file, asks you to type MOVE, then removes /home, grows /, makes a new /home with the rest and copies everything back.
 
@@ -632,9 +632,9 @@ A daily copy of the system on another drive, to go back to if something breaks.
 
 ### Restore points
 
-`restore-points` · petra-restore-point (GPL-3.0-or-later, part of Petra Setup); rsync (GPL-3.0-or-later), already installed
+`restore-points` · petra-restore-point (GPL-3.0-or-later, part of Phosphor Petra Installer); rsync (GPL-3.0-or-later), already installed
 
-Timeshift is not available for Rocky 10, so Petra Setup carries its own: rsync copies the system to another drive every day, and every file that did not change is a hard link to the copy before, so a restore point costs only what changed. Single files come back from the 'Your restore points' page; a whole system comes back from the live USB with one command.
+Timeshift is not available for Rocky 10, so Phosphor Petra Installer carries its own: rsync copies the system to another drive every day, and every file that did not change is a hard link to the copy before, so a restore point costs only what changed. Single files come back from the 'Your restore points' page; a whole system comes back from the live USB with one command.
 
 You are asked for: Keep them on (A mounted drive that is not the system drive, with XFS, ext4 or Btrfs. They live in a root-only folder there.), How many to keep (The newest automatic ones are kept; older ones are removed. Ones you take by hand stay until you remove them.), Include
 
@@ -683,7 +683,7 @@ The restore points themselves stay on the drive until you delete them.
 
 `restore-point-now` · petra-restore-point (GPL-3.0-or-later)
 
-The daily one may be most of a day old. Petra Setup takes one before every run once restore points are set up; this is the same thing on demand.
+The daily one may be most of a day old. Phosphor Petra Installer takes one before every run once restore points are set up; this is the same thing on demand.
 
 Needs first: Restore points.
 
@@ -733,7 +733,7 @@ Needs first: EPEL and CRB, What drivers need to build.
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub
@@ -743,10 +743,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write NVIDIA's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/cuda-rhel10.repo >/dev/null <<'REPO'
@@ -780,7 +780,7 @@ rpm -q nvidia-open >/dev/null 2>&1
 What this changes for later:
 
 - Every kernel update rebuilds the driver (DKMS). If a rebuild ever fails, the next start falls back to a basic display; the step's notes say how to fix it.
-- From now on NVIDIA can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on NVIDIA can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 - Switching to the ELRepo route later means removing this one first.
 
 To undo:
@@ -808,7 +808,7 @@ Needs first: ELRepo.
 sudo dnf install -y kmod-nvidia-open nvidia-x11-drv
 # Check ELRepo's Secure Boot certificate against the SHA-256 recorded in Petra Setup.
 echo "8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89  /etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der" | sha256sum -c --quiet \
-  || { echo "ELRepo's Secure Boot certificate is NOT the one Petra Setup recorded. Stopping."; exit 1; }
+  || { echo "ELRepo's Secure Boot certificate is NOT the one Phosphor Petra Installer recorded. Stopping."; exit 1; }
 # If Secure Boot is on, ask the firmware to trust ELRepo's signing key at the next
 # restart, with a one-time code printed here. Otherwise nothing.
 der=/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der
@@ -1537,7 +1537,7 @@ LibreWolf publishes an RPM repository, so it updates with `dnf upgrade` like eve
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://repo.librewolf.net/pubkey.gpg
@@ -1547,10 +1547,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write LibreWolf's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/librewolf.repo >/dev/null <<'REPO'
@@ -1582,7 +1582,7 @@ rpm -q librewolf >/dev/null 2>&1
 
 What this changes for later:
 
-- From now on LibreWolf can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on LibreWolf can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -1599,7 +1599,7 @@ Brave publishes an RPM repository that Rocky is listed for, so it updates with t
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://brave-browser-rpm-release.s3.brave.com/brave-core.asc
@@ -1609,10 +1609,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Brave's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/brave-browser.repo >/dev/null <<'REPO'
@@ -1638,7 +1638,7 @@ rpm -q brave-browser >/dev/null 2>&1
 
 What this changes for later:
 
-- From now on Brave can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Brave can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -1657,7 +1657,7 @@ Terms: <https://www.google.com/chrome/terms/>
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://dl.google.com/linux/linux_signing_key.pub
@@ -1667,10 +1667,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Google Chrome's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/google-chrome.repo >/dev/null <<'REPO'
@@ -1696,7 +1696,7 @@ rpm -q google-chrome-stable >/dev/null 2>&1
 
 What this changes for later:
 
-- From now on Google can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Google can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 - Chrome's package also rewrites its repository file when it updates.
 
 To undo:
@@ -1756,7 +1756,7 @@ Terms: <https://code.visualstudio.com/license>
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://packages.microsoft.com/keys/microsoft.asc
@@ -1766,10 +1766,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Visual Studio Code's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/vscode.repo >/dev/null <<'REPO'
@@ -1797,7 +1797,7 @@ rpm -q code >/dev/null 2>&1
 
 What this changes for later:
 
-- From now on Microsoft can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Microsoft can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -1819,7 +1819,7 @@ if rpm -q podman-docker >/dev/null 2>&1; then
   sudo dnf remove -y podman-docker
 fi
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://download.docker.com/linux/rhel/gpg
@@ -1829,10 +1829,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Docker's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/docker-ce.repo >/dev/null <<'REPO'
@@ -1866,7 +1866,7 @@ if rpm -q podman-docker >/dev/null 2>&1; then
   sudo dnf remove -y podman-docker
 fi
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://download.docker.com/linux/fedora/gpg
@@ -1876,10 +1876,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Docker's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/docker-ce.repo >/dev/null <<'REPO'
@@ -1898,7 +1898,7 @@ sudo systemctl enable --now docker
 sudo docker run --rm hello-world
 ```
 
-- Petra Setup does not add you to the `docker` group: membership is the same as having root, without a password. Use `sudo docker`, or Docker's rootless mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/rootless/).
+- Phosphor Petra Installer does not add you to the `docker` group: membership is the same as having root, without a password. Use `sudo docker`, or Docker's rootless mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/rootless/).
 - If dnf reports a conflict with `runc`, something installed needs runc, which containerd.io replaces. Remove that first, or use Podman.
 - Docker adds its own firewalld zone and rules for published ports.
 
@@ -1906,7 +1906,7 @@ What this changes for later:
 
 - Ports a container publishes (`-p 8080:80`) are opened by Docker itself, past firewalld's rules for your network: to keep one private, publish it as `-p 127.0.0.1:8080:80`.
 - podman-docker (Podman's `docker` command) is removed; Podman stays.
-- From now on Docker can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Docker can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -1954,7 +1954,7 @@ Terms: <https://www.anthropic.com/legal/consumer-terms>
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://downloads.claude.ai/keys/claude-code.asc
@@ -1964,10 +1964,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Claude Code's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/claude-code.repo >/dev/null <<'REPO'
@@ -1996,7 +1996,7 @@ rpm -q claude-code >/dev/null 2>&1
 
 What this changes for later:
 
-- From now on Anthropic can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Anthropic can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -2017,7 +2017,7 @@ Tailscale builds a private WireGuard network between your own devices. A media s
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://pkgs.tailscale.com/stable/rhel/10/repo.gpg
@@ -2027,10 +2027,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Tailscale's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/tailscale.repo >/dev/null <<'REPO'
@@ -2062,7 +2062,7 @@ On Fedora, instead:
 
 ```bash
 # Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Petra Setup, then trust it.
+# fingerprint recorded in Phosphor Petra Installer, then trust it.
 key=$(mktemp)
 trap 'rm -f "$key"' EXIT
 curl -fsSL -o "$key" https://pkgs.tailscale.com/stable/fedora/repo.gpg
@@ -2072,10 +2072,10 @@ if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; f
 for f in $got; do
   case " $want " in
     *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Petra Setup recorded. Stopping: see this step's notes."; exit 1 ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
   esac
 done
-echo "Every signing key matches a fingerprint recorded in Petra Setup."
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
 sudo rpm --import "$key"
 # Write Tailscale's repository file, with signature checking on.
 sudo tee /etc/yum.repos.d/tailscale.repo >/dev/null <<'REPO'
@@ -2105,7 +2105,7 @@ What this changes for later:
 
 - This computer stays on your tailnet, with tailscaled started at every boot.
 - Its sign-in expires after 180 days unless you turn off key expiry for it in Tailscale's admin console; then it drops off the tailnet until you run `sudo tailscale up` again.
-- From now on Tailscale can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Petra Setup.
+- From now on Tailscale can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
@@ -2261,7 +2261,7 @@ rpm -q steam-devices >/dev/null 2>&1
 
 - The rules grant `uaccess`: the person at the keyboard, and nobody else, may open the listed controllers. They add no group and open nothing wider.
 - Unplug and replug the controller, then restart Steam.
-- Petra Setup 0.1 copied these rules from Valve's git by hand. EPEL now carries them, at the same commit; remove the old copies with `sudo rm /etc/udev/rules.d/60-steam-*.rules` if you have them.
+- Phosphor Petra Installer 0.1 copied these rules from Valve's git by hand. EPEL now carries them, at the same commit; remove the old copies with `sudo rm /etc/udev/rules.d/60-steam-*.rules` if you have them.
 
 To undo:
 
@@ -2337,7 +2337,7 @@ dkms status -m hid-xpadneo -k "$(uname -r)" 2>/dev/null | grep -c ": installed" 
 
 What this changes for later:
 
-- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
+- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Phosphor Petra Installer. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
 
 To undo:
 
@@ -2431,7 +2431,7 @@ dkms status -m xpad -k "$(uname -r)" 2>/dev/null | grep -c ": installed" >/dev/n
 
 What this changes for later:
 
-- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
+- Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read and built; a much newer kernel may need a newer commit, which comes with an update to Phosphor Petra Installer. With Secure Boot on, the firmware trusts DKMS's own signing key from now on.
 
 To undo:
 
@@ -2656,7 +2656,7 @@ You are asked for: Home network (Addresses allowed to connect.)
 
 ```bash
 # Allow TCP 8096 from that network, permanently.
-sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8096" protocol="tcp" accept'
+sudo firewall-cmd --permanent --add-rich-rule=<rule>
 # Apply it and show the rules now in force.
 sudo firewall-cmd --reload && sudo firewall-cmd --list-rich-rules
 ```

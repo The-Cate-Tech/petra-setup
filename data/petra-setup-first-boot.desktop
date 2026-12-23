@@ -1,8 +1,8 @@
-# Put this file in /etc/xdg/autostart to open Petra Setup once, at a person's first login.
+# Put this file in /etc/xdg/autostart to open Phosphor Petra Installer once, at a person's first login.
 # It does nothing after the window has been closed once (docs/FIRST-LOGIN.md).
 [Desktop Entry]
 Type=Application
-Name=Petra Setup (first login)
+Name=Phosphor Petra Installer (first login)
 Exec=petra-setup --first-boot
 Icon=petra-setup
 Terminal=false

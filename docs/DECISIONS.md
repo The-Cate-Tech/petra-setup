@@ -622,6 +622,12 @@ mode needs only Python's standard library.
 **D-77. Reproducible tarballs.** Fixed owner, order and times, so the same source always
 gives the same tarball; `SHA256SUMS` beside every release.
 
+**D-86. The name starts with "Phosphor".** Dennis, 2026-12-23: every app in the suite does, so
+one search finds all of them. Shown name: Phosphor Petra Installer, which he may shorten to
+"Phosphor Installer" later. Unchanged: the command `petra-setup`, the repository, the file
+names, saved settings. Older entries here and in the changelog say "Petra Setup". An RPM, once
+there is one, is called `phosphor-petra-installer`.
+
 ## Scope
 
 **D-78. Rocky Linux 10.x now; Fedora-based systems later, in part.** The program runs

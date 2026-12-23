@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Petra Setup's look: Phosphor's MODERN look, token for token.
+"""Phosphor Petra Installer's look: Phosphor's MODERN look, token for token.
 
 The colours below are copied from `_MODERN` in Phosphor 0.12.4 (phosphor/ui/theme.py),
 with the same names, so the two programs sit side by side as one family. Change a colour

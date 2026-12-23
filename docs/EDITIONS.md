@@ -2,7 +2,7 @@
 
 Petra Setup is built twice from the same source.
 
-| | **Petra Setup** (`full`) | **Petra Setup: Add-ons** (`addons`) |
+| | **Phosphor Petra Installer** (`full`) | **Phosphor Petra Installer: Add-ons** (`addons`) |
 |---|---|---|
 | Who it is for | Anyone setting up Rocky Linux 10 as a desktop | Anyone who wants exactly the parts that go beyond free software, kept apart |
 | Steps | Every step | The 13 steps that need terms accepted, and what they need first (22 in all) |

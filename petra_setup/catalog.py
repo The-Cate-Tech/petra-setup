@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Every step Petra Setup knows, in the order they run, and how they are grouped.
+"""Every step Phosphor Petra Installer knows, in the order they run, and how they are grouped.
 
 The steps themselves live in petra_setup/steps/, one module per group; what a step is
 made of, and the rules for writing one, are in stepkit.py. The window, the CLI, the
@@ -58,10 +58,10 @@ FEDORA_TOO = {
 # place so the list of lasting effects can be read and checked as a whole. Each line says
 # what stays changed and, where it matters, what to do about it.
 _VENDOR = ("From now on {who} can deliver updates to this computer through `dnf upgrade`, "
-           "checked against the signing key recorded in Petra Setup.")
+           "checked against the signing key recorded in Phosphor Petra Installer.")
 _DKMS = ("Every kernel update rebuilds it (DKMS). It is pinned to a commit that was read "
          "and built; a much newer kernel may need a newer commit, which comes with an "
-         "update to Petra Setup. With Secure Boot on, the firmware trusts DKMS's own "
+         "update to Phosphor Petra Installer. With Secure Boot on, the firmware trusts DKMS's own "
          "signing key from now on.")
 AFTERWARDS: dict[str, tuple[str, ...]] = {
     "hostname": ("Other devices that know this computer by its old name (file shares, SSH, "

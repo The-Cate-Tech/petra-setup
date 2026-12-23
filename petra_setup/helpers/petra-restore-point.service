@@ -1,5 +1,5 @@
 [Unit]
-Description=Take a Petra Setup restore point
+Description=Take a Phosphor Petra Installer restore point
 After=local-fs.target
 
 [Service]

@@ -63,7 +63,7 @@ STEPS = (
                 "full video driver, firmware.",
         why="Some software may be shared but not changed or studied. RPM Fusion keeps it "
             "apart from the free repository so you choose it knowingly. Rocky does not "
-            "carry this release package, so Petra Setup fetches it from RPM Fusion and "
+            "carry this release package, so Phosphor Petra Installer fetches it from RPM Fusion and "
             "checks its signature against the key recorded here before installing it.",
         license="RPM Fusion nonfree: each package under its own, non-free, terms",
         check="rpm -q rpmfusion-nonfree-release >/dev/null 2>&1",
@@ -122,14 +122,14 @@ STEPS = (
                "(newer mainline kernels) stays off: those kernels have no NVIDIA "
                "packages, no Rocky support, and are not what this tool sets up.",
                "ELRepo also builds a Secure Boot-signed NVIDIA driver (kmod-nvidia). "
-               "Petra Setup uses NVIDIA's own repository instead; see docs/DECISIONS.md."),
+               "Phosphor Petra Installer uses NVIDIA's own repository instead; see docs/DECISIONS.md."),
         undo=("sudo dnf remove elrepo-release",),
     ),
     Step(
         id="flathub", group="sources", title="Flathub, for your user",
         summary="Make Flathub's app catalogue available. This installs no apps.",
         why="Flatpak apps installed system-wide live on /, which the installer makes "
-            "small. Installed for your user they live in /home. Petra Setup uses the "
+            "small. Installed for your user they live in /home. Phosphor Petra Installer uses the "
             "user scope for every Flatpak, so there is exactly one place to look.",
         license="Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free "
                 "and non-free apps",

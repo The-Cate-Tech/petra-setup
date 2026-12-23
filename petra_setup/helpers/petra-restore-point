@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 #
 # petra-restore-point: restore points for Rocky Linux, the way Timeshift makes them in
-# rsync mode. Part of Petra Setup; docs/RESTORE-POINTS.md explains it in full.
+# rsync mode. Part of Phosphor Petra Installer; docs/RESTORE-POINTS.md explains it in full.
 #
 #   petra-restore-point configure DEST KEEP system|all   check DEST, write the settings
 #   petra-restore-point create [--auto] [COMMENT]          take one now
@@ -51,7 +51,7 @@ HOME_EXCLUDES=(
 )
 
 load_conf() {
-    [ -r "$CONF" ] || die "restore points are not set up: run Petra Setup's 'Restore points' step."
+    [ -r "$CONF" ] || die "restore points are not set up: run Phosphor Petra Installer's 'Restore points' step."
     # shellcheck source=/dev/null
     . "$CONF"
     : "${DEST:?}" "${KEEP:?}" "${INCLUDE:?}"
@@ -117,13 +117,13 @@ cmd_configure() {
     rm -rf "$probe"
     mkdir -p "$DEST/petra-restore-points"
     chmod 700 "$DEST/petra-restore-points"
-    { echo "# Written by Petra Setup. Change it by running the 'Restore points' step again."
+    { echo "# Written by Phosphor Petra Installer. Change it by running the 'Restore points' step again."
       printf 'DEST=%q\nKEEP=%q\nINCLUDE=%q\n' "$dest" "$keep" "$include"; } > "$CONF"
     chmod 644 "$CONF"
     # a copy of this script beside the restore points, for the live USB
     install -m 755 "$ME" "$DEST/petra-restore-points/petra-restore-point"
     cat > "$DEST/petra-restore-points/README.txt" <<'TEXT'
-Restore points made by Petra Setup (petra-restore-point). One folder per computer,
+Restore points made by Phosphor Petra Installer (petra-restore-point). One folder per computer,
 named after its /etc/machine-id; inside, one folder per restore point.
 
 To put a whole system back, start the computer from the Rocky Linux live USB and

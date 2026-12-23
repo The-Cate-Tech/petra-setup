@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 #
 # petra-home-move: give / more room by taking it from /home, when the volume group has
-# no free space left. Part of Petra Setup; docs/STORAGE.md explains it in full.
+# no free space left. Part of Phosphor Petra Installer; docs/STORAGE.md explains it in full.
 #
 #   petra-home-move plan DEST SIZE      show what would happen; change nothing
 #   petra-home-move prepare DEST SIZE   on the running system: copy /home to the drive
@@ -133,7 +133,7 @@ cmd_prepare() {
     } > "$WORK/plan"
     install -m 755 "$ME" "$WORK/petra-home-move"
     cat > "$WORK/README.txt" <<TEXT
-A copy of /home made by Petra Setup (petra-home-move), to give / more room.
+A copy of /home made by Phosphor Petra Installer (petra-home-move), to give / more room.
 
 Start the computer from the Rocky Linux live USB, open this drive in Files, then in a
 terminal:

@@ -26,7 +26,7 @@ STEPS = (
         license="Rocky Linux packages, each under its own free licence",
         commands=(Cmd("sudo dnf upgrade --refresh -y", "Refresh the package lists and "
                       "install every pending update."),),
-        notes=("If this installs a new kernel, Petra Setup holds the driver steps until "
+        notes=("If this installs a new kernel, Phosphor Petra Installer holds the driver steps until "
                "you restart, and says so.",
                "After any later kernel update, run `sudo dkms status` before restarting: "
                "every module should say `installed` for the new kernel.",
