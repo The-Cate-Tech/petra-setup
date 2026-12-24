@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4.0 — 2026-12-24
+## 0.4.1 — 2026-12-24
+
+- **A new icon** in the Phosphor suite's style: a black cog with PETRA across it in green.
+- **The RPM is the only package.** The AppImage, the tarball and the separate Add-ons download
+  are gone: only the RPM updates with the system, and their menu entries hid it.
+
+## 0.4.0 — 2026-12-23
 
 Now an RPM, for GNOME Software and `dnf`, and tested on a real Rocky Linux 10.3 install.
 
@@ -8,10 +14,8 @@ Now an RPM, for GNOME Software and `dnf`, and tested on a real Rocky Linux 10.3 
 - The program is called **Phosphor Petra Installer** (it was Petra Setup). Searching for
   "phosphor" finds it next to the other Phosphor apps. The command is still `petra-setup`, and
   settings, profiles and file names stay.
-- **An RPM**, and only an RPM. It needs nothing outside BaseOS and AppStream, installs from the
-  Phosphor repository with GNOME Software or `dnf`, and updates with the system. The AppImage,
-  the tarball and the separate Add-ons download are gone.
-- **A new icon** in the Phosphor suite's style: a black cog with PETRA across it in green.
+- **An RPM** that needs nothing outside BaseOS and AppStream. It installs from the Phosphor
+  repository with GNOME Software or `dnf`, and updates with the system.
 - **Check everything** (first page, or `petra-setup verify`): checks every finished step again,
   then failed services, `/etc/fstab`, drivers for the newest kernel, free space, SELinux and the
   firewall. It changes nothing.

@@ -2,7 +2,7 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Phosphor Petra Installer 0.4.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Phosphor Petra Installer 0.4.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 

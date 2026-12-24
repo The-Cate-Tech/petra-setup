@@ -109,7 +109,7 @@ sudo dnf install phosphor-petra-installer
 ```
 
 If neither finds it yet, the newest version is still waiting to be signed; the same RPM is in this
-project's `rpm-0.4.0` branch.
+project's newest `rpm-` branch.
 
 It updates with the rest of the system. The first time, dnf shows the repository's signing key;
 answer `y` if the fingerprint is `C3D7 92DC E6E6 6F95 487A 5D27 BC3F 4AFE A53D 7305`.

@@ -2,7 +2,7 @@
 
 Petra Setup runs commands as root, and some of its steps erase drives. You should know
 exactly how much of it has been proven, so here it is without rounding up. Status as of
-0.4.0, 2026-12-23.
+0.4.1, 2026-12-24. 0.4.1 changes only the icon and the packaging of 0.4.0.
 
 ## 1. Automated, on every change
 

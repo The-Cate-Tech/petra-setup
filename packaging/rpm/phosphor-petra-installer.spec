@@ -17,7 +17,7 @@
 %global appid io.github.the_cate_tech.PetraSetup
 
 Name:           phosphor-petra-installer
-Version:        0.4.0
+Version:        0.4.1
 Release:        1%{?dist}
 Summary:        Set up a new Rocky Linux or RHEL 10 desktop, each step shown first
 # The program is GPL-3.0-or-later. The rest are the bundled Qt parts; every text is in the package.
@@ -125,5 +125,9 @@ python3 -I -c 'import sys; sys.path.insert(0, "%{buildroot}%{_libdir}/%{name}");
 %{_datadir}/icons/hicolor/*/apps/petra-setup.*
 
 %changelog
-* Thu Dec 24 2026 Dennis Godowsky - 0.4.0-1
+* Thu Dec 24 2026 Dennis Godowsky - 0.4.1-1
+- New icon: a black cog with PETRA in green
+- The RPM is the only package
+
+* Wed Dec 23 2026 Dennis Godowsky - 0.4.0-1
 - First RPM: in GNOME Software through the Phosphor repository
