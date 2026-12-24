@@ -15,32 +15,25 @@ here because the licence consequences are different.
 
 The text mode imports nothing outside Python's standard library.
 
-## 2. What the packages bundle
+## 2. What the RPM bundles
 
-The tarball bundles nothing: `install.sh` fetches PySide6 from PyPI onto your machine.
-The RPM and the Flatpak carry the last two Qt rows below and use the system's own Python; the
-AppImage carries all of it. Everything is unmodified:
+Qt, unmodified. Python is the system's own.
 
 | Bundled | Licence | Source |
 |---|---|---|
-| CPython 3.12 (python-build-standalone build) | PSF-2.0; the build also carries OpenSSL (Apache-2.0), SQLite (public domain), zlib, libffi (MIT), bzip2, xz, ncurses, readline (GPL-3.0) and others, each under its own licence | <https://www.python.org/downloads/source/>, <https://github.com/astral-sh/python-build-standalone> |
 | PySide6-Essentials, shiboken6 | LGPL-3.0-only | <https://code.qt.io/cgit/pyside/pyside-setup.git/> |
 | Qt 6 libraries inside PySide6 | LGPL-3.0-only | <https://download.qt.io/official_releases/qt/> |
-| pip, and whatever pip installed with it | MIT | <https://github.com/pypa/pip> |
 
-The RPM and the Flatpak hold Qt and PySide6 6.12.1, pinned by hash in
-`packaging/bundle-requirements.txt`, with the notices of every third-party part inside Qt
-(`licenses/qt/`) and a list of where each source is (`SOURCES.txt`).
+Both are version 6.12.1, pinned by hash in `packaging/bundle-requirements.txt`, with the notices
+of every third-party part inside Qt (`licenses/qt/`) and a list of where each source is
+(`SOURCES.txt`).
 
-The exact versions in a given AppImage are listed inside it, in
-`usr/share/doc/petra-setup/BUNDLED.txt` (`./Petra-Setup-….AppImage --appimage-extract`
-unpacks it).
+The letters in the icon are shapes taken from Inter ExtraBold (OFL-1.1, The Inter Project
+Authors); the font itself is not included.
 
 **LGPL notice.** Qt and PySide6 are used as separate shared libraries and are not
-modified. You may replace them: unpack the AppImage, swap the files under
-`usr/python/lib/python3.12/site-packages/PySide6`, and run `AppRun`; with the RPM, swap them in
-`/usr/lib64/phosphor-petra-installer/PySide6`; or use the tarball,
-which uses whatever PySide6 you install. The LGPL-3.0 and GPL-3.0 texts are in
+modified. You may replace them: swap them in
+`/usr/lib64/phosphor-petra-installer/PySide6`. The LGPL-3.0 and GPL-3.0 texts are in
 [LICENSE](LICENSE) (GPL) and at <https://www.gnu.org/licenses/lgpl-3.0.html>.
 
 The build script removes Qt modules a widgets-only program never loads (Quick, QML, PDF,

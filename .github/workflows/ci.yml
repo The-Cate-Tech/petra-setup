@@ -21,7 +21,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
       - name: Shell scripts
         run: |
-          shellcheck install.sh petra-setup scripts/*.sh packaging/flatpak/launcher.in
+          shellcheck petra-setup scripts/*.sh
           shellcheck -S warning tests/rocky/*.sh tests/rocky/fake-udevadm
           shellcheck -S warning petra_setup/helpers/petra-disk \
             petra_setup/helpers/petra-restore-point petra_setup/helpers/claude-desktop.sh \
@@ -72,7 +72,7 @@ jobs:
         with:
           repository: The-Cate-Tech/phosphor-packages
           path: phosphor-packages
-      - run: bash scripts/build-release.sh tarballs
+      - run: bash scripts/build-release.sh source
       - name: Build, install and audit the RPM on Rocky Linux 10
         run: |
           docker run --rm -v "$PWD":/src rockylinux/rockylinux:10 bash -c '

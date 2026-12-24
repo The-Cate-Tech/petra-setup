@@ -78,14 +78,11 @@ right to submit them.
 1. Set the version in `petra_setup/__init__.py` and `pyproject.toml`, and write its
    section at the top of `CHANGELOG.md` (`## X.Y.Z (date)`).
 2. Regenerate `docs/STEPS.md` and run the tests, including the Rocky container tests.
-3. On Rocky Linux 10: `scripts/build-release.sh` builds the tarballs, the RPM, the AppImages,
-   the Flatpak and `SHA256SUMS` into `dist/`. Each can be built alone; the top of the script
-   lists them.
+3. On Rocky Linux 10: `scripts/build-release.sh` builds the RPM and `SHA256SUMS` into `dist/`.
 4. `phosphor-packages audit dist/phosphor-petra-installer-*.rpm` must find nothing to fix. The
    list it checks is STANDARDS.md in
    [phosphor-packages](https://github.com/The-Cate-Tech/phosphor-packages).
-5. Pushing a `vX.Y.Z` tag makes an empty draft on GitHub. The files are uploaded to it from the
-   computer that built and tested them. GitHub builds none of them.
-6. `phosphor-packages add petra-setup` signs the RPM and puts it in the Phosphor repository.
+5. Push the RPM and `SHA256SUMS`, and nothing else, as a branch called `rpm-X.Y.Z`.
+6. `phosphor-packages add petra-setup` takes it from there, signs it and puts it in the Phosphor repository.
    A version is not released until `sudo dnf install phosphor-petra-installer` works on a clean
    Rocky Linux 10.

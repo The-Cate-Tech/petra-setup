@@ -125,5 +125,5 @@ python3 -I -c 'import sys; sys.path.insert(0, "%{buildroot}%{_libdir}/%{name}");
 %{_datadir}/icons/hicolor/*/apps/petra-setup.*
 
 %changelog
-* Wed Dec 23 2026 Dennis Godowsky - 0.4.0-1
+* Thu Dec 24 2026 Dennis Godowsky - 0.4.0-1
 - First RPM: in GNOME Software through the Phosphor repository

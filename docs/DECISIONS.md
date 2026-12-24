@@ -734,10 +734,7 @@ install the installer. Qt is pinned by hash, trimmed to what the window loads an
 Python is the system's 3.12, so its security fixes arrive with the system's. Everything the RPM
 requires is in BaseOS or AppStream. The menu entry and icon keep the name `petra-setup`.
 
-**D-94. A Flatpak that says it is not a sandbox.** Dennis asked for one. This program installs
-drivers and mounts drives, which nothing inside a sandbox can do, so its Flatpak starts the same
-files outside, with `flatpak-spawn --host`. The manifest, the README and the page here say so. The
-RPM is the better choice on every system this supports. It will not be sent to Flathub.
+**D-94. A Flatpak that says it is not a sandbox.** Built and tested, then dropped before release: D-98.
 
 **D-95. Android tools from Google, checked against Google's list.** No package exists for
 Enterprise Linux 10. The list gives a SHA-1, which shows the file is whole; what makes it
@@ -754,6 +751,16 @@ both want port 8096.
 **D-97. ROCm from EPEL, not from AMD.** The kernel already drives AMD cards, and EPEL 10 packages
 ROCm's libraries, so mixing an AMD card with an NVIDIA one needs no AMD repository and no
 out-of-tree AMD driver. Untested on a real card, and marked so in the step.
+
+**D-98. The RPM is the only package.** Dennis, 2026-12-24. The targets are Rocky and RHEL, where
+an RPM updates with the system and the others do not. Every other format was one more thing to
+build, test and explain, and an old AppImage's menu entry hides the RPM's. The code that knows
+such an entry stays, to clear it away.
+
+**D-99. The icon is a cog.** Black on the suite's tile, PETRA across it in phosphor green; at 24
+pixels and below the word drops out and the hub glows. One script draws every size
+(`packaging/icons/make_icons.py`). The letters are Inter's shapes (OFL-1.1), as paths. It replaces
+the floppy disk of 0.3.1.
 
 ## Open questions
 

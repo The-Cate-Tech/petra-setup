@@ -74,12 +74,8 @@ image leaves out the desktop libraries.
 held to the Phosphor store's standards with nothing to fix. In a rehearsal with a throwaway
 signing key, GNOME Software 47.5 on Rocky found it by searching "phosphor", and its window opened.
 
-**The Flatpak**: installed and started; the window opened from it (Ubuntu host,
-Wayland). On an X11 desktop it also needs the system's `libxcb-cursor`; GNOME on Rocky and RHEL
-10 is Wayland.
-
-**Debian 13 and Arch Linux**: the AppImage starts, says it is made for Rocky and RHEL, and runs
-nothing.
+**Debian 13 and Arch Linux**: the program starts, says it is made for Rocky and RHEL, and runs
+nothing (tried with a test AppImage, which is not released).
 
 ## 3. On Rocky Linux 10.3, in a container (0.3 and older)
 
@@ -200,7 +196,6 @@ AppImage off-screen with its bundled Qt and stays open.
   daily timer firing.
 - **The Claude app's window on a real desktop** (it installs and reports its version;
   sign-in, Cowork and the GNOME search provider were not tried).
-- **The Flatpak of this program**: see section 2.
 - **Steam, Heroic and the other Flatpaks** this release (unchanged from 0.1).
 - **AlmaLinux 10**, and anything but x86_64.
 

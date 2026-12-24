@@ -1,4 +1,4 @@
-<p align="center"><img src="data/petra-setup.svg" width="128" alt="Phosphor Petra Installer icon: a black floppy disk with a green CRT label reading P.I."></p>
+<p align="center"><img src="data/petra-setup.svg" width="128" alt="Phosphor Petra Installer icon: a black cog with PETRA across it in green"></p>
 
 # Phosphor Petra Installer
 
@@ -114,56 +114,13 @@ project's `rpm-0.4.0` branch.
 It updates with the rest of the system. The first time, dnf shows the repository's signing key;
 answer `y` if the fingerprint is `C3D7 92DC E6E6 6F95 487A 5D27 BC3F 4AFE A53D 7305`.
 
-If you used the AppImage or the tarball before, take that copy out first, or its menu entry
-hides the new one: `petra-setup app-menu remove` from the AppImage, or
-`./install.sh --uninstall` from the tarball.
+The RPM is the only package: it is the one that updates with your system. Versions up to 0.3.1
+were an AppImage and a tarball. If you have one, delete the AppImage file, or run
+`./install.sh --uninstall` in the tarball's folder. A menu entry the AppImage added is cleared
+away when the RPM's window first opens.
 
-**Other ways**, from the [Releases page](https://github.com/The-Cate-Tech/petra-setup/releases).
-Check a download against `SHA256SUMS` first. None of them updates itself.
-
-| File | For |
-|---|---|
-| RPM | the same package, without the repository |
-| AppImage | trying it without installing anything |
-| Flatpak | people who want everything as a Flatpak. **Its sandbox protects nothing**: a program that sets up the computer has to run outside it |
-| Tarball | reading the source, or text mode only |
-
-There are two editions as an AppImage and a tarball: the whole program, and **Add-ons**, only the
-steps whose software is not free software or is patent-encumbered
-([docs/EDITIONS.md](docs/EDITIONS.md)). The RPM and the Flatpak are the whole program.
-
-**AppImage**: one file, nothing to install. The newest one is always at the same link:
-
-```bash
-cd ~/Downloads
-curl -LO https://github.com/The-Cate-Tech/petra-setup/releases/latest/download/Petra-Setup-x86_64.AppImage
-curl -LO https://github.com/The-Cate-Tech/petra-setup/releases/latest/download/SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x Petra-Setup-x86_64.AppImage
-./Petra-Setup-x86_64.AppImage
-```
-
-Rocky 10 has no FUSE 2, which an AppImage needs to open by double-click. The first time,
-run it with `--appimage-extract-and-run`, or `sudo dnf install fuse-libs`; its own
-"AppImage support" step sets that up for good.
-
-**Its icon in the app menu and the dock**: on the first page press **Add to the app
-menu** (or run `./Petra-Setup-x86_64.AppImage app-menu`). That writes a menu entry and the
-icon, for your user only, under `~/.local/share`; **More → Remove Phosphor Petra Installer from the
-app menu** (or `app-menu remove`) takes them away. If you move the AppImage, start it
-once from the new place and the entry follows it. Gear Lever, if you use it, does the
-same job its own way.
-
-**Tarball**: installs for your user only, never system-wide.
-
-```bash
-tar xf petra-setup-VERSION.tar.gz && cd petra-setup-VERSION
-./install.sh              # window and text mode; fetches PySide6 from PyPI
-./install.sh --cli-only   # text mode only, nothing downloaded
-./install.sh --uninstall
-```
-
-**From source**: `python3 -m petra_setup` (Python 3.11+; PySide6 for the window).
+To look at it without installing anything, run it from the source; this shows every step and
+changes nothing: `PETRA_SETUP_DEMO=1 ./petra-setup list`
 
 ## Use it
 

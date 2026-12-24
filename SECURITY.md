@@ -63,7 +63,7 @@ The results are public under [Actions](https://github.com/The-Cate-Tech/petra-se
 
 - Source: the whole git history was searched for secrets and for the published markers of
   LeaderboardCoup, the fake AI agent skills campaign reported that week. None found.
-- Release files: the AppImage, and the RPM and .deb where there is one, were
+- Release files of 0.3.1 (AppImages and tarballs; from 0.4 on there is only the RPM) were
   compared with the published checksums, then unpacked and searched for the same markers.
   All matched, and none had markers.
 - Dependencies: no known vulnerabilities.

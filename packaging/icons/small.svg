@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Phosphor Petra Installer</title>
+  <!-- GPL-3.0-or-later, Cate-Tech. Made by packaging/icons/make_icons.py -->
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1e27"/><stop offset="1" stop-color="#0b0d10"/></linearGradient></defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#tile)"/>
+  <path d="M219.6 104.3 L222.5 44.6 L289.5 44.6 L292.4 104.3 L337.5 123.0 L381.8 82.9 L429.1 130.2 L389.0 174.5 L407.7 219.6 L467.4 222.5 L467.4 289.5 L407.7 292.4 L389.0 337.5 L429.1 381.8 L381.8 429.1 L337.5 389.0 L292.4 407.7 L289.5 467.4 L222.5 467.4 L219.6 407.7 L174.5 389.0 L130.2 429.1 L82.9 381.8 L123.0 337.5 L104.3 292.4 L44.6 289.5 L44.6 222.5 L104.3 219.6 L123.0 174.5 L82.9 130.2 L130.2 82.9 L174.5 123.0 Z" fill="#050608" stroke="#c9ced8" stroke-opacity="0.9" stroke-width="14" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="62" fill="#33ff8a"/>
+</svg>

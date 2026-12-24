@@ -1,13 +1,12 @@
 # The two editions
 
-The AppImage and the tarball are built twice from the same source. The RPM and the Flatpak are
-the whole program.
+From 0.4 on only the whole program is released, as an RPM. Add-ons is still in the source: it is
+the list of exactly the steps that go beyond free software.
 
 | | **Phosphor Petra Installer** (`full`) | **Phosphor Petra Installer: Add-ons** (`addons`) |
 |---|---|---|
 | Who it is for | Anyone setting up Rocky Linux 10 or RHEL 10 as a desktop | Anyone who wants exactly the parts that go beyond free software, kept apart |
 | Steps | Every step | The 15 steps that need terms accepted, and what they need first (24 in all) |
-| File names | `Petra-Setup-…`, `petra-setup-…` | `Petra-Setup-Add-ons-…`, `petra-setup-addons-…` |
 
 ## What is in Add-ons
 
@@ -74,9 +73,8 @@ the software it installs; each step downloads from the publisher. See
 
 ## How an edition is fixed
 
-`scripts/build-release.sh` writes one line, `BUILT = "full"` or `BUILT = "addons"`, into
-`petra_setup/edition.py` of each copy. A built copy ignores the environment, so a file
-named `…-Add-ons-…` always is that edition.
+`scripts/build-release.sh` writes `BUILT = "full"` into `petra_setup/edition.py` of the RPM's
+copy, and a built copy ignores the environment.
 
 In a source checkout `BUILT` is empty, and you can try the other edition:
 

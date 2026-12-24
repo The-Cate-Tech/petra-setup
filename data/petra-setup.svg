@@ -1,68 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <title>Phosphor Petra Installer</title>
-  <!-- A modern black 3.5" floppy disk with Phosphor's green CRT glass for a label and
-       "P.I." glowing on it. Letters are drawn as strokes, not text, so every renderer
-       draws the same thing and no font is needed. GPL-3.0-or-later, Cate-Tech. -->
-  <defs>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2a2a2c"/>
-      <stop offset="0.55" stop-color="#141415"/>
-      <stop offset="1" stop-color="#070708"/>
-    </linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
-      <stop offset="0.4" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="glass" cx="0.5" cy="0.42" r="0.75">
-      <stop offset="0" stop-color="#0e3320"/>
-      <stop offset="0.7" stop-color="#061910"/>
-      <stop offset="1" stop-color="#020604"/>
-    </radialGradient>
-    <linearGradient id="shutter" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4b4d52"/>
-      <stop offset="0.5" stop-color="#7b7e85"/>
-      <stop offset="1" stop-color="#45474c"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.4" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <clipPath id="screen"><rect x="24" y="14" width="80" height="58" rx="8"/></clipPath>
-  </defs>
-
-  <!-- the disk: black, rounded, one corner cut like the real thing -->
-  <path d="M18 8 H100 L120 28 V110 a10 10 0 0 1 -10 10 H18 a10 10 0 0 1 -10 -10 V18 a10 10 0 0 1 10 -10 Z"
-        fill="url(#body)" stroke="#000" stroke-width="3"/>
-  <path d="M18 8 H100 L120 28 V110 a10 10 0 0 1 -10 10 H18 a10 10 0 0 1 -10 -10 V18 a10 10 0 0 1 10 -10 Z"
-        fill="url(#sheen)"/>
-
-  <!-- the label is a CRT screen -->
-  <rect x="24" y="14" width="80" height="58" rx="8" fill="url(#glass)" stroke="#000" stroke-width="2.5"/>
-  <g clip-path="url(#screen)" stroke="#000" stroke-opacity="0.38" stroke-width="1">
-    <line x1="24" y1="20" x2="104" y2="20"/><line x1="24" y1="26" x2="104" y2="26"/>
-    <line x1="24" y1="32" x2="104" y2="32"/><line x1="24" y1="38" x2="104" y2="38"/>
-    <line x1="24" y1="44" x2="104" y2="44"/><line x1="24" y1="50" x2="104" y2="50"/>
-    <line x1="24" y1="56" x2="104" y2="56"/><line x1="24" y1="62" x2="104" y2="62"/>
-    <line x1="24" y1="68" x2="104" y2="68"/>
-  </g>
-
-  <!-- P.I. in phosphor green -->
-  <g filter="url(#glow)" fill="none" stroke="#33ff8a" stroke-width="6"
-     stroke-linecap="round" stroke-linejoin="round">
-    <path d="M38 60 V26 H50 a9 9 0 0 1 0 18 H38"/>
-    <path d="M78 26 V60"/>
-    <path d="M72 26 H84 M72 60 H84"/>
-  </g>
-  <g filter="url(#glow)" fill="#33ff8a">
-    <circle cx="64" cy="58" r="3.6"/>
-    <circle cx="95" cy="58" r="3.6"/>
-  </g>
-
-  <!-- metal shutter with its window, and the hub hole -->
-  <rect x="36" y="84" width="56" height="36" rx="3" fill="url(#shutter)" stroke="#000" stroke-width="2.5"/>
-  <rect x="68" y="90" width="13" height="24" rx="2" fill="#0b0b0c" stroke="#000" stroke-width="1.5"/>
-  <!-- write-protect tab and its LED-green dot -->
-  <rect x="14" y="106" width="9" height="9" rx="1.5" fill="#050505" stroke="#2c2c2e" stroke-width="1"/>
-  <circle cx="111" cy="112" r="5" fill="#33ff8a" fill-opacity="0.18"/>
-  <circle cx="111" cy="112" r="2.4" fill="#33ff8a"/>
+  <!-- GPL-3.0-or-later, Cate-Tech. Made by packaging/icons/make_icons.py -->
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1e27"/><stop offset="1" stop-color="#0b0d10"/></linearGradient></defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#tile)"/>
+  <path d="M229.4 88.1 L233.8 45.2 L278.2 45.2 L282.6 88.1 L316.9 97.3 L342.2 62.3 L380.6 84.5 L363.0 123.9 L388.1 149.0 L427.5 131.4 L449.7 169.8 L414.7 195.1 L423.9 229.4 L466.8 233.8 L466.8 278.2 L423.9 282.6 L414.7 316.9 L449.7 342.2 L427.5 380.6 L388.1 363.0 L363.0 388.1 L380.6 427.5 L342.2 449.7 L316.9 414.7 L282.6 423.9 L278.2 466.8 L233.8 466.8 L229.4 423.9 L195.1 414.7 L169.8 449.7 L131.4 427.5 L149.0 388.1 L123.9 363.0 L84.5 380.6 L62.3 342.2 L97.3 316.9 L88.1 282.6 L45.2 278.2 L45.2 233.8 L88.1 229.4 L97.3 195.1 L62.3 169.8 L84.5 131.4 L123.9 149.0 L149.0 123.9 L131.4 84.5 L169.8 62.3 L195.1 97.3 Z" fill="#050608" stroke="#c9ced8" stroke-opacity="0.7" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M122.0 198 A146 146 0 0 1 390.0 198" fill="none" stroke="#c9ced8" stroke-opacity="0.5" stroke-width="4"/>
+  <path d="M122.0 314 A146 146 0 0 0 390.0 314" fill="none" stroke="#c9ced8" stroke-opacity="0.5" stroke-width="4"/>
+  <path d="M153.2 198 A118 118 0 0 1 358.8 198" fill="none" stroke="#c9ced8" stroke-opacity="0.45" stroke-width="4"/>
+  <path d="M153.2 314 A118 118 0 0 0 358.8 314" fill="none" stroke="#c9ced8" stroke-opacity="0.45" stroke-width="4"/>
+  <circle cx="256.0" cy="124.0" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <circle cx="340.8" cy="154.9" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <circle cx="171.2" cy="154.9" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <circle cx="256.0" cy="388.0" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <circle cx="340.8" cy="357.1" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <circle cx="171.2" cy="357.1" r="7" fill="#c9ced8" fill-opacity="0.6"/>
+  <path d="M99.3 290.2H115.5V268.8H126.8C142.5 268.8 152.2 259.5 152.2 245.4C152.2 231.5 142.7 221.8 127.3 221.8H99.3ZM115.5 256.0V234.9H123.9C131.5 234.9 135.4 239.0 135.4 245.4C135.4 251.8 131.5 256.0 123.9 256.0ZM162.4 290.2H209.8V277.0H178.6V262.1H207.4V249.2H178.6V235.0H209.8V221.8H162.4ZM219.3 235.0H239.9V290.2H256.1V235.0H276.8V221.8H219.3ZM287.0 290.2H303.2V266.6H312.0L324.5 290.2H342.3L328.0 264.1C335.6 260.7 339.9 254.0 339.9 244.5C339.9 230.6 330.4 221.8 315.0 221.8H287.0ZM303.2 253.8V234.9H311.5C319.1 234.9 323.1 238.2 323.1 244.5C323.1 250.9 319.1 253.8 311.6 253.8ZM347.9 290.2H365.8L370.3 275.6H393.0L397.7 290.2H415.8L392.4 221.8H370.7ZM374.1 263.2 375.0 260.3C377.3 252.6 379.3 243.9 381.3 234.7C383.5 243.9 385.8 252.5 388.2 260.3L389.1 263.2Z" fill="none" stroke="#33ff8a" stroke-opacity="0.07" stroke-width="34" stroke-linejoin="round"/>
+  <path d="M99.3 290.2H115.5V268.8H126.8C142.5 268.8 152.2 259.5 152.2 245.4C152.2 231.5 142.7 221.8 127.3 221.8H99.3ZM115.5 256.0V234.9H123.9C131.5 234.9 135.4 239.0 135.4 245.4C135.4 251.8 131.5 256.0 123.9 256.0ZM162.4 290.2H209.8V277.0H178.6V262.1H207.4V249.2H178.6V235.0H209.8V221.8H162.4ZM219.3 235.0H239.9V290.2H256.1V235.0H276.8V221.8H219.3ZM287.0 290.2H303.2V266.6H312.0L324.5 290.2H342.3L328.0 264.1C335.6 260.7 339.9 254.0 339.9 244.5C339.9 230.6 330.4 221.8 315.0 221.8H287.0ZM303.2 253.8V234.9H311.5C319.1 234.9 323.1 238.2 323.1 244.5C323.1 250.9 319.1 253.8 311.6 253.8ZM347.9 290.2H365.8L370.3 275.6H393.0L397.7 290.2H415.8L392.4 221.8H370.7ZM374.1 263.2 375.0 260.3C377.3 252.6 379.3 243.9 381.3 234.7C383.5 243.9 385.8 252.5 388.2 260.3L389.1 263.2Z" fill="none" stroke="#33ff8a" stroke-opacity="0.12" stroke-width="22" stroke-linejoin="round"/>
+  <path d="M99.3 290.2H115.5V268.8H126.8C142.5 268.8 152.2 259.5 152.2 245.4C152.2 231.5 142.7 221.8 127.3 221.8H99.3ZM115.5 256.0V234.9H123.9C131.5 234.9 135.4 239.0 135.4 245.4C135.4 251.8 131.5 256.0 123.9 256.0ZM162.4 290.2H209.8V277.0H178.6V262.1H207.4V249.2H178.6V235.0H209.8V221.8H162.4ZM219.3 235.0H239.9V290.2H256.1V235.0H276.8V221.8H219.3ZM287.0 290.2H303.2V266.6H312.0L324.5 290.2H342.3L328.0 264.1C335.6 260.7 339.9 254.0 339.9 244.5C339.9 230.6 330.4 221.8 315.0 221.8H287.0ZM303.2 253.8V234.9H311.5C319.1 234.9 323.1 238.2 323.1 244.5C323.1 250.9 319.1 253.8 311.6 253.8ZM347.9 290.2H365.8L370.3 275.6H393.0L397.7 290.2H415.8L392.4 221.8H370.7ZM374.1 263.2 375.0 260.3C377.3 252.6 379.3 243.9 381.3 234.7C383.5 243.9 385.8 252.5 388.2 260.3L389.1 263.2Z" fill="none" stroke="#33ff8a" stroke-opacity="0.22" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M99.3 290.2H115.5V268.8H126.8C142.5 268.8 152.2 259.5 152.2 245.4C152.2 231.5 142.7 221.8 127.3 221.8H99.3ZM115.5 256.0V234.9H123.9C131.5 234.9 135.4 239.0 135.4 245.4C135.4 251.8 131.5 256.0 123.9 256.0ZM162.4 290.2H209.8V277.0H178.6V262.1H207.4V249.2H178.6V235.0H209.8V221.8H162.4ZM219.3 235.0H239.9V290.2H256.1V235.0H276.8V221.8H219.3ZM287.0 290.2H303.2V266.6H312.0L324.5 290.2H342.3L328.0 264.1C335.6 260.7 339.9 254.0 339.9 244.5C339.9 230.6 330.4 221.8 315.0 221.8H287.0ZM303.2 253.8V234.9H311.5C319.1 234.9 323.1 238.2 323.1 244.5C323.1 250.9 319.1 253.8 311.6 253.8ZM347.9 290.2H365.8L370.3 275.6H393.0L397.7 290.2H415.8L392.4 221.8H370.7ZM374.1 263.2 375.0 260.3C377.3 252.6 379.3 243.9 381.3 234.7C383.5 243.9 385.8 252.5 388.2 260.3L389.1 263.2Z" fill="#33ff8a"/>
 </svg>

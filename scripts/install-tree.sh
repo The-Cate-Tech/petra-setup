@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
 #
-# Put the program, its Qt and its notices where the RPM and the Flatpak want them:
+# Put the program, its Qt and its notices where the RPM wants them:
 #
 #   scripts/install-tree.sh WHEELS LIBDIR DOCDIR
 #     WHEELS   folder with the two pinned wheels (packaging/bundle-requirements.txt)

@@ -636,8 +636,7 @@ class Window(QMainWindow):
         if integrate.packaged() and integrate.desktop_file().exists():
             self.home_body.addWidget(label(
                 "An older copy of this program is still in your home folder, and its menu entry "
-                "hides this one. Take it out: run ./install.sh --uninstall in the folder you "
-                "unpacked it from, or delete " + str(integrate.desktop_file()), "warn",
+                "hides this one. Take it out: delete " + str(integrate.desktop_file()), "warn",
                 select=True))
         for text in info.blockers():
             self.home_body.addWidget(label(text, "stop"))
