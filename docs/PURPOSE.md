@@ -28,9 +28,10 @@ everyday use, without the person having to tinker.**
 - **The safe choice is the default.** Starting points (Everyday desktop, Gaming,
   Privacy, Developer, Home media server) tick what applies to *this* computer and leave
   out anything that could lose data.
-- **Nothing breaks the next update.** Everything comes from a signed repository or a
-  Flatpak, so `dnf upgrade` and GNOME Software keep it current. No hand-copied files,
-  no forum scripts, no unsigned packages.
+- **Nothing breaks the next update.** Almost everything comes from a signed repository, RPMs
+  first, so `dnf upgrade` and GNOME Software keep it current. The few publishers without a
+  repository (Proton, Anthropic) are checked against what they publish and updated by one
+  step. No forum scripts.
 - **A bad day can be undone.** Restore points put back a broken system, or one file.
 - **Nobody is surprised.** Every command is shown with a sentence saying what it does,
   and waits. The person who wants to learn can read everything; the person who does not
@@ -70,8 +71,7 @@ same problems.
 against Rocky's own repositories, instead of an operating system to build, host, sign
 and patch.
 
-**It reaches more people.** Anyone who already installed Rocky (or AlmaLinux, or RHEL
-10) can use it today, without reinstalling anything.
+**It reaches more people.** Anyone who already installed Rocky or RHEL 10 can use it today, without reinstalling anything.
 
 The trade-off: a fork can change things an installer cannot (the installer itself,
 default partitioning, the boot splash). None of those is what stands between an
@@ -92,20 +92,11 @@ ordinary person and a usable computer.
 
 ## Which systems
 
-**Rocky Linux 10, every 10.x release**, and the other Enterprise Linux 10 systems on the
-same platform (AlmaLinux 10, Red Hat Enterprise Linux 10), on x86_64. The program checks
-the platform and refuses to run steps anywhere else, because many steps use
-version-specific sources (`rhel10` repositories, RPM Fusion's `el-10` packages, EPEL 10).
+**Rocky Linux 10 and Red Hat Enterprise Linux 10, every 10.x release, with GNOME, on
+x86_64.** Those are the only targets (D-92). The program checks the platform and refuses to
+run steps anywhere else, because the steps use version-specific sources (`rhel10`
+repositories, RPM Fusion's `el-10` packages, EPEL 10). Relatives on the same platform, such
+as AlmaLinux 10, are let through with a note that they are untested.
 
-**Rocky 11 and later** will need those sources moved to their new versions and checked
-again. That is a change to the catalog, not to the program.
-
-**Fedora and Fedora-based systems, in some ways, later.** Much of the catalog would carry
-over: Flathub and every Flatpak step, RPM Fusion (which started on Fedora), the browser,
-Docker and Claude Code repositories (all publish for Fedora), restore points, storage.
-Some would change: there is no EPEL or CRB, package names differ, dnf 5 replaces dnf 4,
-and Steam can be an RPM there. Some would disappear (Fedora still packages LibreOffice itself).
-Each step already says when it applies to a computer, so Fedora support is a set of
-new or adjusted steps rather than a rewrite. It started after 0.2, in parallel: 45 steps
-run on Fedora 45 now, and the rest say they are not for Fedora yet
-([FEDORA.md](FEDORA.md), D-83).
+**Version 11** will need those sources moved to their new versions and checked again. That is
+a change to the catalog, not to the program.

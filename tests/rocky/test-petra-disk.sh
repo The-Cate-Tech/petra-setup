@@ -39,7 +39,7 @@ expect_stop "a partition is not a whole disk"          "not a whole disk" bash "
 expect_stop "a bad label is refused"                   "not allowed" bash "$DISK" format "$L1" xfs 'a;b'
 expect_stop "an unknown filesystem is refused"         "unknown filesystem" bash "$DISK" format "$L1" ntfs Win
 expect_ok   "mount the new disk at boot"               bash "$DISK" mount-disk "$L0" /mnt/pdtest-store Store
-grep -q " /mnt/pdtest-store xfs defaults,nofail,x-systemd.device-timeout=10s,x-gvfs-show,x-gvfs-name=Store 0 0" /etc/fstab \
+grep -q " /mnt/pdtest-store xfs defaults,nofail,x-systemd.device-timeout=90s,x-gvfs-show,x-gvfs-name=Store 0 0" /etc/fstab \
     && ok "fstab line is by UUID with nofail" || { bad "fstab line"; tail -2 /etc/fstab; }
 mountpoint -q /mnt/pdtest-store && ok "mounted now" || bad "not mounted"
 [ "$(stat -c %u /mnt/pdtest-store)" = 1000 ] && ok "the person who ran sudo owns it" || bad "owner is $(stat -c %u /mnt/pdtest-store)"

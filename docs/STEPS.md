@@ -2,11 +2,11 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Phosphor Petra Installer 0.3.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Phosphor Petra Installer 0.4.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
 Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
 
-Every step is written for Rocky Linux and other Enterprise Linux 10 systems. Those marked **Fedora too** have also been run on Fedora; where a command differs there, the Fedora form follows. docs/FEDORA.md has the details.
+Every step is written for Rocky Linux 10 and RHEL 10 with GNOME, and nothing else.
 
 ## Start here
 
@@ -14,7 +14,7 @@ A name, updates, and room for kernels.
 
 ### Name this computer
 
-`hostname` · systemd (LGPL-2.1-or-later), already installed · **Fedora too**
+`hostname` · systemd (LGPL-2.1-or-later), already installed
 
 The live installer leaves the name 'localhost-live' behind. The name shows in your terminal, on your network and in Tailscale, so pick it once, early.
 
@@ -39,7 +39,7 @@ What this changes for later:
 
 ### Update everything
 
-`update` · Rocky Linux packages, each under its own free licence · in Add-ons · **Fedora too**
+`update` · Rocky Linux packages, each under its own free licence · in Add-ons
 
 A driver is built against the kernel that is running. If a newer kernel arrives after the driver, you rebuild; if it arrives first and you restart, the driver is built once, for the kernel you will keep using.
 
@@ -54,7 +54,7 @@ sudo dnf upgrade --refresh -y
 
 ### Keep at most three kernels
 
-`kernel-cap` · dnf (GPL-2.0-or-later), already installed · **Fedora too**
+`kernel-cap` · dnf (GPL-2.0-or-later), already installed
 
 Each kernel and its driver build take space on /. The installer's automatic layout makes / only 70 GiB, and a full system volume is how updates start failing. Three kernels is Rocky's own default; this makes sure it is set.
 
@@ -69,19 +69,6 @@ Counts as done when this succeeds:
 grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf
 ```
 
-On Fedora, instead:
-
-```bash
-# Write the limit into dnf 5's settings.
-sudo dnf config-manager setopt installonly_limit=3
-```
-
-On Fedora, done when this succeeds:
-
-```bash
-grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf /etc/dnf/libdnf5.conf.d/*.conf
-```
-
 What this changes for later:
 
 - Only the newest three kernels are kept: the oldest one you could fall back to is removed at each kernel update.
@@ -94,12 +81,16 @@ Every repository beyond Rocky's own. Each is optional and says what it brings.
 
 `epel` · EPEL and CRB packages are free software, each under its own licence · in Add-ons
 
-EPEL (Extra Packages for Enterprise Linux) is maintained by Fedora volunteers and carries thousands of packages Rocky leaves out: GNOME Tweaks, tray icons, 7-Zip, VLC, DKMS, Snap and more. CRB is Rocky's own repository of build dependencies, which many EPEL packages need.
+EPEL (Extra Packages for Enterprise Linux) is maintained by volunteers and carries thousands of packages Rocky and RHEL leave out: GNOME Tweaks, tray icons, 7-Zip, VLC, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own repository of build dependencies, which many EPEL packages need.
 
 ```bash
-# EPEL's release package, from Rocky's own extras repository, and the plugin that
-# provides `dnf config-manager`.
-sudo dnf install -y epel-release dnf-plugins-core
+# The plugin that provides `dnf config-manager`.
+sudo dnf install -y dnf-plugins-core
+# EPEL's release package: from Rocky's own extras repository, or on RHEL from EPEL, with
+# its key and signature checked first.
+bash "$PETRA_HELPERS"/release-package epel-release \
+  https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm \
+  /etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10 7D8D15CBFC4E62688591FB2633D98517E37ED158
 # Check the signing key the release package installed against the fingerprint recorded
 # in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10
@@ -113,14 +104,15 @@ for f in $got; do
   esac
 done
 echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
-# Turn CRB on.
-sudo dnf config-manager --set-enabled crb
+# Turn CRB on. EPEL's own tool knows its name on Rocky and on RHEL (where it asks
+# subscription-manager).
+sudo /usr/bin/crb enable
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -c '^crb' >/dev/null
+rpm -q epel-release >/dev/null 2>&1 && dnf -C repolist --enabled 2>/dev/null | grep -cE '^(crb|codeready-builder|rhui-codeready|ubi-10-.*codeready)' >/dev/null
 ```
 
 What this changes for later:
@@ -130,7 +122,7 @@ What this changes for later:
 To undo:
 
 ```bash
-sudo dnf config-manager --set-disabled crb
+sudo /usr/bin/crb disable
 sudo dnf remove epel-release
 ```
 
@@ -138,13 +130,16 @@ sudo dnf remove epel-release
 
 `rpmfusion-free` · RPM Fusion free: free software only; some of it patent-encumbered · in Add-ons
 
-Some free software implements formats covered by patents in some countries (H.264, HEVC, AAC and more), so Red Hat, Rocky and Fedora leave it out. RPM Fusion carries it. Enabling the repository installs nothing by itself: the codec steps say what they take from it.
+Some free software implements formats covered by patents in some countries (H.264, HEVC, AAC and more), so Red Hat and Rocky leave it out. RPM Fusion carries it. Enabling the repository installs nothing by itself: the codec steps say what they take from it.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# RPM Fusion's release package, from Rocky's own extras repository.
-sudo dnf install -y rpmfusion-free-release
+# RPM Fusion's release package: from Rocky's own extras repository, or on RHEL from RPM
+# Fusion, with its key and signature checked first.
+bash "$PETRA_HELPERS"/release-package rpmfusion-free-release \
+  https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-10.noarch.rpm \
+  /etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10 5FC4AE73FC2B08B9DFE7EB990C8489D8DB85DDD7
 # Check the signing key the release package installed against the fingerprint recorded
 # in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10
@@ -187,15 +182,14 @@ Some software may be shared but not changed or studied. RPM Fusion keeps it apar
 Needs first: RPM Fusion free.
 
 ```bash
-# cpio unpacks the key from inside the package.
-command -v cpio >/dev/null || sudo dnf install -y cpio
-# Fetch the release package from RPM Fusion and unpack the signing key inside it.
-curl -fsSL -o "$PETRA_WORK/nonfree.rpm" https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-10.noarch.rpm
-mkdir -p "$PETRA_WORK/nonfree" && cd "$PETRA_WORK/nonfree"
-rpm2cpio ../nonfree.rpm | cpio -idm --quiet ./etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
-# Compare the key inside the package with the fingerprint recorded in Phosphor Petra
-# Installer, and trust it only if it matches.
-key="$PETRA_WORK"/nonfree/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
+# RPM Fusion nonfree's release package, from RPM Fusion: the key inside it must match
+# the fingerprint recorded here, and must have signed it.
+bash "$PETRA_HELPERS"/release-package rpmfusion-nonfree-release \
+  https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-10.noarch.rpm \
+  /etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10 06DEE60AC32C1F081BD547DBF447105D1BC7B804
+# Check the signing key the release package installed against the fingerprint recorded
+# in Phosphor Petra Installer.
+key=/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10
 got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
 want="06DEE60AC32C1F081BD547DBF447105D1BC7B804"
 if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
@@ -206,10 +200,6 @@ for f in $got; do
   esac
 done
 echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
-sudo rpm --import "$key"
-# Verify the package's signature with that key, and only then install it.
-rpm -K "$PETRA_WORK/nonfree.rpm" | grep -c "digests signatures OK" >/dev/null || { echo "The signature does not verify. Stopping."; exit 1; }
-sudo dnf install -y "$PETRA_WORK/nonfree.rpm"
 ```
 
 Counts as done when this succeeds:
@@ -232,12 +222,12 @@ sudo dnf remove rpmfusion-nonfree-release
 
 `rpmfusion-tainted` · RPM Fusion free tainted: free software whose use is restricted in some countries · in Add-ons
 
-'Tainted' holds software whose legality depends on where you live, chiefly libdvdcss, which reads the copy protection on commercial DVDs. Rocky's extras repository carries the release package for it.
+'Tainted' holds software whose legality depends on where you live, chiefly libdvdcss, which reads the copy protection on commercial DVDs. RPM Fusion carries the release package for it.
 
 Needs first: RPM Fusion free.
 
 ```bash
-# The tainted repository's release package, from Rocky's extras.
+# The tainted repository's release package.
 sudo dnf install -y rpmfusion-free-release-tainted
 ```
 
@@ -266,8 +256,11 @@ sudo dnf remove rpmfusion-free-release-tainted
 ELRepo builds kernel drivers (kmod packages) for Enterprise Linux, each one signed so it loads with Secure Boot once ELRepo's key is enrolled. Enable it when a device does not work out of the box; `lspci -nn` and elrepo.org's device-ID search tell you which kmod a device needs.
 
 ```bash
-# ELRepo's release package, from Rocky's own extras repository.
-sudo dnf install -y elrepo-release
+# ELRepo's release package: from Rocky's own extras repository, or on RHEL from ELRepo,
+# with its key and signature checked first.
+bash "$PETRA_HELPERS"/release-package elrepo-release \
+  https://www.elrepo.org/elrepo-release-10.el10.elrepo.noarch.rpm \
+  /etc/pki/rpm-gpg/RPM-GPG-KEY-v2-elrepo.org B8A755874DA240C9DAC4E71551600989EAA31D4A
 # Check the signing key the release package installed against the fingerprint recorded
 # in Phosphor Petra Installer.
 key=/etc/pki/rpm-gpg/RPM-GPG-KEY-v2-elrepo.org
@@ -304,12 +297,12 @@ sudo dnf remove elrepo-release
 
 ### Flathub, for your user
 
-`flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons · **Fedora too**
+`flathub` · Flatpak is LGPL-2.1-or-later. Flathub is a catalogue holding both free and non-free apps · in Add-ons
 
 Flatpak apps installed system-wide live on /, which the installer makes small. Installed for your user they live in /home. Phosphor Petra Installer uses the user scope for every Flatpak, so there is exactly one place to look.
 
 ```bash
-# Install Flatpak if it is missing (Rocky and Fedora Workstation have it).
+# Install Flatpak if it is missing (Rocky Workstation has it).
 command -v flatpak >/dev/null || sudo dnf install -y flatpak
 # Add Flathub for your user.
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -380,7 +373,7 @@ See, mount, format and combine drives. The system drive is never offered for era
 
 ### See your drives clearly
 
-`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools) · **Fedora too**
+`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools)
 
 GNOME Files never shows device names, and a storage pool can make a disk seem to vanish. Disks shows each drive, its partitions and where they are mounted; `drives` prints the same map in a terminal, with serial numbers; smartctl reads a drive's own health report.
 
@@ -409,7 +402,7 @@ sed -i '/alias drives=/d' ~/.bashrc
 
 ### Mount a drive that has files on it
 
-`mount-drive` · util-linux (GPL-2.0-or-later), ntfs-3g (GPL-2.0-or-later) · **Fedora too**
+`mount-drive` · util-linux (GPL-2.0-or-later), ntfs-3g (GPL-2.0-or-later)
 
 Names like /dev/sdc are handed out afresh at every boot and really do move. A UUID names the filesystem itself. `nofail` stops a missing drive from dropping the boot into emergency mode, and `x-gvfs-show` makes GNOME Files list a drive that lives under /mnt, which it otherwise hides. Windows (NTFS and exFAT) drives are mounted with you as their owner, since they have no Linux permissions of their own.
 
@@ -418,8 +411,7 @@ Needs first: EPEL and CRB.
 You are asked for: Drive (Only filesystems that are not mounted, not already in /etc/fstab, and not on the system drive are listed.), Mount at (A folder under /mnt.), Name in Files (Optional. Letters, digits, - _ and . only.)
 
 ```bash
-# A Windows NTFS drive needs ntfs-3g (from EPEL on Rocky; Fedora has it); anything else
-# needs nothing.
+# A Windows NTFS drive needs ntfs-3g (from EPEL); anything else needs nothing.
 fs=$(lsblk -no FSTYPE /dev/disk/by-uuid/<uuid>)
 if [ "$fs" = ntfs ]; then
   rpm -q ntfs-3g >/dev/null 2>&1 || sudo dnf install -y ntfs-3g
@@ -452,7 +444,7 @@ Use 'Stop mounting a drive'.
 
 ### Stop mounting a drive
 
-`unmount-drive` · util-linux (GPL-2.0-or-later), already installed · **Fedora too**
+`unmount-drive` · util-linux (GPL-2.0-or-later), already installed
 
 Before a drive is unplugged for good, reformatted or given away, the system has to stop expecting it. This unmounts it, removes its line from /etc/fstab (keeping a copy), and removes the empty folder it was mounted on. Nothing on the drive itself changes.
 
@@ -479,7 +471,7 @@ Use 'Mount a drive that has files on it'.
 
 ### Format a drive
 
-`format-drive` · util-linux, parted, xfsprogs, e2fsprogs, exfatprogs (GPL-2.0 and later) · **ERASES DATA** · **Fedora too**
+`format-drive` · util-linux, parted, xfsprogs, e2fsprogs, exfatprogs (GPL-2.0 and later) · **ERASES DATA**
 
 A new or reused drive needs a partition table and a filesystem before it can hold files. This makes one partition across the whole drive, formats it, mounts it permanently by UUID, shows it in Files, and makes you its owner so you can write to it without sudo.
 
@@ -694,11 +686,11 @@ sudo /usr/local/sbin/petra-restore-point create 'Taken by hand'
 
 ## Graphics
 
-NVIDIA's driver, and hardware video decoding.
+Drivers for NVIDIA, compute on AMD, and hardware video decoding.
 
 ### What drivers need to build
 
-`build-tools` · GPL-2.0 (kernel headers, DKMS, git), GPL-3.0-or-later (gcc, make) · in Add-ons · **Fedora too**
+`build-tools` · GPL-2.0 (kernel headers, DKMS, git), GPL-3.0-or-later (gcc, make) · in Add-ons
 
 NVIDIA's driver and the Xbox controller driver are compiled on this computer. `kernel-devel-matched` always pulls the headers for the exact kernel installed, which is what a build that fails on a mismatch needs.
 
@@ -926,6 +918,38 @@ To undo:
 sudo dnf remove intel-media-driver
 ```
 
+### AMD card for AI and compute (ROCm)
+
+`amd-compute` · MIT and University of Illinois/NCSA (ROCm)
+
+The kernel already drives AMD cards. What a language model or Blender needs on top is ROCm, AMD's answer to CUDA. EPEL packages it for Enterprise Linux 10, so no repository of AMD's is added and the kernel's own driver stays. It does not touch an NVIDIA driver: each program picks the card it uses.
+
+> **Not yet tested on a real computer.** the packages install on Rocky 10.3, but no AMD card has been in the computer yet. `rocminfo` and a real model are the test.
+
+Needs first: EPEL and CRB.
+
+```bash
+# Install ROCm's HIP runtime and the tools that show the card (EPEL).
+sudo dnf install -y rocm-hip rocminfo rocm-smi
+# Show which cards ROCm can use.
+rocminfo 2>/dev/null | grep -E 'Marketing Name|gfx' || echo "rocminfo sees no card yet. Restart, then run rocminfo."
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q rocm-hip rocminfo rocm-smi >/dev/null 2>&1
+```
+
+- AMD supports ROCm on a short list of cards; many others work. `rocminfo` naming a gfx version is a good sign.
+- With NVIDIA and AMD together: llama.cpp built for CUDA uses the NVIDIA card, built for ROCm the AMD one, and its Vulkan build can use both.
+
+To undo:
+
+```bash
+sudo dnf remove rocm-hip rocminfo rocm-smi
+```
+
 ## Codecs and media
 
 Play every common format, DVDs you own, and VLC.
@@ -941,9 +965,9 @@ Terms: <https://rpmfusion.org/FAQ#Free_repository>
 Needs first: RPM Fusion free.
 
 ```bash
-# If EPEL's reduced FFmpeg is installed, swap it for the full one in one go.
-if rpm -q ffmpeg-free >/dev/null 2>&1; then
-  sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing
+# If EPEL's reduced FFmpeg is installed, put the full one in its place, in one go.
+if rpm -q ffmpeg-free >/dev/null 2>&1 || rpm -q libavcodec-free >/dev/null 2>&1; then
+  sudo dnf install -y ffmpeg --allowerasing
 fi
 # Install full FFmpeg and the GStreamer plugins for the patented formats.
 sudo dnf install -y ffmpeg gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly gstreamer1-plugin-libav lame
@@ -1031,14 +1055,14 @@ Tray icons, window buttons, archives and AppImages.
 
 ### Tray icons
 
-`tray-icons` · GPL-2.0-or-later · **Fedora too**
+`tray-icons` · GPL-2.0-or-later
 
 GNOME dropped the system tray years ago, and many apps still use one. Without it, an app that 'minimises to tray' simply disappears. Rocky's own GNOME carries this extension in EPEL; it is the one Ubuntu ships turned on.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install the extension (EPEL on Rocky; Fedora has it).
+# Install the extension (EPEL).
 sudo dnf install -y gnome-shell-extension-appindicator
 # Turn it on for your user, keeping any extensions already on.
 python3 - <<'PY'
@@ -1077,7 +1101,7 @@ sudo dnf remove gnome-shell-extension-appindicator
 
 ### GNOME Tweaks and Extensions
 
-`gnome-tweaks` · GPL-3.0-or-later (Tweaks), GPL-2.0-or-later (Extensions) · **Fedora too**
+`gnome-tweaks` · GPL-3.0-or-later (Tweaks), GPL-2.0-or-later (Extensions)
 
 GNOME hides settings many people look for straight away: window buttons, font scaling, apps that start at login. Tweaks shows them; the Extensions app turns extensions on and off and opens their settings.
 
@@ -1105,7 +1129,7 @@ gsettings reset org.gnome.desktop.wm.preferences button-layout
 
 ### Archives: 7z, RAR and more
 
-`archives` · LGPL-2.1-or-later (7-Zip), GPL-2.0-or-later (unrar-free, lzip, cabextract) · **Fedora too**
+`archives` · LGPL-2.1-or-later (7-Zip), GPL-2.0-or-later (unrar-free, lzip, cabextract)
 
 GNOME Files opens .zip and .tar by itself. 7-Zip adds .7z and most other formats; unrar-free reads older RAR archives; all of it is free software from EPEL.
 
@@ -1160,7 +1184,7 @@ sudo dnf remove unrar
 
 ### AppImage support
 
-`appimage-support` · LGPL-2.1-or-later · in Add-ons · **Fedora too**
+`appimage-support` · LGPL-2.1-or-later · in Add-ons
 
 An AppImage mounts itself with FUSE 2, which Rocky no longer installs by default. Without it, an AppImage stops with 'dlopen(): error loading libfuse.so.2'.
 
@@ -1186,7 +1210,7 @@ sudo dnf remove fuse-libs
 
 ### Gear Lever
 
-`gear-lever` · GPL-3.0-or-later · **Fedora too**
+`gear-lever` · GPL-3.0-or-later
 
 An AppImage is a loose file. Gear Lever moves it into one folder, adds it to the app menu with its icon, and checks for updates where the AppImage says how.
 
@@ -1213,7 +1237,7 @@ flatpak uninstall --user it.mijorus.gearlever
 
 ### Never suspend
 
-`no-suspend` · GNOME settings (GPL-2.0-or-later), already installed · **Fedora too**
+`no-suspend` · GNOME settings (GPL-2.0-or-later), already installed
 
 GNOME suspends an idle desktop. A suspended computer drops off the network: streams stop, long copies die, remote sessions hang.
 
@@ -1246,18 +1270,18 @@ gsettings reset org.gnome.settings-daemon.plugins.power power-button-action
 
 ## Apps
 
-Office, Proton, Claude and Phosphor, each from its publisher.
+Proton, Claude and Flatseal, each from its publisher.
 
 ### Flatseal
 
-`flatseal` · GPL-3.0-or-later · **Fedora too**
+`flatseal` · GPL-3.0-or-later
 
 A sandbox is only as tight as its permissions. Flatseal shows every app's file, device and network access and lets you narrow it. EPEL packages it, so it updates with the system.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install it (EPEL on Rocky; Fedora has it).
+# Install it (EPEL).
 sudo dnf install -y flatseal
 ```
 
@@ -1273,39 +1297,11 @@ To undo:
 sudo dnf remove flatseal
 ```
 
-### LibreOffice
-
-`libreoffice` · MPL-2.0 · **Fedora too**
-
-Red Hat removed LibreOffice from Enterprise Linux 10, so Rocky 10 has no package for it. The Flatpak is published by The Document Foundation itself and updates with your other apps.
-
-Needs first: Flathub, for your user.
-
-```bash
-# Install it for your user only, from Flathub.
-flatpak install --user -y flathub org.libreoffice.LibreOffice
-```
-
-Counts as done when this succeeds:
-
-```bash
-flatpak info --user org.libreoffice.LibreOffice >/dev/null 2>&1
-```
-
-- It opens and saves Microsoft Office files. For the closest layout match, install the fonts the document uses.
-- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
-
-To undo:
-
-```bash
-flatpak uninstall --user org.libreoffice.LibreOffice
-```
-
 ### Proton VPN
 
-`proton-vpn` · GPL-3.0 (the client). The VPN service is a hosted service · **Fedora too**
+`proton-vpn` · GPL-3.0 (the client). The VPN service is a hosted service
 
-Proton has no repository for Enterprise Linux (its RPM repository is built for Fedora), so the Flatpak is the route that updates itself here.
+Proton's RPMs are built for Fedora's Python and do not install on Enterprise Linux 10, so the Flatpak is the route that works and updates itself here.
 
 Needs first: Flathub, for your user.
 
@@ -1331,88 +1327,86 @@ flatpak uninstall --user com.protonvpn.www
 
 ### Proton Pass
 
-`proton-pass` · GPL-3.0 (the client) · **Fedora too**
+`proton-pass` · GPL-3.0 (the client). The service is hosted by Proton
 
-Installed as a Flatpak so it updates with everything else.
-
-Needs first: Flathub, for your user.
+Proton publishes an RPM but no repository for it. This fetches the newest one, checks it against the SHA-512 Proton publishes, and hands it to dnf.
 
 ```bash
-# Install it for your user only, from Flathub.
-flatpak install --user -y flathub me.proton.Pass
+# Fetch the newest release, check it against what its publisher put beside it, and hand
+# it to dnf.
+bash "$PETRA_HELPERS"/petra-fetch install proton-pass
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-flatpak info --user me.proton.Pass >/dev/null 2>&1
+rpm -q proton-pass >/dev/null 2>&1 || flatpak info --user me.proton.Pass >/dev/null 2>&1
 ```
 
-- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+- Proton does not sign this RPM. The checksum shows the download is the file proton.me offers; it trusts proton.me itself.
+- Updates: 'Update the apps dnf cannot' fetches newer releases.
 
 To undo:
 
 ```bash
-flatpak uninstall --user me.proton.Pass
+sudo dnf remove proton-pass
 ```
 
 ### Proton Mail
 
-`proton-mail` · GPL-3.0 (the client) · **Fedora too**
+`proton-mail` · GPL-3.0 (the client). The service is hosted by Proton
 
-Installed as a Flatpak so it updates with everything else.
-
-Needs first: Flathub, for your user.
+Proton publishes an RPM but no repository for it. This fetches the newest one, checks it against the SHA-512 Proton publishes, and hands it to dnf.
 
 ```bash
-# Install it for your user only, from Flathub.
-flatpak install --user -y flathub me.proton.Mail
+# Fetch the newest release, check it against what its publisher put beside it, and hand
+# it to dnf.
+bash "$PETRA_HELPERS"/petra-fetch install proton-mail
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-flatpak info --user me.proton.Mail >/dev/null 2>&1
+rpm -q proton-mail >/dev/null 2>&1 || flatpak info --user me.proton.Mail >/dev/null 2>&1
 ```
 
-- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+- Updates: 'Update the apps dnf cannot' fetches newer releases.
 
 To undo:
 
 ```bash
-flatpak uninstall --user me.proton.Mail
+sudo dnf remove proton-mail
 ```
 
 ### Proton Mail Bridge
 
-`proton-bridge` · GPL-3.0 · **Fedora too**
+`proton-bridge` · GPL-3.0
 
-Only needed if you use a separate mail program. Needs a paid Proton plan.
-
-Needs first: Flathub, for your user.
+Only needed if you use a separate mail program. Needs a paid Proton plan. The RPM is signed, and its signature is checked against Proton's recorded key.
 
 ```bash
-# Install it for your user only, from Flathub.
-flatpak install --user -y flathub ch.protonmail.protonmail-bridge
+# Fetch the newest release, check it against what its publisher put beside it, and hand
+# it to dnf.
+bash "$PETRA_HELPERS"/petra-fetch install proton-bridge
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-flatpak info --user ch.protonmail.protonmail-bridge >/dev/null 2>&1
+rpm -q protonmail-bridge >/dev/null 2>&1 || flatpak info --user ch.protonmail.protonmail-bridge >/dev/null 2>&1
 ```
 
-- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+- Updates: 'Update the apps dnf cannot' fetches newer releases.
 
 To undo:
 
 ```bash
-flatpak uninstall --user ch.protonmail.protonmail-bridge
+sudo dnf remove protonmail-bridge
 ```
 
 ### Lumo
 
-`lumo` · GPL-3.0-only (the client). The assistant itself is a hosted service · **Fedora too**
+`lumo` · GPL-3.0-only (the client). The assistant itself is a hosted service
 
 Proton publishes Lumo for Linux on Flathub. It updates with your other apps.
 
@@ -1440,89 +1434,424 @@ flatpak uninstall --user me.proton.Lumo
 
 ### Claude
 
-`claude-desktop` · Proprietary: Anthropic's terms. Bundles Electron (MIT) and others · **non-free** · in Add-ons · **Fedora too**
+`claude-desktop` · Proprietary: Anthropic's terms. Bundles Electron (MIT) and others · **non-free** · in Add-ons
 
-Anthropic publishes the Claude app for Linux as a signed Debian package. This step checks that package the way apt would: Anthropic's key, recorded here, signs the repository index; the index gives the package list's checksum; the list gives the package's. Only a package that passes all three is unpacked, into /opt/claude-desktop, with a menu entry.
+Anthropic publishes the Claude app for Linux as a signed Debian package. This step checks that package the way apt would: Anthropic's key, recorded here, signs the repository index; the index gives the package list's checksum; the list gives the package's. Only a package that passes all three is used. Its files are then packed, unchanged, into an RPM on this computer, so dnf knows the app, brings the libraries it needs, and can remove it cleanly.
 
-> **Not supported by its publisher.** Anthropic supports the Claude app on Debian and Ubuntu only. This unpacks Anthropic's own signed package on Rocky, which Anthropic does not test. If it misbehaves, claude.ai in a browser always works.
+> **Not supported by its publisher.** Anthropic supports the Claude app on Debian and Ubuntu only. This repacks Anthropic's own signed package for Rocky, which Anthropic does not test. If it misbehaves, claude.ai in a browser always works.
 
 Terms: <https://www.anthropic.com/legal/consumer-terms>
 
 ```bash
-# `ar` and `xz` unpack Debian packages; the rest are the libraries the app links
-# against. Rocky Workstation has nearly all of them already.
-sudo dnf install -y binutils xz alsa-lib at-spi2-atk at-spi2-core atk cairo cups-libs gtk3 libX11 libXcomposite libXdamage libXext libXfixes libXrandr libxcb mesa-libgbm nspr nss nss-util pango libnotify libsecret xdg-utils libXtst
-# Verify the repository's signature, then the package list, then the package; install it
-# under /opt/claude-desktop with a menu entry. A newer version replaces the old one; the
-# same version is left alone.
-sudo bash "$PETRA_HELPERS"/claude-desktop.sh install
+# `ar` and `xz` unpack a Debian package; `rpm-build` packs an RPM.
+sudo dnf install -y binutils xz rpm-build
+# Verify the repository's signature, then the package list, then the package; pack it as
+# an RPM and install that with dnf. A newer version replaces the old one; the same
+# version is left alone.
+bash "$PETRA_HELPERS"/claude-desktop.sh install
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-test -x /opt/claude-desktop/claude-desktop
+rpm -q claude-desktop >/dev/null 2>&1
 ```
 
-- Updates: run this step again, or `sudo /usr/local/sbin/petra-claude-desktop install`. The Claude app does not update itself on Linux, and Rocky's updates do not know about it.
+- Updates: 'Update the apps dnf cannot' fetches them. The Claude app does not update itself on Linux, and Anthropic has no dnf repository for it.
+- The RPM is made for your own computers. Do not pass it on: the app belongs to Anthropic and is not free software.
 - Cowork needs hardware virtualisation: `sudo dnf install qemu-kvm edk2-ovmf virtiofsd` and `sudo usermod -aG kvm $USER`, then log out and back in.
 - Your sign-in is kept in GNOME's keyring, which Rocky Workstation has.
 - Claude Code, the command-line tool, has a Rocky repository of its own: see 'Claude Code' under Developer tools.
 
 What this changes for later:
 
-- It is unpacked under /opt, not installed as a package, so dnf never updates it: run this step again for a newer version.
+- dnf knows it but has nowhere to update it from: run 'Update the apps dnf cannot' for a newer version.
 
 To undo:
 
 ```bash
-sudo /usr/local/sbin/petra-claude-desktop remove
+sudo dnf remove claude-desktop
 ```
 
-### Phosphor
+### Update the apps dnf cannot
 
-`phosphor` · GPL-3.0-or-later · **Fedora too**
+`refresh-apps` · Part of Phosphor Petra Installer (GPL-3.0-or-later)
 
-Phosphor runs language models on this computer, with nothing sent anywhere. It ships as one AppImage; this fetches the newest release from GitHub, checks it against the release's published checksums, and puts it in ~/Applications.
-
-Needs first: AppImage support.
+Some publishers offer a package but no repository for this system, so `dnf upgrade` never hears about a new version. This looks for one for every app Phosphor Petra Installer installed that way, checks it as it did the first time, and installs it.
 
 ```bash
-# Download the newest release and its checksums, compare, and keep the AppImage only if
-# they match.
-mkdir -p ~/Applications && cd ~/Applications
-curl -fL --progress-bar -o Phosphor-x86_64.AppImage.part https://github.com/The-Cate-Tech/phosphor/releases/latest/download/Phosphor-x86_64.AppImage
-curl -fsSL -o Phosphor.SHA256SUMS https://github.com/The-Cate-Tech/phosphor/releases/latest/download/SHA256SUMS
-want=$(awk '$2 ~ /^[*]?Phosphor-x86_64[.]AppImage$/ {print $1}' Phosphor.SHA256SUMS)
-have=$(sha256sum Phosphor-x86_64.AppImage.part | cut -d' ' -f1)
-rm -f Phosphor.SHA256SUMS
-if [ -z "$want" ] || [ "$want" != "$have" ]; then
-  rm -f Phosphor-x86_64.AppImage.part
-  echo "The download does not match the release's checksum. Stopping."; exit 1
+# Look for newer releases of the Proton apps installed here, and install them.
+bash "$PETRA_HELPERS"/petra-fetch update
+# The same for the Claude app, if it is installed.
+if rpm -q claude-desktop >/dev/null 2>&1 || [ -d /opt/claude-desktop ]; then
+  sudo dnf install -y binutils xz rpm-build
+  bash "$PETRA_HELPERS"/claude-desktop.sh install
 fi
-chmod +x Phosphor-x86_64.AppImage.part
-mv -f Phosphor-x86_64.AppImage.part Phosphor-x86_64.AppImage
-echo "Checksum matches. Phosphor is in ~/Applications."
+```
+
+- Everything else updates by itself: RPMs with `sudo dnf upgrade`, Flatpaks with `flatpak update`, or both in GNOME Software.
+
+## Phosphor suite
+
+Cate-Tech's own apps, from one signed repository that GNOME Software shows.
+
+### The Phosphor repository
+
+`phosphor-repo` · GPL-3.0-or-later
+
+One signed repository holds every Phosphor app. With it, searching for 'phosphor' in GNOME Software shows them all, and they update with the system.
+
+```bash
+# The repository's release package: the key inside it must be the one recorded here, and
+# must have signed it.
+bash "$PETRA_HELPERS"/release-package phosphor-repo \
+  https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm \
+  /etc/pki/rpm-gpg/RPM-GPG-KEY-phosphor C3D792DCE6E66F95487A5D27BC3F4AFEA53D7305
+# Check the signing key the release package installed against the fingerprint recorded
+# in Phosphor Petra Installer.
+key=/etc/pki/rpm-gpg/RPM-GPG-KEY-phosphor
+got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
+want="C3D792DCE6E66F95487A5D27BC3F4AFEA53D7305"
+if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
+for f in $got; do
+  case " $want " in
+    *" $f "*) ;;
+    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
+  esac
+done
+echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
+# Fetch its list of apps now, and let dnf accept the key just checked.
+sudo dnf -y makecache --repo=phosphor
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-test -x ~/Applications/Phosphor-x86_64.AppImage
+rpm -q phosphor-repo >/dev/null 2>&1
 ```
 
-- On its first start Phosphor offers to add itself to the app menu.
-- Run this step again to update to the newest release.
-- The checksum proves the download is the file GitHub published for the release. It is not a signature: it trusts GitHub and the Cate-Tech account.
+- If GNOME Software was open, close it fully (`gnome-software --quit`) and open it again. The first time, the list can take a few minutes.
+- This program and these apps come from the same person. Another person's repository deserves the same question you should ask here: do I trust them?
 
 What this changes for later:
 
-- The AppImage does not update itself: run this step again for a newer version.
+- From now on Cate-Tech can deliver updates to this computer through `dnf upgrade`, checked against the signing key recorded in Phosphor Petra Installer.
 
 To undo:
 
 ```bash
-rm ~/Applications/Phosphor-x86_64.AppImage
+sudo dnf remove phosphor-repo
+The apps stay; they stop updating.
+```
+
+### Phosphor Doc-Docs
+
+`phosphor-doc-doc` · GPL-3.0-or-later, with LibreOffice's engine (MPL-2.0)
+
+Letters, resumes, screenplays and Word files, in a program that works offline and has no account. LibreOffice's own engine works inside it, so files from other people open as they should.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-doc-doc
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-doc-doc >/dev/null 2>&1
+```
+
+- It is early (0.1). It is a word processor only: there is no Phosphor spreadsheet or presentation program yet. If you need those today, LibreOffice is still one command away: flatpak install --user flathub org.libreoffice.LibreOffice
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-doc-doc
+```
+
+### Phosphor Files
+
+`phosphor-fi` · GPL-3.0-or-later
+
+GNOME Files hides internal drives mounted under /mnt. Phosphor Files lists every drive the moment it is mounted, marks the one you start from, and finds 'Photos' when you type 'fotos'.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-fi
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-fi >/dev/null 2>&1
+```
+
+- GNOME Files stays installed, and stays the default until you change it.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-fi
+```
+
+### Phosphor Terminal
+
+`phosphor-terminal` · GPL-3.0-or-later
+
+A fork of Ptyxis, the terminal Enterprise Linux 10 ships, kept as a short list of changes: it can ask before pasting something with several lines, hide passwords and keys on screen, and show what the graphics card is doing.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-terminal
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-terminal >/dev/null 2>&1
+```
+
+- The terminal you have stays installed.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-terminal
+```
+
+### Phosphor Convert
+
+`phosphor-convert` · GPL-3.0-or-later
+
+It asks what you are trying to do (smaller for email, plays on any phone, make it a PDF) rather than which format you need, and does it on this computer.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-convert
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-convert >/dev/null 2>&1
+```
+
+- MP4 needs the full FFmpeg: run 'Play every common format' too.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-convert
+```
+
+### Phosphor Date
+
+`phosphor-date` · GPL-3.0-or-later
+
+No account and no server. Type a date and the results narrow with every digit.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-date
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-date >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-date
+```
+
+### Phosphor Calculator
+
+`phosphor-calculator` · GPL-3.0-or-later
+
+0.1 + 0.2 is 0.3, every sum goes on a tape, and 'Solve with steps' writes out how it got there, checking every line.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-calculator
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-calculator >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-calculator
+```
+
+### Phosphor Mic
+
+`phosphor-mic` · GPL-3.0-or-later
+
+It adds a 'Phosphor Mic' to PipeWire that any program can pick: OBS, Discord, a browser. One slider for each thing you can hear.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-mic
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-mic >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-mic
+```
+
+### Phosphor React
+
+`phosphor-react` · GPL-3.0-or-later
+
+A split-screen recorder with the setup already done: pick a camera, pick a window, press Record.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-react
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-react >/dev/null 2>&1
+```
+
+- It is new (0.1) and has not been tried with many cameras.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-react
+```
+
+### Phosphor Network
+
+`phosphor-network` · GPL-3.0-or-later
+
+It shares a wired connection with your other devices and, if the VPN drops, cuts their internet instead of falling back to your real address.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-network
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-network >/dev/null 2>&1
+```
+
+- It needs a Wi-Fi adapter that can be an access point; the app tells you.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-network
+```
+
+### Phosphor Lin2Win
+
+`phosphor-lin2win` · GPL-3.0-or-later
+
+A Windows ISO copied raw to a stick does not start a computer. Lin2Win does the manual method for you, checks every step, and reads the result back.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y lin2win
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q --whatprovides lin2win >/dev/null 2>&1
+```
+
+- It erases the USB stick you pick, after asking.
+
+To undo:
+
+```bash
+sudo dnf remove lin2win
+```
+
+### Phosphor
+
+`phosphor` · GPL-3.0-or-later
+
+Phosphor runs language models on this computer, with nothing sent anywhere. In the repository it is called Phosphor Local AI, and this installs it from there. As long as it is not there yet, this fetches the newest AppImage from GitHub instead, checks it against the release's published checksums, and puts it in ~/Applications.
+
+Needs first: The Phosphor repository, AppImage support.
+
+```bash
+# Install the RPM if the repository has it. If not, download the newest AppImage and its
+# checksums, and keep it only if they match.
+if [ -n "$(dnf -q --assumeno --disablerepo='*' --enablerepo=phosphor repoquery phosphor-local-ai </dev/null 2>/dev/null)" ]; then
+  sudo dnf install -y phosphor-local-ai
+else
+  mkdir -p ~/Applications && cd ~/Applications
+  curl -fL --progress-bar -o Phosphor-x86_64.AppImage.part https://github.com/The-Cate-Tech/phosphor/releases/latest/download/Phosphor-x86_64.AppImage
+  curl -fsSL -o Phosphor.SHA256SUMS https://github.com/The-Cate-Tech/phosphor/releases/latest/download/SHA256SUMS
+  want=$(awk '$2 ~ /^[*]?Phosphor-x86_64[.]AppImage$/ {print $1}' Phosphor.SHA256SUMS)
+  have=$(sha256sum Phosphor-x86_64.AppImage.part | cut -d' ' -f1)
+  rm -f Phosphor.SHA256SUMS
+  if [ -z "$want" ] || [ "$want" != "$have" ]; then
+    rm -f Phosphor-x86_64.AppImage.part
+    echo "The download does not match the release's checksum. Stopping."; exit 1
+  fi
+  chmod +x Phosphor-x86_64.AppImage.part
+  mv -f Phosphor-x86_64.AppImage.part Phosphor-x86_64.AppImage
+  echo "Checksum matches. Phosphor is in ~/Applications."
+fi
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -x ~/Applications/Phosphor-x86_64.AppImage || rpm -q phosphor-local-ai >/dev/null 2>&1
+```
+
+- The AppImage offers to add itself to the app menu on its first start. Run this step again to update it, or to move to the RPM; then delete the AppImage and its menu entry, which would hide the RPM's.
+- The AppImage's checksum proves the download is the file GitHub published for the release. It is not a signature: it trusts GitHub and the Cate-Tech account.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-local-ai    # the RPM
+rm ~/Applications/Phosphor-x86_64.AppImage    # the AppImage
 ```
 
 ## Browsers
@@ -1531,7 +1860,7 @@ Firefox is already here. These add the others.
 
 ### LibreWolf
 
-`librewolf` · MPL-2.0 · **Fedora too**
+`librewolf` · MPL-2.0
 
 LibreWolf publishes an RPM repository, so it updates with `dnf upgrade` like everything else and needs no Flatpak.
 
@@ -1593,7 +1922,7 @@ sudo rm /etc/yum.repos.d/librewolf.repo
 
 ### Brave
 
-`brave` · MPL-2.0 (the browser). Brave's optional services have their own terms · **Fedora too**
+`brave` · MPL-2.0 (the browser). Brave's optional services have their own terms
 
 Brave publishes an RPM repository that Rocky is listed for, so it updates with the rest of the system.
 
@@ -1649,7 +1978,7 @@ sudo rm /etc/yum.repos.d/brave-browser.repo
 
 ### Google Chrome
 
-`chrome` · Proprietary: Google Chrome Terms of Service · **non-free** · in Add-ons · **Fedora too**
+`chrome` · Proprietary: Google Chrome Terms of Service · **non-free** · in Add-ons
 
 Some sites and work tools are only tested on Chrome. Google's RPM repository keeps it updated with `dnf upgrade`.
 
@@ -1712,7 +2041,7 @@ git, editors, containers and Claude Code.
 
 ### Set your git name and address
 
-`git-identity` · git (GPL-2.0), already installed · **Fedora too**
+`git-identity` · git (GPL-2.0), already installed
 
 With no identity set, git invents one from your login and the computer's host name and writes it into every commit, permanently. An alias and a throwaway address work as well as real ones.
 
@@ -1732,7 +2061,7 @@ git config --global user.email <git_email>
 Counts as done when this succeeds:
 
 ```bash
-git config --global user.email >/dev/null 2>&1
+[ "$(git config --global user.name)" = @{git_name} ] && [ "$(git config --global user.email)" = @{git_email} ]
 ```
 
 What this changes for later:
@@ -1748,7 +2077,7 @@ git config --global --unset user.email
 
 ### Visual Studio Code
 
-`vscode` · Proprietary: Microsoft Software License Terms (the build); the source is MIT · **non-free** · in Add-ons · **Fedora too**
+`vscode` · Proprietary: Microsoft Software License Terms (the build); the source is MIT · **non-free** · in Add-ons
 
 Microsoft publishes VS Code as an RPM repository, so it updates with `dnf upgrade`. Microsoft's build adds its extension marketplace and telemetry to the open-source code.
 
@@ -1808,7 +2137,7 @@ sudo rm /etc/yum.repos.d/vscode.repo
 
 ### Docker Engine
 
-`docker` · Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd) · **Fedora too**
+`docker` · Apache-2.0 (Docker Engine, CLI, Compose, Buildx, containerd)
 
 Rocky ships Podman, which runs most containers the same way. Some projects need Docker itself: Compose files that rely on Docker's behaviour, or tools that talk to the Docker socket. Docker publishes a repository for Enterprise Linux 10, and Docker and Podman can live side by side.
 
@@ -1857,47 +2186,6 @@ Counts as done when this succeeds:
 rpm -q docker-ce >/dev/null 2>&1 && systemctl is-enabled --quiet docker
 ```
 
-On Fedora, instead:
-
-```bash
-# Remove podman-docker if present: it is Podman pretending to be the `docker` command,
-# and would collide with the real one. Podman stays.
-if rpm -q podman-docker >/dev/null 2>&1; then
-  sudo dnf remove -y podman-docker
-fi
-# Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Phosphor Petra Installer, then trust it.
-key=$(mktemp)
-trap 'rm -f "$key"' EXIT
-curl -fsSL -o "$key" https://download.docker.com/linux/fedora/gpg
-got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
-want="060A61C51B558A7F742B77AAC52FEB6B621E9F35"
-if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
-for f in $got; do
-  case " $want " in
-    *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
-  esac
-done
-echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
-sudo rpm --import "$key"
-# Write Docker's repository file, with signature checking on.
-sudo tee /etc/yum.repos.d/docker-ce.repo >/dev/null <<'REPO'
-[docker-ce-stable]
-name=Docker CE Stable - $basearch
-baseurl=https://download.docker.com/linux/fedora/$releasever/$basearch/stable
-enabled=1
-gpgcheck=1
-gpgkey=https://download.docker.com/linux/fedora/gpg
-REPO
-# Install the engine, its command, containerd, Buildx and Compose.
-sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-# Start Docker now and at every boot.
-sudo systemctl enable --now docker
-# Check it works.
-sudo docker run --rm hello-world
-```
-
 - Phosphor Petra Installer does not add you to the `docker` group: membership is the same as having root, without a password. Use `sudo docker`, or Docker's rootless mode (`dockerd-rootless-setuptool.sh install`, docs.docker.com/engine/security/rootless/).
 - If dnf reports a conflict with `runc`, something installed needs runc, which containerd.io replaces. Remove that first, or use Podman.
 - Docker adds its own firewalld zone and rules for published ports.
@@ -1918,14 +2206,14 @@ Images and volumes stay in /var/lib/docker until you delete it.
 
 ### Distrobox
 
-`distrobox` · GPL-3.0-only · **Fedora too**
+`distrobox` · GPL-3.0-only
 
 Some software is only packaged for one distribution. Distrobox runs that distribution in a Podman container that shares your home folder, devices and desktop, so its apps feel native and nothing touches Rocky itself.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install Distrobox and Podman (on Rocky, Distrobox comes from EPEL).
+# Install Distrobox and Podman (Distrobox comes from EPEL).
 sudo dnf install -y distrobox podman
 ```
 
@@ -1944,11 +2232,42 @@ To undo:
 sudo dnf remove distrobox
 ```
 
+### Android tools: adb and fastboot
+
+`android-tools` · Apache-2.0 (the tools); Google's download is under the Android SDK terms · **non-free** · in Add-ons
+
+adb and fastboot are how a computer talks to an Android phone, and nobody packages them for Enterprise Linux 10. This takes Google's newest stable release, checks it against the checksum in Google's own list, and lets you open a phone without root.
+
+Terms: <https://developer.android.com/studio/terms>
+
+```bash
+# Fetch and check the tools, link them into ~/.local/bin, and add the udev rule for
+# phones.
+bash "$PETRA_HELPERS"/android-tools install
+```
+
+Counts as done when this succeeds:
+
+```bash
+test -x ~/.local/share/android/platform-tools/adb && test -e /etc/udev/rules.d/70-petra-android.rules
+```
+
+- On the phone: turn on Developer options, then USB debugging, plug it in, run `adb devices`, and accept the question on the phone's screen.
+- Google's checksum is a SHA-1. It shows the download is whole; what makes it Google's is the encrypted connection to dl.google.com.
+- To update them, delete ~/.local/share/android and run this step again.
+
+To undo:
+
+```bash
+rm -r ~/.local/share/android ~/.local/bin/adb ~/.local/bin/fastboot
+sudo rm /etc/udev/rules.d/70-petra-android.rules
+```
+
 ### Claude Code
 
-`claude-code` · Proprietary: Anthropic's Commercial or Consumer Terms · **non-free** · in Add-ons · **Fedora too**
+`claude-code` · Proprietary: Anthropic's Commercial or Consumer Terms · **non-free** · in Add-ons
 
-Anthropic publishes a signed dnf repository for Fedora and RHEL, which covers Rocky. Installed from it, Claude Code updates with `dnf upgrade` and lives where every other program does, instead of in a script-managed folder.
+Anthropic publishes a signed dnf repository for RHEL, which covers Rocky. Installed from it, Claude Code updates with `dnf upgrade` and lives where every other program does, instead of in a script-managed folder.
 
 Terms: <https://www.anthropic.com/legal/consumer-terms>
 
@@ -2011,7 +2330,7 @@ Tailscale, and a fixed address on your home network.
 
 ### Tailscale
 
-`tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source · **Fedora too**
+`tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source
 
 Tailscale builds a private WireGuard network between your own devices. A media server or SSH becomes reachable from your phone anywhere, while nothing is exposed to the internet.
 
@@ -2049,52 +2368,13 @@ sudo dnf install -y tailscale
 sudo systemctl enable --now tailscaled
 # Sign this computer in. It prints a link: open it in a browser and approve the device.
 # --operator lets you run `tailscale` without sudo afterwards.
-sudo tailscale up --operator="$USER"
+sudo tailscale up --timeout=10m --operator="$USER"
 ```
 
 Counts as done when this succeeds:
 
 ```bash
 rpm -q tailscale >/dev/null 2>&1 && systemctl is-enabled --quiet tailscaled
-```
-
-On Fedora, instead:
-
-```bash
-# Fetch the publisher's signing key, refuse it unless every key in it matches a
-# fingerprint recorded in Phosphor Petra Installer, then trust it.
-key=$(mktemp)
-trap 'rm -f "$key"' EXIT
-curl -fsSL -o "$key" https://pkgs.tailscale.com/stable/fedora/repo.gpg
-got=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}' || true)
-want="2596A99EAAB33821893C0A79458CA832957F5868"
-if [ -z "$got" ]; then echo "No signing key could be read. Stopping."; exit 1; fi
-for f in $got; do
-  case " $want " in
-    *" $f "*) ;;
-    *) echo "The signing key $f is NOT one Phosphor Petra Installer recorded. Stopping: see this step's notes."; exit 1 ;;
-  esac
-done
-echo "Every signing key matches a fingerprint recorded in Phosphor Petra Installer."
-sudo rpm --import "$key"
-# Write Tailscale's repository file, with signature checking on.
-sudo tee /etc/yum.repos.d/tailscale.repo >/dev/null <<'REPO'
-[tailscale-stable]
-name=Tailscale stable
-baseurl=https://pkgs.tailscale.com/stable/fedora/$basearch
-enabled=1
-type=rpm
-repo_gpgcheck=1
-gpgcheck=1
-gpgkey=https://pkgs.tailscale.com/stable/fedora/repo.gpg
-REPO
-# Install it.
-sudo dnf install -y tailscale
-# Start the service now and at every boot.
-sudo systemctl enable --now tailscaled
-# Sign this computer in. It prints a link: open it in a browser and approve the device.
-# --operator lets you run `tailscale` without sudo afterwards.
-sudo tailscale up --operator="$USER"
 ```
 
 - In the Tailscale admin console, turn on key expiry and device approval, so a lost or stolen computer cannot stay on your tailnet.
@@ -2117,7 +2397,7 @@ sudo rm /etc/yum.repos.d/tailscale.repo
 
 ### Fixed address on your home network
 
-`static-ip` · NetworkManager (GPL-2.0-or-later), already installed · **Fedora too**
+`static-ip` · NetworkManager (GPL-2.0-or-later), already installed
 
 A server whose address moves breaks every app that remembers it. A router reservation does the same job, but an ISP's router is often managed from the ISP's cloud app, which then learns this computer's name and hardware address. Setting it here tells the router nothing.
 
@@ -2141,7 +2421,7 @@ ip -4 -brief addr show && ping -c 2 <gateway>
 Counts as done when this succeeds:
 
 ```bash
-ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null
+ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null && nmcli -g ipv4.method connection show @{connection} | grep -cx manual >/dev/null
 ```
 
 - The router does not know about this address, so it could hand the same one to another device. Choosing one near the top of the range makes that unlikely.
@@ -2166,7 +2446,7 @@ Steam as a Flatpak, controllers, Proton builds, overlays.
 
 ### Steam
 
-`steam` · Proprietary: Steam Subscriber Agreement · **non-free** · in Add-ons · **Fedora too**
+`steam` · Proprietary: Steam Subscriber Agreement · **non-free** · in Add-ons
 
 Enterprise Linux 10 dropped every 32-bit package, and Steam needs 32-bit libraries, so the RPM route is closed. The Flatpak carries its own 32-bit runtime inside the sandbox and touches nothing on the system.
 
@@ -2240,14 +2520,14 @@ What this changes for later:
 
 ### Controller access for Steam
 
-`steam-devices` · MIT · **Fedora too**
+`steam-devices` · MIT
 
 Steam Input talks to controllers directly and creates a virtual gamepad through /dev/uinput. A Flatpak cannot install rules on the system, so without these Steam warns and gamepads misbehave. EPEL packages Valve's rules.
 
 Needs first: EPEL and CRB.
 
 ```bash
-# Install Valve's rules (EPEL on Rocky; Fedora has them).
+# Install Valve's rules (EPEL).
 sudo dnf install -y steam-devices
 # Make udev apply them now.
 sudo udevadm control --reload-rules && sudo udevadm trigger
@@ -2271,7 +2551,7 @@ sudo dnf remove steam-devices
 
 ### Xbox controllers over Bluetooth
 
-`xpadneo` · GPL-3.0 · **Fedora too**
+`xpadneo` · GPL-3.0
 
 Over Bluetooth these controllers need xpadneo for correct buttons, rumble and battery level. It is a kernel module built here by DKMS.
 
@@ -2280,8 +2560,8 @@ Needs first: What drivers need to build.
 ```bash
 # Bluetooth tools (GNOME already has them).
 sudo dnf install -y bluez
-# Fetch xpadneo at the commit that was read and built on Rocky 10.2 (and on Fedora 45's
-# kernel 7.3), and run its installer, which registers the module with DKMS.
+# Fetch xpadneo at the commit that was read and built on Rocky 10, and run its
+# installer, which registers the module with DKMS.
 src=$(mktemp -d) && git clone -q https://github.com/atar-axis/xpadneo.git "$src" && git -C "$src" checkout -q 56b538d951300bf804f6631738603c5eb14c04f0
 (cd "$src" && sudo ./install.sh)
 sudo rm -rf "$src"
@@ -2347,7 +2627,7 @@ sudo dkms remove hid-xpadneo --all
 
 ### Xbox controllers over USB (wired)
 
-`xpad` · GPL-2.0-or-later · **Fedora too**
+`xpad` · GPL-2.0-or-later
 
 Red Hat builds Enterprise Linux 10's kernel without `xpad`, so an Xbox pad plugged in by cable gets no driver at all: no buttons, no rumble, nothing in Steam. paroj/xpad is the maintained copy of the kernel's own driver, with newer devices added, and DKMS rebuilds it for every kernel update.
 
@@ -2442,7 +2722,7 @@ sudo rm -rf /usr/src/xpad-0.4
 
 ### ProtonPlus
 
-`protonplus` · GPL-3.0 · **Fedora too**
+`protonplus` · GPL-3.0
 
 Some games need a newer or patched Proton than Steam ships. ProtonPlus downloads those builds into Steam's own folder.
 
@@ -2471,7 +2751,7 @@ flatpak uninstall --user com.vysp3r.ProtonPlus
 
 ### MangoHud and gamescope for Steam
 
-`steam-overlays` · MIT (MangoHud), BSD-2-Clause (gamescope) · **Fedora too**
+`steam-overlays` · MIT (MangoHud), BSD-2-Clause (gamescope)
 
 Inside the sandbox these are Vulkan layers, and a layer loads only if its branch matches the runtime Steam itself runs on.
 
@@ -2495,7 +2775,7 @@ flatpak list --user --runtime --columns=application 2>/dev/null | grep -c Vulkan
 
 ### Heroic Games Launcher
 
-`heroic` · GPL-3.0 · **Fedora too**
+`heroic` · GPL-3.0
 
 An open launcher for the stores that have no Linux client of their own.
 
@@ -2526,135 +2806,114 @@ Jellyfin serving one folder to your home network.
 
 ### Jellyfin server
 
-`jellyfin` · GPL-2.0 · **Fedora too**
+`jellyfin` · GPL-2.0-only (Jellyfin); its FFmpeg decodes patent-encumbered formats · **patents** · in Add-ons
 
-Jellyfin has no repository for Enterprise Linux 10; the guides that exist install hand-downloaded packages built for version 7. The Flatpak updates itself, and its whole state is one folder you can move to another machine.
+Jellyfin streams your films, shows and music to every screen in the house, with no account anywhere. RPM Fusion packages it for Enterprise Linux 10: it runs as a system service, as a user of its own that cannot see your files until you say so, uses the graphics card directly, and updates with `dnf upgrade`.
 
-Needs first: Flathub, for your user.
+Terms: <https://rpmfusion.org/FAQ#Free_repository>
+
+Needs first: RPM Fusion free.
 
 ```bash
-# Install it for your user only, from Flathub.
-flatpak install --user -y flathub org.jellyfin.JellyfinServer
+# If EPEL's reduced FFmpeg is installed, put the full one in its place, in one go.
+if rpm -q ffmpeg-free >/dev/null 2>&1 || rpm -q libavcodec-free >/dev/null 2>&1; then
+  sudo dnf install -y ffmpeg --allowerasing
+fi
+# Install the server and its web page.
+sudo dnf install -y jellyfin
+# The package lets Jellyfin's user mount and unmount anything as root, with no password.
+# Nothing here needs that, so those two lines are switched off.
+if sudo test -f /etc/sudoers.d/jellyfin-sudoers; then
+  sudo sed -i -E 's#^(jellyfin ALL=.*NOPASSWD: /bin/u?mount)$#\# off (Phosphor Petra Installer): \1#' /etc/sudoers.d/jellyfin-sudoers
+  sudo visudo -cf /etc/sudoers.d/jellyfin-sudoers
+fi
+# Start it now and at every boot.
+sudo systemctl enable --now jellyfin
+# Wait until it says it is healthy, for up to three minutes. The first start builds its
+# database and must not be interrupted.
+for _ in $(seq 90); do
+  state=$(curl -fsS -m 2 http://localhost:8096/health 2>/dev/null || true)
+  if [ "$state" = Healthy ]; then break; fi
+  sleep 2
+done
+echo "Jellyfin: ${state:-no answer}"
+[ "$state" = Healthy ]
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-flatpak info --user org.jellyfin.JellyfinServer >/dev/null 2>&1
+rpm -q jellyfin-server jellyfin-web >/dev/null 2>&1 && systemctl is-enabled --quiet jellyfin
 ```
 
-- Then open http://localhost:8096 and add libraries by their real paths. Paths are case-sensitive.
-- State lives in ~/.var/app/org.jellyfin.JellyfinServer: users, watch history, metadata. Back that folder up; it is not stored with the media.
-- While scanning, 'Unsupported codec with id 98304' is a font attached to an MKV for subtitles, not a missing codec.
-- For hardware transcoding on NVIDIA: run 'NVIDIA libraries for Flatpak apps', restart Jellyfin, then Dashboard, Playback, Transcoding, NVENC.
-- A Flatpak runs only while something starts it. See 'Start Jellyfin at boot'.
-- Check who publishes a Flatpak before trusting it: its Flathub page shows a verified badge when the publisher is the project itself.
+- Then open http://localhost:8096, make your account, and add libraries by their real paths (after 'Give Jellyfin its media folder'). Paths are case-sensitive.
+- Its state is in /var/lib/jellyfin and /etc/jellyfin: users, watch history, metadata. Back those up; they are not stored with the media.
+- For hardware transcoding on NVIDIA: with the driver installed, Dashboard, Playback, Transcoding, NVENC. The RPM needs no separate NVIDIA runtime.
+- Also run 'Never suspend', or the server sleeps with the desktop.
+
+What this changes for later:
+
+- Jellyfin starts at every boot and runs with nobody logged in. Until the firewall step, only this computer can reach it.
+- ffmpeg comes from RPM Fusion from now on, in place of ffmpeg-free.
 
 To undo:
 
 ```bash
-flatpak uninstall --user org.jellyfin.JellyfinServer
+sudo systemctl disable --now jellyfin
+sudo dnf remove jellyfin jellyfin-server jellyfin-web
+Its state stays in /var/lib/jellyfin and /etc/jellyfin until you delete it.
 ```
 
 ### Give Jellyfin its media folder
 
-`jellyfin-access` · Flatpak (LGPL-2.1-or-later) · **Fedora too**
+`jellyfin-access` · acl (GPL-2.0-or-later), systemd (LGPL-2.1-or-later)
 
-By default the sandbox cannot see your drives. Read-only access means a bug or a bad plugin cannot change or delete your library.
+Jellyfin runs as a user of its own that cannot see your drives. This lets that user read one folder, and has systemd show it to the service read-only, so a bug or a bad plugin cannot change or delete your library.
 
 Needs first: Jellyfin server.
 
 You are asked for: Media folder (The folder holding your library.)
 
 ```bash
-# Allow reading that folder, and only that.
-flatpak override --user org.jellyfin.JellyfinServer --filesystem=<media_ro>
-# Show the result.
-flatpak override --user --show org.jellyfin.JellyfinServer
+# Let Jellyfin's user read that folder, now and for files added later, and make it
+# read-only for the service.
+sudo bash "$PETRA_HELPERS"/jellyfin-folder allow <media_path>
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null | grep -cF -- @{media_ro} >/dev/null
+grep -qsxF -- @{media_line} /etc/systemd/system/jellyfin.service.d/petra-media.conf
 ```
 
-- Drop the `:ro` (in Flatseal) only if you want Jellyfin to save artwork next to your files.
+- Run it again with another path for a second folder.
+- Read-only means Jellyfin cannot save artwork next to your files; it keeps artwork in its own folder instead.
+- A big library takes a minute: every file gets the access rule.
 
 What this changes for later:
 
-- Jellyfin can read that folder (read-only) for as long as the permission stays.
+- Every file in that folder gets an access rule that lets Jellyfin's user read it, and files added later inherit it.
 
 To undo:
 
 ```bash
-flatpak override --user --reset org.jellyfin.JellyfinServer
-```
-
-### Start Jellyfin at boot
-
-`jellyfin-service` · systemd (LGPL-2.1-or-later), already installed · **Fedora too**
-
-Without this, every restart takes the server down until someone logs in and launches it by hand, and every TV in the house loses it.
-
-Needs first: Jellyfin server.
-
-```bash
-# Write the service file into your own systemd folder.
-mkdir -p ~/.config/systemd/user
-cat > ~/.config/systemd/user/jellyfin.service <<'UNIT'
-[Unit]
-Description=Jellyfin media server (Flatpak)
-After=network-online.target
-
-[Service]
-ExecStart=/usr/bin/flatpak run --user org.jellyfin.JellyfinServer
-ExecStop=/usr/bin/flatpak kill org.jellyfin.JellyfinServer
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=default.target
-UNIT
-# Stop a copy started by hand (it holds port 8096), then start the service.
-flatpak kill org.jellyfin.JellyfinServer 2>/dev/null || true
-systemctl --user daemon-reload && systemctl --user enable --now jellyfin.service
-# Let your services run at boot, before and without a login.
-sudo loginctl enable-linger "$USER"
-# Check that it is running.
-sleep 5; systemctl --user is-active jellyfin.service
-```
-
-Counts as done when this succeeds:
-
-```bash
-systemctl --user is-enabled --quiet jellyfin.service 2>/dev/null
-```
-
-- Add `--no-pager` to systemctl, or press q: a status screen ending in (END) is the pager, and Ctrl+C does not leave it.
-- Also run 'Never suspend', or the server sleeps with the desktop.
-
-What this changes for later:
-
-- Jellyfin starts at boot and keeps running after you log out. That is 'lingering' for your user, which keeps any other user service you add running too.
-
-To undo:
-
-```bash
-systemctl --user disable --now jellyfin.service
-rm ~/.config/systemd/user/jellyfin.service
-sudo loginctl disable-linger "$USER"
+Delete /etc/systemd/system/jellyfin.service.d/petra-media.conf, then:
+sudo setfacl -R -x u:jellyfin -x d:u:jellyfin FOLDER
+sudo systemctl daemon-reload && sudo systemctl restart jellyfin
 ```
 
 ### Open Jellyfin to your home network
 
-`jellyfin-firewall` · firewalld (GPL-2.0-or-later), already installed · **Fedora too**
+`jellyfin-firewall` · firewalld (GPL-2.0-or-later), already installed
 
 Rocky's firewall blocks the port, so the server answers on the computer itself and nowhere else: phones and TVs just time out. This rule admits your home network and still refuses everything else.
 
 You are asked for: Home network (Addresses allowed to connect.)
 
 ```bash
+# Check the firewall is on.
+systemctl is-active --quiet firewalld \
+  || { echo "The firewall is not running, so there is no port to open."; exit 1; }
 # Allow TCP 8096 from that network, permanently.
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8096" protocol="tcp" accept'
 # Apply it and show the rules now in force.

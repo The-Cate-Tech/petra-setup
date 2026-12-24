@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Apps whose publisher offers an RPM but no dnf repository for Enterprise Linux: Proton's.
+#
+#   petra-fetch install NAME...   install, or bring up to the newest release
+#   petra-fetch update            the same, for everything it installed here before
+#   petra-fetch list              what it knows, and what it installed here
+#
+# Run it as your own user. It calls sudo only to hand a checked RPM to dnf.
+#
+# What is checked before anything is installed:
+#   Proton Mail, Pass   the SHA-512 Proton publishes beside the download
+#   Proton Bridge       the RPM's own signature, by the key recorded below
+# A checksum from the same place as the file proves the download is whole and is the file
+# the publisher put there. It is not a signature: it trusts proton.me.
+# docs/DECISIONS.md, D-88.
+set -Eeuo pipefail
+export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: petra-fetch failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
+
+BRIDGE_KEY=https://proton.me/download/bridge/bridge_pubkey.gpg
+BRIDGE_FPR=D51E64D3E63EDC3EEF7864CEE2C75D68E6234B07   # Proton, recorded 2026-12-23
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/petra-setup/fetched
+
+# name | how it is checked | Proton's list of releases | the RPM's package name | title
+TABLE='
+proton-mail|proton|https://proton.me/download/mail/linux/version.json|proton-mail|Proton Mail
+proton-pass|proton|https://proton.me/download/PassDesktop/linux/x64/version.json|proton-pass|Proton Pass
+proton-bridge|bridge|https://proton.me/download/bridge/version_linux.json|protonmail-bridge|Proton Mail Bridge
+'
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
+
+lookup() {  # lookup NAME: sets kind, from, pkg, title
+    local name
+    while IFS='|' read -r name kind from pkg title; do
+        [ "$name" = "$1" ] && return 0
+    done <<< "$TABLE"
+    return 1
+}
+
+remembered() { sed -n "s/^$2=//p" "$STATE/$1" 2>/dev/null || true; }
+
+remember() {  # remember NAME VERSION SUM
+    mkdir -p "$STATE"
+    printf 'version=%s\nsum=%s\n' "$2" "$3" > "$STATE/$1"
+}
+
+in_place() { rpm -q "$2" >/dev/null 2>&1; }   # in_place NAME PKG
+
+fetch() { curl -fL --retry 3 --proto '=https' --progress-bar -o "$1" "$2"; }
+fetch_text() { curl -fsSL --retry 3 --proto '=https' -o "$1" "$2"; }
+
+install_rpm() {  # install_rpm FILE PKG TITLE
+    local have
+    have=$(rpm -qp --qf '%{NAME}' "$1" 2>/dev/null) || die "$3: the download is not an RPM."
+    [ "$have" = "$2" ] || die "$3: the RPM calls itself '$have', not '$2'."
+    sudo dnf install -y "$1"
+    rpm -q "$2" >/dev/null 2>&1 || die "$3: dnf did not install $2."
+}
+
+proton_app() {  # Proton Mail and Pass: the newest stable release fully rolled out
+    local version url want have file
+    fetch_text "$WORK/list.json" "$from"
+    read -r version url want < <(python3 -I - "$WORK/list.json" <<'PY'
+import json, re, sys
+def key(v):
+    return [int(p) for p in re.findall(r"\d+", v)]
+best = None
+for r in json.load(open(sys.argv[1])).get("Releases", []):
+    if r.get("CategoryName") != "Stable" or r.get("RolloutPercentage", r.get("RolloutProportion", 1)) < 1:
+        continue
+    for f in r.get("File", []):
+        if f.get("Url", "").endswith(".rpm") and (best is None or key(r["Version"]) > key(best[0])):
+            best = (r["Version"], f["Url"], f.get("Sha512CheckSum", ""))
+print(*(best or ("", "", "")))
+PY
+    ) || true
+    [[ "${url:-}" == https://proton.me/download/* && "${want:-}" =~ ^[0-9a-f]{128}$ ]] \
+        || die "$title: Proton's release list could not be understood."
+    if [ "$(remembered "$name" sum)" = "$want" ] && in_place "$name" "$pkg"; then
+        say "$title $version is installed and is the newest."; return
+    fi
+    say "Downloading $title $version"
+    file="$WORK/$pkg.rpm"
+    fetch "$file" "$url"
+    have=$(sha512sum "$file" | cut -d' ' -f1)
+    [ "$have" = "$want" ] || die "$title: the download does not match Proton's SHA-512."
+    say "The download matches the SHA-512 Proton publishes"
+    install_rpm "$file" "$pkg" "$title"
+    remember "$name" "$version" "$want"
+}
+
+bridge_app() {  # Proton Mail Bridge: signed by Proton, no checksum published
+    local version url have file
+    fetch_text "$WORK/list.json" "$from"
+    read -r version url < <(python3 -I - "$WORK/list.json" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1])).get("stable", {})
+print(s.get("Version", ""), next((u for u in s.get("Installers", []) if u.endswith(".rpm")), ""))
+PY
+    ) || true
+    [[ "${url:-}" == https://proton.me/download/bridge/*.rpm ]] \
+        || die "$title: Proton's release list could not be understood."
+    if [ "$(remembered "$name" sum)" = "$version" ] && in_place "$name" "$pkg"; then
+        say "$title $version is installed and is the newest."; return
+    fi
+    fetch_text "$WORK/key" "$BRIDGE_KEY"
+    have=$(gpg --homedir "$WORK" --show-keys --with-colons "$WORK/key" 2>/dev/null \
+        | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}')
+    [ "$have" = "$BRIDGE_FPR" ] || die "$title: the signing key is not the one recorded ($BRIDGE_FPR)."
+    say "Downloading $title $version"
+    file="$WORK/$pkg.rpm"
+    fetch "$file" "$url"
+    # against a key ring holding that one key and nothing else
+    mkdir "$WORK/rpmdb"
+    rpmkeys --dbpath "$WORK/rpmdb" --import "$WORK/key"
+    rpmkeys --dbpath "$WORK/rpmdb" -K "$file" | grep -F 'digests signatures OK' >/dev/null \
+        || die "$title: the RPM's signature does not verify."
+    say "The RPM is signed by Proton's recorded key"
+    install_rpm "$file" "$pkg" "$title"
+    remember "$name" "$version" "$version"
+}
+
+install_one() {
+    name=$1
+    lookup "$name" || die "'$name' is not something petra-fetch knows. Try: petra-fetch list"
+    WORK=$(mktemp -d)
+    case "$kind" in
+        proton) proton_app ;;
+        bridge) bridge_app ;;
+    esac
+    rm -rf "$WORK"
+}
+
+command -v dnf >/dev/null || die "this is for Rocky Linux and RHEL 10: there is no dnf here."
+WORK=
+trap '[ -z "$WORK" ] || rm -rf "$WORK"' EXIT
+case "${1:-}" in
+    install)
+        [ "$(id -u)" -ne 0 ] || die "run this as your own user: it calls sudo itself."
+        [ $# -ge 2 ] || die "say what to install. Try: petra-fetch list"
+        shift
+        for wanted in "$@"; do install_one "$wanted"; done
+        ;;
+    update)
+        [ "$(id -u)" -ne 0 ] || die "run this as your own user: it calls sudo itself."
+        found=0
+        for f in "$STATE"/*; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f")
+            lookup "$n" || continue
+            if in_place "$n" "$pkg"; then
+                found=1
+                install_one "$n"
+            else
+                rm -f "$f"          # it was removed by hand since
+            fi
+        done
+        [ "$found" = 1 ] || say "Nothing here was installed by petra-fetch."
+        ;;
+    list)
+        while IFS='|' read -r name kind from pkg title; do
+            [ -n "$name" ] || continue
+            if [ -f "$STATE/$name" ] && in_place "$name" "$pkg"; then
+                printf '%-18s %-20s installed: %s\n' "$name" "$title" "$(remembered "$name" version)"
+            else
+                printf '%-18s %-20s -\n' "$name" "$title"
+            fi
+        done <<< "$TABLE"
+        ;;
+    *) sed -n '5,11p' "$0"; exit 2 ;;
+esac

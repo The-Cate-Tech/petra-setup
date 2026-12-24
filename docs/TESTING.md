@@ -2,11 +2,11 @@
 
 Petra Setup runs commands as root, and some of its steps erase drives. You should know
 exactly how much of it has been proven, so here it is without rounding up. Status as of
-0.3.1, 2026-12-12.
+0.4.0, 2026-12-23.
 
 ## 1. Automated, on every change
 
-`python3 -m pytest`: **192 tests**, all passing.
+`python3 -m pytest`: **227 tests**, all passing.
 
 - **The catalog's rules**: unique ids; groups in order; prerequisites before the steps
   that need them; an explanation, licence and a note on every command; terms exactly on
@@ -42,10 +42,46 @@ exactly how much of it has been proven, so here it is without rounding up. Statu
 - **The shell session**: output, exit codes, strict mode, Stop, helper staging, and that
   its private folder is removed.
 
-Fedora: 45 steps were also run on Fedora 45 in a container; [FEDORA.md](FEDORA.md#how-it-was-tested)
-lists them.
+## 2. What 0.4.0 was tested on (2026-12-22 and 23)
 
-## 2. On Rocky Linux 10.3, in a container
+**A Rocky Linux 10.3 virtual machine**: a real kernel, SELinux enforcing, real LVM, four
+virtual drives, and restarts. It had no desktop.
+
+| Step | Result |
+|---|---|
+| hostname, kernel-cap, epel, rpmfusion-free, phosphor-repo, drive-tools, android-tools | passed |
+| format-drive | passed. After a restart the drive did **not** mount: it was given 10 seconds to answer. Now 90; mounted at the next restart |
+| grow-root | passed, on the running `/` |
+| create-pool, as a mirror | passed; both copies complete, healthy after restarts |
+| restore-points | first copy made in five minutes, daily timer on; one file brought back intact |
+| restore point with a nearly full drive | refuses and changes nothing, as it should |
+| jellyfin, jellyfin-access | passed: the server is healthy, reads the folder and cannot write to it |
+| jellyfin-firewall | stopped with a clear message: this small Rocky image has no firewalld |
+| `petra-setup verify`, before and after restarts | correct each time; it is what found the drive |
+| SELinux | nothing denied during any of it |
+
+**A Rocky Linux 10.3 container with systemd**: archives, unrar, codecs, dvd, vlc, jellyfin and its
+folder and firewall rule, the Claude app's RPM, git-identity, Proton Pass, Mail and Bridge,
+distrobox, flathub, every Phosphor app from the repository, the update step, drive-tools,
+tray-icons, gnome-tweaks and no-suspend passed. Docker stopped on what a container cannot do.
+Tailscale stops at its sign-in, as it must.
+
+**RHEL 10.3**, Red Hat's free base image (UBI): EPEL, RPM Fusion, ELRepo and the Phosphor
+repository are added correctly. Apps with a window could not be installed there, because that
+image leaves out the desktop libraries.
+
+**The RPM**: built on a clean Rocky 10, installed with only BaseOS and AppStream switched on, and
+held to the Phosphor store's standards with nothing to fix. In a rehearsal with a throwaway
+signing key, GNOME Software 47.5 on Rocky found it by searching "phosphor", and its window opened.
+
+**The Flatpak**: installed and started; the window opened from it (Ubuntu host,
+Wayland). On an X11 desktop it also needs the system's `libxcb-cursor`; GNOME on Rocky and RHEL
+10 is Wayland.
+
+**Debian 13 and Arch Linux**: the AppImage starts, says it is made for Rocky and RHEL, and runs
+nothing.
+
+## 3. On Rocky Linux 10.3, in a container (0.3 and older)
 
 A privileged `rockylinux/rockylinux:10` container (Rocky 10.3, dnf 4.20), as an ordinary
 user with sudo. What a container cannot have: systemd as PID 1, udev, device-mapper (so
@@ -60,7 +96,7 @@ no LVM volumes), a GPU, a GNOME session, Secure Boot. Everything below ran for r
 | librewolf, brave, chrome, vscode, claude-code, distrobox, steam-devices | key checked, repository written, package installed; `claude --version` runs |
 | docker, tailscale | key, repository and packages installed (Docker beside Podman, which stayed); stopped at `systemctl enable`, as expected without systemd |
 | flathub, git-identity, phosphor | ran as the user; Phosphor's AppImage downloaded and matched its checksums |
-| claude-desktop | the helper verified Anthropic's key, the `Release` signature and date, the package list and the package; installed 18.35363.2 under /opt; every library it links resolved after the step's package list; `--version` runs; a second run leaves the same version alone |
+| claude-desktop (0.3) | the helper verified Anthropic's key, the `Release` signature and date, the package list and the package; installed 18.35363.2 under /opt; every library it links resolved after the step's package list; `--version` runs; a second run leaves the same version alone |
 
 **All twelve recorded key fingerprints** were checked against the live keys, and a
 made-up key, alone and hidden beside EPEL's, was refused.
@@ -127,23 +163,22 @@ passes the restore-point service and timer.
 
 **The built releases** (0.3.0): checksums verify; both AppImages start on Rocky 10.3 and
 report the right edition and step count (66 and 22); the window opens inside the
-AppImage off-screen with its bundled Qt and stays open. On Fedora 45 the AppImage starts
-too, and lists the Fedora steps as applicable and the rest as not for Fedora yet.
+AppImage off-screen with its bundled Qt and stays open.
 
-## 3. Not tested
+## 4. Not tested
 
-- **A real Rocky desktop, end to end.** The window has not been seen on GNOME Wayland,
-  the password box has not had a real person type into it on Rocky, and no step has run
-  with systemd, udev, SELinux enforcing and a real session together. First run on a real
-  machine: Preview first, keep "Ask before each command" on, one group at a time.
+- **A real Rocky desktop, end to end.** The window opened on Rocky with GNOME's window manager
+  in a container, and the steps ran in a VM without a desktop; nobody has yet clicked through it
+  on a real GNOME session with the password box. First run on a real machine: Preview first,
+  keep "Ask before each command" on, one group at a time.
+- **RHEL 10 as an installed desktop.** Red Hat's free base image was used (section 2). It has none of
+  the desktop libraries, and no subscription was available.
 - **Taking room from /home** on a real computer from a real live USB (it passes on real
   LVM in CI). It is marked in the window as not yet tested on a real computer.
-- **LVM**: creating a pool (`lvcreate` spanned, striped, `raid1`), taking one apart, and
-  growing `/` (`lvextend -r`) could not run without device-mapper. Their checks and
-  arguments are tested; the LVM commands themselves are not. Try them on a spare
-  machine or VM before trusting them with data.
-- **GNOME-only steps**: tray icons (the `gsettings` edit), Tweaks' button layout, never
-  suspend; and Snap (needs systemd).
+- **A striped pool, and taking one apart**, on real LVM. A mirror was made for real.
+- **GNOME-only steps** changed the right settings (tray icons, Tweaks' buttons, never suspend)
+  but were not seen in a session. Snap was not run.
+- **ROCm** with an AMD card, **adb** with a phone, **Tailscale's** sign-in.
 - **The ELRepo NVIDIA route**: its packages resolve on Rocky 10.3 (`kmod-nvidia-open`
   and `nvidia-x11-drv` 595.112.07, 53 packages in all), its certificate's SHA-256 was
   recorded, and the enrolment command is shell-checked. Installing it, enrolling the key
@@ -165,8 +200,9 @@ too, and lists the Fedora steps as applicable and the rest as not for Fedora yet
   daily timer firing.
 - **The Claude app's window on a real desktop** (it installs and reports its version;
   sign-in, Cowork and the GNOME search provider were not tried).
-- **Jellyfin, Steam and other Flatpaks** this release (unchanged from 0.1).
-- **AlmaLinux and RHEL 10**, and anything but x86_64.
+- **The Flatpak of this program**: see section 2.
+- **Steam, Heroic and the other Flatpaks** this release (unchanged from 0.1).
+- **AlmaLinux 10**, and anything but x86_64.
 
 ## Before calling a step tested
 

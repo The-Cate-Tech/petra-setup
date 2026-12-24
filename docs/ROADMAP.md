@@ -10,22 +10,22 @@ These are built and tested in containers or CI. Each moves to "tested" in
 
 1. **Taking room from `/home`** from a real live USB on a real system drive
    (D-82). Dennis is trying it in a VM.
-2. **Pools, removing pools and growing `/`** on real LVM: `lvcreate`,
-   `lvextend` and `raid1` need device-mapper (CI runners have it, so these can
-   move there next).
-3. **Whole-system restores** from a real live USB onto a real drive, with LVM
+2. **Whole-system restores** from a real live USB onto a real drive, with LVM
    and LUKS (D-46, D-81).
-4. **Wired Xbox pads** loaded with a pad plugged in (D-79).
+3. **Wired Xbox pads** loaded with a pad plugged in (D-79).
+4. **ROCm** with a real AMD card, beside an NVIDIA one (D-97).
+5. **NVIDIA's driver** on both routes, on a computer with the card.
 
 ## Next systems
 
-- **Fedora (D-78, D-83).** 45 steps run on Fedora 45 in a container. RPM
-  Fusion, codecs, NVIDIA, restore points and the Btrfs layout are next, then a
-  Fedora VM run of the window. Progress: [FEDORA.md](FEDORA.md).
-- **Rocky 11.** A catalog change: version-specific sources (`rhel10`
+- **Version 11 of Rocky and RHEL.** A catalog change: version-specific sources (`rhel10`
   repositories, RPM Fusion `el-10`, EPEL 10) moved and re-checked.
 
 ## Suite apps
+
+An app joins the "Phosphor suite" group when it is in the Phosphor repository (D-90). Waiting
+for that: Phosphor itself, Film, Photo, Read, Burn, Notes. Then the "newcomer" starting point:
+Doctor, Drivers, Rewind, Shield and Migrate, which are planned and not written yet.
 
 Phosphor Read becomes the default PDF viewer here only after it has been
 tested, proven and published (Read's D-18, Dennis, 2026-12-19).

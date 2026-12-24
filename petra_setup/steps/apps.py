@@ -1,14 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Apps: office, privacy, Claude and Phosphor. Each from its publisher, each optional."""
+"""Apps: Proton, Claude and Flatseal. Each from its publisher, each optional.
 
-from ..stepkit import Cmd, Step, flatpak
+An RPM wherever a trustworthy one exists for Enterprise Linux 10 (D-88). Proton VPN and
+Lumo have none, so those two stay Flatpaks.
+"""
 
-PHOSPHOR = "https://github.com/The-Cate-Tech/phosphor/releases/latest/download"
-# what the Claude app's binary links against, worked out with ldd on a bare Rocky 10.3
-CLAUDE_LIBS = ("alsa-lib at-spi2-atk at-spi2-core atk cairo cups-libs gtk3 libX11 "
-               "libXcomposite libXdamage libXext libXfixes libXrandr libxcb mesa-libgbm nspr "
-               "nss nss-util pango libnotify libsecret xdg-utils libXtst")
+from ..stepkit import OK, Cmd, Step, fetched, flatpak
+from ..system import SysInfo
+
+
+def _has_fetched(info: SysInfo) -> tuple[str, str]:
+    if not info.fetched_apps:
+        return ("na", "Nothing that needs this is installed. dnf and Flatpak update the rest.")
+    return OK
+
 
 STEPS = (
     Step(
@@ -20,37 +26,37 @@ STEPS = (
         license="GPL-3.0-or-later", source_url="https://github.com/tchx84/Flatseal",
         check="rpm -q flatseal >/dev/null 2>&1",
         commands=(Cmd("sudo dnf install -y flatseal",
-                      "Install it (EPEL on Rocky; Fedora has it)."),),
+                      "Install it (EPEL)."),),
         requires=("epel",), recommended=True,
         undo=("sudo dnf remove flatseal",),
     ),
-    flatpak("libreoffice", "apps", "LibreOffice", "org.libreoffice.LibreOffice",
-            "The office suite: documents, spreadsheets, presentations.",
-            "Red Hat removed LibreOffice from Enterprise Linux 10, so Rocky 10 has no "
-            "package for it. The Flatpak is published by The Document Foundation itself "
-            "and updates with your other apps.",
-            "MPL-2.0", recommended=True,
-            notes=("It opens and saves Microsoft Office files. For the closest layout "
-                   "match, install the fonts the document uses.",)),
     flatpak("proton-vpn", "apps", "Proton VPN", "com.protonvpn.www",
             "Proton's VPN client.",
-            "Proton has no repository for Enterprise Linux (its RPM repository is built "
-            "for Fedora), so the Flatpak is the route that updates itself here.",
+            "Proton's RPMs are built for Fedora's Python and do not install on Enterprise "
+            "Linux 10, so the Flatpak is the route that works and updates itself here.",
             "GPL-3.0 (the client). The VPN service is a hosted service",
             notes=("With the kill switch on, the VPN can block your home network and "
                    "Tailscale. Test a media server with it on before others rely on it.",)),
-    flatpak("proton-pass", "apps", "Proton Pass", "me.proton.Pass",
+    fetched("proton-pass", "Proton Pass", "proton-pass",
             "Proton's password manager.",
-            "Installed as a Flatpak so it updates with everything else.",
-            "GPL-3.0 (the client)"),
-    flatpak("proton-mail", "apps", "Proton Mail", "me.proton.Mail",
+            "Proton publishes an RPM but no repository for it. This fetches the newest one, "
+            "checks it against the SHA-512 Proton publishes, and hands it to dnf.",
+            "GPL-3.0 (the client). The service is hosted by Proton",
+            source_url="https://proton.me/pass/download", older_flatpak="me.proton.Pass",
+            notes=("Proton does not sign this RPM. The checksum shows the download is the "
+                   "file proton.me offers; it trusts proton.me itself.",)),
+    fetched("proton-mail", "Proton Mail", "proton-mail",
             "Proton's mail and calendar app.",
-            "Installed as a Flatpak so it updates with everything else.",
-            "GPL-3.0 (the client)"),
-    flatpak("proton-bridge", "apps", "Proton Mail Bridge", "ch.protonmail.protonmail-bridge",
+            "Proton publishes an RPM but no repository for it. This fetches the newest one, "
+            "checks it against the SHA-512 Proton publishes, and hands it to dnf.",
+            "GPL-3.0 (the client). The service is hosted by Proton",
+            source_url="https://proton.me/mail/download", older_flatpak="me.proton.Mail"),
+    fetched("proton-bridge", "Proton Mail Bridge", "protonmail-bridge",
             "Lets a normal mail program (Thunderbird, say) read Proton Mail.",
-            "Only needed if you use a separate mail program. Needs a paid Proton plan.",
-            "GPL-3.0"),
+            "Only needed if you use a separate mail program. Needs a paid Proton plan. The "
+            "RPM is signed, and its signature is checked against Proton's recorded key.",
+            "GPL-3.0", source_url="https://proton.me/mail/bridge",
+            older_flatpak="ch.protonmail.protonmail-bridge"),
     flatpak("lumo", "apps", "Lumo", "me.proton.Lumo",
             "Proton's AI assistant, with conversations kept under zero-access encryption.",
             "Proton publishes Lumo for Linux on Flathub. It updates with your other apps.",
@@ -64,70 +70,54 @@ STEPS = (
             "This step checks that package the way apt would: Anthropic's key, recorded "
             "here, signs the repository index; the index gives the package list's "
             "checksum; the list gives the package's. Only a package that passes all three "
-            "is unpacked, into /opt/claude-desktop, with a menu entry.",
+            "is used. Its files are then packed, unchanged, into an RPM on this computer, so "
+            "dnf knows the app, brings the libraries it needs, and can remove it cleanly.",
         license="Proprietary: Anthropic's terms. Bundles Electron (MIT) and others",
         nonfree=True, terms_url="https://www.anthropic.com/legal/consumer-terms",
         unsupported="Anthropic supports the Claude app on Debian and Ubuntu only. This "
-                    "unpacks Anthropic's own signed package on Rocky, which Anthropic "
+                    "repacks Anthropic's own signed package for Rocky, which Anthropic "
                     "does not test. If it misbehaves, claude.ai in a browser always works.",
         source_url="https://code.claude.com/docs/en/desktop-linux",
-        check="test -x /opt/claude-desktop/claude-desktop",
+        check="rpm -q claude-desktop >/dev/null 2>&1",
         commands=(
-            Cmd(f"sudo dnf install -y binutils xz {CLAUDE_LIBS}",
-                "`ar` and `xz` unpack Debian packages; the rest are the libraries the app "
-                "links against. Rocky Workstation has nearly all of them already."),
-            Cmd("sudo bash @{helper:claude-desktop.sh} install",
+            Cmd("sudo dnf install -y binutils xz rpm-build",
+                "`ar` and `xz` unpack a Debian package; `rpm-build` packs an RPM."),
+            Cmd("bash @{helper:claude-desktop.sh} install",
                 "Verify the repository's signature, then the package list, then the "
-                "package; install it under /opt/claude-desktop with a menu entry. A newer "
-                "version replaces the old one; the same version is left alone."),
+                "package; pack it as an RPM and install that with dnf. A newer version "
+                "replaces the old one; the same version is left alone."),
         ),
-        repeatable=True,
         notes=(
-            "Updates: run this step again, or `sudo /usr/local/sbin/petra-claude-desktop install`. The "
-            "Claude app does not update itself on Linux, and Rocky's updates do not know "
-            "about it.",
+            "Updates: 'Update the apps dnf cannot' fetches them. The Claude app "
+            "does not update itself on Linux, and Anthropic has no dnf repository for it.",
+            "The RPM is made for your own computers. Do not pass it on: the app belongs to "
+            "Anthropic and is not free software.",
             "Cowork needs hardware virtualisation: `sudo dnf install qemu-kvm edk2-ovmf "
             "virtiofsd` and `sudo usermod -aG kvm $USER`, then log out and back in.",
             "Your sign-in is kept in GNOME's keyring, which Rocky Workstation has.",
             "Claude Code, the command-line tool, has a Rocky repository of its own: see "
             "'Claude Code' under Developer tools.",
         ),
-        undo=("sudo /usr/local/sbin/petra-claude-desktop remove",),
+        undo=("sudo dnf remove claude-desktop",),
     ),
     Step(
-        id="phosphor", group="apps", title="Phosphor",
-        summary="Local AI with a voice and a CRT instrument panel, by Cate-Tech.",
-        why="Phosphor runs language models on this computer, with nothing sent anywhere. "
-            "It ships as one AppImage; this fetches the newest release from GitHub, checks "
-            "it against the release's published checksums, and puts it in ~/Applications.",
-        license="GPL-3.0-or-later",
-        source_url="https://github.com/The-Cate-Tech/phosphor",
-        check="test -x ~/Applications/Phosphor-x86_64.AppImage",
+        id="refresh-apps", group="apps", title="Update the apps dnf cannot",
+        summary="Newer releases of the Proton and Claude apps installed here.",
+        why="Some publishers offer a package but no repository for this system, so `dnf upgrade` "
+            "never hears about a new version. This looks for one for every app Phosphor Petra Installer "
+            "installed that way, checks it as it did the first time, and installs it.",
+        license="Part of Phosphor Petra Installer (GPL-3.0-or-later)",
         commands=(
-            Cmd("mkdir -p ~/Applications && cd ~/Applications\n"
-                f"curl -fL --progress-bar -o Phosphor-x86_64.AppImage.part "
-                f"{PHOSPHOR}/Phosphor-x86_64.AppImage\n"
-                f"curl -fsSL -o Phosphor.SHA256SUMS {PHOSPHOR}/SHA256SUMS\n"
-                "want=$(awk '$2 ~ /^[*]?Phosphor-x86_64[.]AppImage$/ {print $1}' "
-                "Phosphor.SHA256SUMS)\n"
-                "have=$(sha256sum Phosphor-x86_64.AppImage.part | cut -d' ' -f1)\n"
-                "rm -f Phosphor.SHA256SUMS\n"
-                'if [ -z "$want" ] || [ "$want" != "$have" ]; then\n'
-                '  rm -f Phosphor-x86_64.AppImage.part\n'
-                '  echo "The download does not match the release\'s checksum. Stopping."; '
-                'exit 1\n'
-                'fi\n'
-                "chmod +x Phosphor-x86_64.AppImage.part\n"
-                "mv -f Phosphor-x86_64.AppImage.part Phosphor-x86_64.AppImage\n"
-                'echo "Checksum matches. Phosphor is in ~/Applications."',
-                "Download the newest release and its checksums, compare, and keep the "
-                "AppImage only if they match."),
+            Cmd("bash @{helper:petra-fetch} update",
+                "Look for newer releases of the Proton apps installed here, and "
+                "install them."),
+            Cmd("if rpm -q claude-desktop >/dev/null 2>&1 || [ -d /opt/claude-desktop ]; then\n"
+                "  sudo dnf install -y binutils xz rpm-build\n"
+                "  bash @{helper:claude-desktop.sh} install\n"
+                "fi", "The same for the Claude app, if it is installed."),
         ),
-        requires=("appimage-support",), repeatable=True,
-        notes=("On its first start Phosphor offers to add itself to the app menu.",
-               "Run this step again to update to the newest release.",
-               "The checksum proves the download is the file GitHub published for the "
-               "release. It is not a signature: it trusts GitHub and the Cate-Tech account."),
-        undo=("rm ~/Applications/Phosphor-x86_64.AppImage",),
+        when=_has_fetched, repeatable=True,
+        notes=("Everything else updates by itself: RPMs with `sudo dnf upgrade`, Flatpaks "
+               "with `flatpak update`, or both in GNOME Software.",),
     ),
 )

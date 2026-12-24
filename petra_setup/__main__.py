@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 
-from . import __version__, edition
+from . import CREDIT, __version__, edition
 
 EPILOG = """\
 commands:
@@ -20,6 +20,7 @@ commands:
   run STEP...       run steps, and whatever they need first
   script STEP...    print the same thing as a bash script, to read or keep
   check             what was detected about this computer
+  verify            after setup, or any time: did everything hold? Changes nothing
   drives            a map of every drive, by model and serial number
   presets           the starting points (Everyday desktop, Gaming, ...)
   restore-points    list the restore points (asks for sudo)
@@ -40,11 +41,12 @@ examples:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="petra-setup", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=f"{edition.name()} {__version__} by Cate-Tech. The steps after a fresh "
-                    "Rocky Linux 10 install, each shown and explained before it runs.",
+        description=f"{edition.name()} {__version__}. {CREDIT}.\nThe steps after a fresh "
+                    "Rocky Linux 10 or RHEL 10 install, each shown and explained before it "
+                    "runs.",
         epilog=EPILOG)
     p.add_argument("command", nargs="?", choices=["guide", "list", "show", "run", "script",
-                                                  "check", "drives", "docs", "presets",
+                                                  "check", "verify", "drives", "docs", "presets",
                                                   "restore-points", "app-menu"])
     p.add_argument("steps", nargs="*", metavar="STEP")
     p.add_argument("--cli", action="store_true", help="text mode even when a display exists")
@@ -65,7 +67,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--first-boot", action="store_true",
                    help="for a login autostart entry: open once, never again after it is dismissed")
     p.add_argument("--version", action="version",
-                   version=f"{edition.name()} {__version__}")
+                   version=f"{edition.name()} {__version__}. {CREDIT}")
     return p
 
 

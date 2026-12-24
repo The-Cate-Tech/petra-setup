@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Developer tools: git, editors, containers and Claude Code."""
 
-from ..stepkit import Cmd, Param, Step, key_check, on, repo_file
+from ..stepkit import Cmd, Param, Step, key_check, repo_file
 
 VSCODE_REPO = """
 [code]
@@ -23,7 +23,6 @@ enabled=1
 gpgcheck=1
 gpgkey=https://download.docker.com/linux/rhel/gpg
 """
-DOCKER_REPO_FEDORA = DOCKER_REPO.replace("/linux/rhel/", "/linux/fedora/")
 
 CLAUDE_CODE_REPO = """
 [claude-code]
@@ -52,15 +51,6 @@ _DOCKER_COMMANDS = (
     Cmd("sudo docker run --rm hello-world", "Check it works."),
 )
 
-# On Fedora: Docker's Fedora repository and key file (the same key, checked 2026-12-06)
-_DOCKER_FEDORA = {
-    key_check("docker").run:
-        key_check("docker", "https://download.docker.com/linux/fedora/gpg"),
-    repo_file("docker-ce", DOCKER_REPO, "Docker").run:
-        repo_file("docker-ce", DOCKER_REPO_FEDORA, "Docker"),
-}
-
-
 STEPS = (
     Step(
         id="git-identity", group="dev", title="Set your git name and address",
@@ -70,11 +60,13 @@ STEPS = (
             "throwaway address work as well as real ones.",
         license="git (GPL-2.0), already installed",
         params=(
-            Param("git_name", "Name", pattern=r"[^\n\r\x00-\x1f]{1,80}", example="Cate-Tech"),
+            Param("git_name", "Name", pattern=r"[^\n\r\x00-\x1f]{1,80}", example="Cate-Tech",
+                  default_from="git_name"),
             Param("git_email", "Address", pattern=r"[^\s@]{1,64}@[^\s@]{1,190}",
-                  example="you@example.org"),
+                  example="you@example.org", default_from="git_email"),
         ),
-        check="git config --global user.email >/dev/null 2>&1",
+        check='[ "$(git config --global user.name)" = @{git_name} ] && '
+              '[ "$(git config --global user.email)" = @{git_email} ]',
         commands=(
             Cmd("command -v git >/dev/null || sudo dnf install -y git",
                 "Install git if it is missing."),
@@ -129,8 +121,6 @@ STEPS = (
         ),
         undo=(f"sudo dnf remove {DOCKER_PACKAGES}", "sudo rm /etc/yum.repos.d/docker-ce.repo",
               "Images and volumes stay in /var/lib/docker until you delete it."),
-        overrides=(on("fedora", source_url="https://docs.docker.com/engine/install/fedora/",
-                      commands=tuple(_DOCKER_FEDORA.get(c.run, c) for c in _DOCKER_COMMANDS)),),
     ),
     Step(
         id="distrobox", group="dev", title="Distrobox",
@@ -141,7 +131,7 @@ STEPS = (
         license="GPL-3.0-only", source_url="https://distrobox.it/",
         check="rpm -q distrobox >/dev/null 2>&1",
         commands=(Cmd("sudo dnf install -y distrobox podman",
-                      "Install Distrobox and Podman (on Rocky, Distrobox comes from EPEL)."),),
+                      "Install Distrobox and Podman (Distrobox comes from EPEL)."),),
         requires=("epel",),
         notes=("Try: `distrobox create -i ubuntu:24.04 -n ubuntu`, then `distrobox enter "
                "ubuntu`. `distrobox-export --app NAME` puts an app from inside it in your "
@@ -150,10 +140,33 @@ STEPS = (
         undo=("sudo dnf remove distrobox",),
     ),
     Step(
+        id="android-tools", group="dev", title="Android tools: adb and fastboot",
+        summary="Talk to a phone over USB: install apps, copy files, flash GrapheneOS.",
+        why="adb and fastboot are how a computer talks to an Android phone, and nobody "
+            "packages them for Enterprise Linux 10. This takes Google's newest stable "
+            "release, checks it against the checksum in Google's own list, and lets you open "
+            "a phone without root.",
+        license="Apache-2.0 (the tools); Google's download is under the Android SDK terms",
+        nonfree=True, terms_url="https://developer.android.com/studio/terms",
+        source_url="https://developer.android.com/tools/releases/platform-tools",
+        check="test -x ~/.local/share/android/platform-tools/adb && "
+              "test -e /etc/udev/rules.d/70-petra-android.rules",
+        commands=(Cmd("bash @{helper:android-tools} install",
+                      "Fetch and check the tools, link them into ~/.local/bin, and add the "
+                      "udev rule for phones."),),
+        notes=("On the phone: turn on Developer options, then USB debugging, plug it in, run "
+               "`adb devices`, and accept the question on the phone's screen.",
+               "Google's checksum is a SHA-1. It shows the download is whole; what makes it "
+               "Google's is the encrypted connection to dl.google.com.",
+               "To update them, delete ~/.local/share/android and run this step again."),
+        undo=("rm -r ~/.local/share/android ~/.local/bin/adb ~/.local/bin/fastboot",
+              "sudo rm /etc/udev/rules.d/70-petra-android.rules"),
+    ),
+    Step(
         id="claude-code", group="dev", title="Claude Code",
         summary="Anthropic's coding assistant for the terminal, from Anthropic's dnf "
                 "repository.",
-        why="Anthropic publishes a signed dnf repository for Fedora and RHEL, which covers "
+        why="Anthropic publishes a signed dnf repository for RHEL, which covers "
             "Rocky. Installed from it, Claude Code updates with `dnf upgrade` and lives "
             "where every other program does, instead of in a script-managed folder.",
         license="Proprietary: Anthropic's Commercial or Consumer Terms",

@@ -10,7 +10,7 @@ import pytest
 
 from petra_setup import catalog, engine
 from petra_setup.catalog import BY_ID, GROUPS, PRESETS, STEPS
-from petra_setup.stepkit import EL_BACKFILL, KEYS, PLATFORM_NAMES, alternatives
+from petra_setup.stepkit import KEYS
 
 HELPERS = Path(engine.__file__).parent / "helpers"
 
@@ -54,9 +54,9 @@ def test_every_step_explains_itself_and_names_a_licence():
 def test_terms_go_with_nonfree_and_encumbered():
     nonfree = {s.id for s in STEPS if s.nonfree}
     assert nonfree == {"nvidia-driver", "nvidia-elrepo", "unrar", "claude-desktop", "chrome",
-                       "vscode", "claude-code", "steam", "nvidia-flatpak"}
+                       "vscode", "claude-code", "steam", "nvidia-flatpak", "android-tools"}
     encumbered = {s.id for s in STEPS if s.encumbered}
-    assert encumbered == {"intel-video", "codecs", "dvd", "vlc"}
+    assert encumbered == {"intel-video", "codecs", "dvd", "vlc", "jellyfin"}
     for s in STEPS:
         if s.needs_terms:
             assert s.terms_url.startswith("https://"), s.id
@@ -70,7 +70,7 @@ def test_addons_edition_is_terms_steps_plus_what_they_need():
                    "elrepo", "flathub", "build-tools", "nvidia-driver", "nvidia-elrepo",
                    "intel-video", "codecs", "dvd",
                    "vlc", "unrar", "appimage-support", "claude-desktop", "chrome", "vscode",
-                   "claude-code", "steam", "nvidia-flatpak"]
+                   "android-tools", "claude-code", "steam", "nvidia-flatpak", "jellyfin"]
     for sid in ids:  # closed under "requires", every alternative included
         assert {a for r in BY_ID[sid].requires for a in r.split("|")} <= set(ids)
     assert [s.id for s in catalog.for_edition("full")] == [s.id for s in STEPS]
@@ -240,39 +240,47 @@ def test_a_key_that_was_not_recorded_is_refused(tmp_path):
         assert "Stopping" in out.stdout
 
 
-def test_platforms_are_known_and_overrides_belong_to_them():
+# ------------------------------------------------------------- RPMs first (D-92, D-88)
+def test_flatpaks_are_only_what_has_no_trustworthy_rpm():
+    """Each one is explained in docs/DECISIONS.md, D-88. A new Flatpak needs a reason."""
+    flatpaks = {s.id for s in STEPS if any("flatpak install" in c.run for c in s.commands)}
+    assert flatpaks == {"proton-vpn", "lumo", "gear-lever", "steam", "nvidia-flatpak",
+                        "protonplus", "steam-overlays", "heroic"}
+
+
+def test_no_step_is_for_another_distribution():
     for s in STEPS:
-        assert s.platforms and set(s.platforms) <= set(PLATFORM_NAMES), s.id
-        assert "el10" in s.platforms, s.id                  # Rocky stays the focus (D-83)
-        for name, fields in s.overrides:
-            assert name in s.platforms, f"{s.id}: overrides {name} but is not written for it"
-            assert {k for k, _ in fields} <= {"commands", "check", "notes", "source_url",
-                                              "why", "untested", "live_check"}, s.id
-    assert catalog.FEDORA_TOO <= set(catalog.BY_ID)
+        text = " ".join([s.summary, s.why, *s.notes, *(c.note for c in s.commands)])
+        assert "on Fedora" not in text and "Fedora has" not in text, s.id
+        for c in s.commands:
+            assert "fedora/" not in c.run.replace("dl.fedoraproject.org", ""), s.id
+            assert "libreoffice" not in c.run.lower(), s.id
 
 
-def test_a_fedora_step_needs_only_fedora_steps_or_el_backfill():
-    """On Fedora a requirement that is not written for Fedora falls away. That is right
-    only for EPEL, which brings to Enterprise Linux what Fedora has already."""
-    for s in STEPS:
-        if "fedora" not in s.platforms:
-            continue
-        for req in s.requires:
-            for a in alternatives(req):
-                assert "fedora" in catalog.BY_ID[a].platforms or a in EL_BACKFILL, \
-                    f"{s.id} needs {a}, which is not written for Fedora"
+def test_petra_fetch_and_the_catalog_name_the_same_apps():
+    table = (HELPERS / "petra-fetch").read_text().split("TABLE='", 1)[1].split("'", 1)[0]
+    known = {ln.split("|")[0]: ln.split("|") for ln in table.splitlines() if "|" in ln}
+    used = {m.group(1): s for s in STEPS for c in s.commands
+            if (m := re.search(r"petra-fetch\} install (\S+)", c.run))}
+    assert set(known) == set(used)
+    for name, (_n, _kind, _from, package, title) in known.items():
+        assert used[name].id == name and used[name].title == title
+        assert f"rpm -q {package} " in used[name].check
 
 
-def test_fedora_commands_are_valid_shell_and_keep_the_rules(fedora):
-    from conftest import VALUES
-    p = engine.Planner(fedora, "full")
-    p.values.update(VALUES)
-    for s in STEPS:
-        f = s.on_platform("fedora")
-        if f is s:
-            continue
-        for c in p.preview(f):
-            assert subprocess.run(["bash", "-n"], input=c.run, text=True).returncode == 0, s.id
-        repo = [c.run for c in f.commands if "/etc/yum.repos.d/" in c.run and "<<'REPO'" in c.run]
-        for r in repo:
-            assert "gpgcheck=1" in r and "rhel" not in r, s.id
+def test_the_phosphor_apps_come_from_the_phosphor_repository():
+    """D-90: an app of the suite is offered when `dnf install` finds it there. Phosphor
+    itself has no RPM yet and is the one exception."""
+    suite = [s for s in STEPS if s.group == "phosphor" and s.id not in ("phosphor-repo", "phosphor")]
+    assert len(suite) >= 10
+    for s in suite:
+        assert s.id.startswith("phosphor-") and s.requires == ("phosphor-repo",)
+        name = "lin2win" if s.id == "phosphor-lin2win" else s.id
+        assert [c.run for c in s.commands] == [f"sudo dnf install -y {name}"]
+
+
+def test_release_packages_name_the_recorded_key():
+    from petra_setup.steps.sources import RELEASE_RPMS
+    for which, (package, url) in RELEASE_RPMS.items():
+        runs = " ".join(c.run for s in STEPS for c in s.commands if package + " " in c.run)
+        assert url in runs and KEYS[which][1][0] in runs and KEYS[which][0] in runs

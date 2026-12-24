@@ -16,6 +16,7 @@ Nothing here needs Qt. The window watches `fileno()` and calls `read()`.
 
 from __future__ import annotations
 
+import codecs
 import fcntl
 import os
 import pty
@@ -57,6 +58,8 @@ class ShellSession:
         self._pending = ""
         self._after_marker = False
         self._count = 0
+        # a read can end in the middle of a character of more than one byte ("é", "✓")
+        self._decode = codecs.getincrementaldecoder("utf-8")(errors="replace").decode
 
     # ------------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -104,6 +107,7 @@ class ShellSession:
         os.close(slave)
         os.set_blocking(self.master, False)
         self._pending = ""
+        self._decode = codecs.getincrementaldecoder("utf-8")(errors="replace").decode
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.poll() is None and self.master >= 0
@@ -160,7 +164,7 @@ class ShellSession:
         if not data:  # the shell is gone (the terminal's other end closed)
             events.append(("closed", self.proc.poll() if self.proc else None))
             return events
-        text = self._pending + data.decode(errors="replace")
+        text = self._pending + self._decode(data)
         self._pending = ""
         if self._after_marker:   # the marker's own line end, arriving late
             if text.strip("\r") == "":

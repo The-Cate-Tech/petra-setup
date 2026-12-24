@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Install a repository's release package (the small RPM that adds a repository and its
+# signing key) on Rocky Linux 10 or RHEL 10.
+#
+#   release-package NAME URL KEY FINGERPRINT
+#     NAME         the package: epel-release, rpmfusion-free-release...
+#     URL          where its publisher offers it, for a system that does not carry it
+#     KEY          the signing key's path inside the package
+#     FINGERPRINT  that key's fingerprint, recorded in petra_setup/stepkit.py
+#
+# Rocky carries most of these in its own "extras" repository, signed by Rocky: then dnf
+# installs it from there and URL is not used. RHEL has no such repository, and nobody
+# carries RPM Fusion nonfree's: then it is fetched from its publisher, the key inside it
+# must have the recorded fingerprint, and the package must be signed by that key.
+set -Eeuo pipefail
+export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: release-package failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }
+
+[ $# -eq 4 ] || { sed -n '5,13p' "$0"; exit 2; }
+name=$1 url=$2 key=$3 want=$4
+if rpm -q "$name" >/dev/null 2>&1; then
+    say "$name is installed already."
+    exit 0
+fi
+# --assumeno and no input: a repository whose key was never accepted must not leave dnf
+# waiting for an answer nobody can see
+if [ -n "$(dnf -q --assumeno repoquery --available --qf '%{name}\n' "$name" 2>/dev/null </dev/null || true)" ]; then
+    say "This system carries $name in its own repositories"
+    sudo dnf install -y "$name"
+    exit 0
+fi
+
+say "This system does not carry $name: fetching it from its publisher"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+command -v cpio >/dev/null || sudo dnf install -y cpio
+curl -fsSL --retry 3 --proto '=https' -o "$work/release.rpm" "$url"
+[ "$(rpm -qp --qf '%{NAME}' "$work/release.rpm" 2>/dev/null)" = "$name" ] \
+    || die "what $url gave is not $name."
+(cd "$work" && rpm2cpio release.rpm | cpio -idm --quiet './etc/pki/rpm-gpg/*') || true
+[ -f "$work/${key#/}" ] || die "the package holds no key at $key."      # may be a link
+have=$(gpg --homedir "$work" --show-keys --with-colons "$work/${key#/}" 2>/dev/null \
+    | awk -F: '/^pub:/ {p=1; next} /^fpr:/ && p {print $10; p=0}')
+[ "$have" = "$want" ] || die "the key inside $name is not the one Phosphor Petra Installer recorded ($want)."
+mkdir "$work/rpmdb"      # a key ring holding that one key and nothing else
+rpmkeys --dbpath "$work/rpmdb" --import "$work/${key#/}"
+rpmkeys --dbpath "$work/rpmdb" -K "$work/release.rpm" | grep -F 'digests signatures OK' >/dev/null \
+    || die "the signature on $name does not verify."
+say "$name is signed by its recorded key"
+sudo dnf install -y "$work/release.rpm"

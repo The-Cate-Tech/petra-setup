@@ -13,7 +13,7 @@ from petra_setup import integrate
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
-    app = tmp_path / "Apps" / "Petra Setup $1.AppImage"   # a space and a dollar sign
+    app = tmp_path / "Apps" / "Phosphor Petra Installer $1.AppImage"   # a space and a dollar sign
     app.parent.mkdir()
     app.write_text("x")
     monkeypatch.setenv("APPIMAGE", str(app))

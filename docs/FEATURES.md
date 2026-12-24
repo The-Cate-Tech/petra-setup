@@ -9,7 +9,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 [Software sources](#software-sources) · [Storage](#storage) ·
 [Restore points](#restore-points) · [Graphics](#graphics) ·
 [Codecs and media](#codecs-and-media) · [Desktop comfort](#desktop-comfort) ·
-[Apps](#apps) · [Browsers](#browsers) · [Developer tools](#developer-tools) ·
+[Apps](#apps) · [Phosphor suite](#phosphor-suite) · [Browsers](#browsers) · [Developer tools](#developer-tools) ·
 [Network](#network) · [Gaming](#gaming) · [Media server](#media-server)
 
 ---
@@ -26,14 +26,24 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   STEPS.md, so they can never disagree (D-03). The look is Phosphor's Modern theme, so
   Cate-Tech's tools feel like one family.
 
-### Rocky first, Fedora started
-- **For**: people on Fedora who want the same "just make it work" setup.
-- **Does**: every step says which systems it is written for. On Fedora, 45 steps run,
-  some with their own Fedora commands; the rest say "not for Fedora yet" instead of
-  guessing.
-- **Why this way**: Rocky and Enterprise Linux are the focus, and nothing should claim
-  to work somewhere it was never run. One catalog with per-step Fedora forms keeps the
-  two from drifting apart (D-83, [FEDORA.md](FEDORA.md)).
+### Rocky Linux 10 and RHEL 10, and nothing else
+- **For**: a program that does one thing properly instead of many things nearly.
+- **Does**: runs its steps on Rocky Linux 10 and RHEL 10 with GNOME. A relative (AlmaLinux)
+  or another desktop gets a note that it is untested. Everywhere else it opens, explains,
+  and refuses to change anything.
+- **Why this way**: every repository, key and package name here is for version 10. 0.2 to
+  0.3.1 also ran some steps on Fedora; that is gone (D-92).
+
+### Did it all hold?
+- **For**: knowing, after a restart or months later, that everything is still as it was set
+  up, and that the next start will go well.
+- **Does**: "Check everything" on the first page, or `petra-setup verify`. It runs the check
+  of every step it ever finished here, then looks for failed services, a broken
+  `/etc/fstab`, drivers not built for the newest kernel, a full `/`, SELinux or the firewall
+  being off. It changes nothing and needs no password.
+- **Why this way**: a step that says "done" on the day says nothing about next month's
+  kernel. After every run, a step whose commands succeeded but whose own check does not pass
+  is named too, instead of being called done (D-91).
 
 ### What lasts is said first
 - **For**: no surprises a month later: a port still open, a sign-in that expired, an app
@@ -62,9 +72,9 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   program that never holds the password cannot leak it (D-04).
 
 ### Starting points (presets)
-- **For**: "I just want a normal computer" / "I want to game" without reading 66 steps.
-- **Does**: Recommended, Everyday desktop, Gaming, Privacy, Developer and Home media
-  server each tick the steps that apply to *this* computer and are not done yet. They
+- **For**: "I just want a normal computer" / "I want to game" without reading 78 steps.
+- **Does**: Recommended, Everyday desktop, Gaming, Privacy, Developer, Home media server,
+  Creator and Everything Phosphor each tick the steps that apply to *this* computer and are not done yet. They
   add to what is ticked; nothing runs until Run.
 - **Why this way**: a preset is a suggestion, not a shortcut past a decision, and no
   preset can ever contain a step that erases data (D-14, D-15).
@@ -143,16 +153,17 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 ## Software sources
 
 ### EPEL and CRB
-- **For**: the thousands of packages Rocky leaves out (Tweaks, tray icons, 7-Zip, VLC).
-- **Does**: installs EPEL's release package from Rocky's own repository, checks its key,
-  turns on CRB.
+- **For**: the thousands of packages Rocky and RHEL leave out (Tweaks, tray icons, 7-Zip, VLC).
+- **Does**: installs EPEL's release package, checks its key, turns on CRB. On Rocky the
+  package comes from Rocky's own repository; RHEL has none, so there it comes from EPEL, with
+  its key and signature checked before it is installed (D-87).
 - **Why this way**: Fedora's EPEL is the standard extra repository for Enterprise
   Linux; CRB holds what EPEL builds against (D-19).
 
 ### RPM Fusion free, nonfree, tainted
 - **For**: video and music that play, DVDs, unrar, Intel's full video driver.
-- **Does**: free and tainted come from Rocky's own extras repository, key checked.
-  Nonfree is fetched from RPM Fusion, its key checked, its signature verified, then
+- **Does**: on Rocky, free comes from Rocky's own extras repository, key checked.
+  Nonfree (and on RHEL, free too) is fetched from RPM Fusion, its key checked, its signature verified, then
   installed.
 - **Why this way**: RPM Fusion is where Fedora and Enterprise Linux users have always
   got these. Its own instructions say `--nogpgcheck`; Petra Setup verifies instead
@@ -299,6 +310,12 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 - **Why this way**: browsers and players ask through VA-API, which neither does out of
   the box on Rocky (D-49).
 
+### AI on an AMD card
+- **For**: running models on an AMD card, alone or beside an NVIDIA one.
+- **Does**: installs ROCm's libraries from EPEL. The kernel's own driver stays.
+- **Why this way**: no extra vendor repository, and nothing that touches the NVIDIA driver.
+  Not yet tried with a real AMD card, and marked so (D-97).
+
 ---
 
 ## Codecs and media
@@ -360,29 +377,45 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 - **For**: seeing and narrowing what each Flatpak app may access.
 - **Why this way**: from EPEL now, so it updates with the system (D-58).
 
-### LibreOffice
-- **For**: documents, spreadsheets, presentations.
-- **Why this way**: Red Hat removed it from Enterprise Linux 10; the Flatpak comes from
-  The Document Foundation itself (D-59).
+### Proton Mail, Pass and Bridge, as RPMs
+- **For**: Proton's apps, known to dnf like any other package.
+- **Does**: fetches the newest release, checks Mail and Pass against the SHA-512 Proton
+  publishes and Bridge against Proton's signing key, and hands the RPM to dnf.
+- **Why this way**: an RPM installs what it needs and removes cleanly. Proton has no
+  repository for Enterprise Linux, so nothing updates them by itself: "Update the apps dnf
+  cannot" does (D-88). A Flatpak from 0.3 keeps working and counts as done.
 
-### Proton apps and Lumo
-- **For**: Proton's VPN, password manager, mail, bridge and AI assistant.
-- **Why this way**: Proton publishes them on Flathub, not for Enterprise Linux (D-60).
+### Proton VPN and Lumo
+- **Why this way**: still Flatpaks. Proton's VPN packages are built for Fedora's Python and do
+  not install on Enterprise Linux 10; Lumo has no RPM.
 
 ### Claude (desktop app)
-- **For**: the Claude app on Rocky.
-- **Does**: checks Anthropic's signed Debian repository the way apt would, then unpacks
-  the app into `/opt` with a menu entry. Run again to update.
+- **For**: the Claude app on Rocky and RHEL.
+- **Does**: checks Anthropic's signed Debian repository the way apt would, then packs the same
+  files into an RPM on this computer and installs that. Run again to update.
 - **Why this way**: Anthropic publishes it for Debian and Ubuntu only. Using Anthropic's
-  own signed package, checked end to end, keeps Anthropic the only party in the chain;
-  the step says plainly that Rocky is not a supported platform (D-61).
+  own signed package, checked end to end, keeps Anthropic the only party in the chain, and as
+  an RPM dnf knows it and removes it cleanly. The step says plainly that Rocky is not a
+  supported platform (D-61, D-89).
 
-### Phosphor
-- **For**: Cate-Tech's local AI app.
-- **Does**: fetches the newest release and keeps it only if it matches the release's
-  checksums.
-- **Why this way**: always the latest, and the step is honest that a checksum is not a
-  signature (D-63).
+### Update the apps dnf cannot
+- **For**: the few apps that come from a publisher with no repository.
+- **Does**: looks for newer releases of the Proton apps and Claude, checks them as it did the
+  first time, installs them.
+
+---
+
+## Phosphor suite
+
+- **For**: Cate-Tech's own apps, found by searching "phosphor" in GNOME Software.
+- **Does**: adds the signed Phosphor repository, its key checked against the one recorded here,
+  then installs what you tick with dnf: Doc-Docs (word processor), Files, Terminal, Convert,
+  Date, Calculator, Mic, React, Network, Lin2Win.
+- **Why this way**: one repository means they update with the system. The rule is that an app is
+  offered here once `dnf install` finds it there, and not before (D-90). Phosphor itself has no
+  RPM yet and stays an AppImage for now.
+- **LibreOffice is gone** from the list; Doc-Docs takes its place (D-59). Doc-Docs is a word
+  processor: there is no Phosphor spreadsheet or presentation program yet, and its step says so.
 
 ---
 
@@ -402,7 +435,9 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
   VSCodium mentioned (D-65).
 - **Docker Engine**: beside Podman, never instead of it; you are not put in the
   `docker` group, because that equals root without a password (D-66).
-- **Distrobox**: run Ubuntu, Fedora or Arch software inside Rocky (D-67).
+- **Distrobox**: run software made for other distributions inside Rocky (D-67).
+- **Android tools**: adb and fastboot from Google, checked against Google's own list, and a
+  udev rule so that only the person at the keyboard can open a phone (D-95).
 - **Claude Code**: Anthropic's signed dnf repository, updated by `dnf upgrade` (D-62).
 
 ---
@@ -437,7 +472,8 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 ## Media server
 
 - **For**: your own Netflix for the house, and for your phone away from home.
-- **Does**: Jellyfin as a Flatpak, allowed to read one folder only, started at boot
-  with nobody logged in, open to your home network only.
+- **Does**: Jellyfin from RPM Fusion, as a system service with a user of its own, allowed to
+  read the folder you name, started at boot, open to your home network only.
 - **Why this way**: read-only means a bad plugin cannot delete a library; remote access
-  belongs to Tailscale, not to a port opened on the router (D-75).
+  belongs to Tailscale, not to a port opened on the router. The read-only part is kept twice:
+  by the folder's access rule and by systemd (D-75, D-96).

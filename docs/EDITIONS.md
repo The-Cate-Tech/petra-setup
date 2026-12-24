@@ -1,11 +1,12 @@
 # The two editions
 
-Petra Setup is built twice from the same source.
+The AppImage and the tarball are built twice from the same source. The RPM and the Flatpak are
+the whole program.
 
 | | **Phosphor Petra Installer** (`full`) | **Phosphor Petra Installer: Add-ons** (`addons`) |
 |---|---|---|
-| Who it is for | Anyone setting up Rocky Linux 10 as a desktop | Anyone who wants exactly the parts that go beyond free software, kept apart |
-| Steps | Every step | The 13 steps that need terms accepted, and what they need first (22 in all) |
+| Who it is for | Anyone setting up Rocky Linux 10 or RHEL 10 as a desktop | Anyone who wants exactly the parts that go beyond free software, kept apart |
+| Steps | Every step | The 15 steps that need terms accepted, and what they need first (24 in all) |
 | File names | `Petra-Setup-…`, `petra-setup-…` | `Petra-Setup-Add-ons-…`, `petra-setup-addons-…` |
 
 ## What is in Add-ons
@@ -34,9 +35,11 @@ pins the list, so it never changes by accident.
 | **Claude** (desktop app) | non-free |
 | **Google Chrome** | non-free |
 | **Visual Studio Code** | non-free |
+| **Android tools** (adb, fastboot) | non-free: Google's download is under its SDK terms |
 | **Claude Code** | non-free |
 | **Steam** | non-free |
 | **NVIDIA libraries for Flatpak apps** | non-free |
+| **Jellyfin server** | patents: its FFmpeg decodes the same formats |
 
 The free steps are prerequisites; each is skipped when it is already in place.
 No step that erases data is in Add-ons.

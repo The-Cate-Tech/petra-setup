@@ -54,7 +54,7 @@ def entry(path: str) -> str:
         f"TryExec={path}",
         f"Icon={NAME}",
         "Terminal=false",
-        "Categories=System;Settings;",
+        "Categories=System;",
         "Keywords=setup;install;NVIDIA;driver;Steam;Flatpak;Rocky;Petra;Phosphor;",
         "StartupNotify=true",
         f"StartupWMClass={NAME}",
@@ -124,6 +124,18 @@ def follow_moves() -> bool:
         return False
     install(here)
     return True
+
+
+def packaged() -> bool:
+    """Whether this copy was installed by dnf, whose own menu entry is under /usr."""
+    return str(Path(__file__).resolve()).startswith("/usr/lib")
+
+
+def make_way() -> bool:
+    """A menu entry in the home folder wins over the system's. When the RPM runs, take out
+    the one this module once wrote for an AppImage, so the menu opens the copy that updates.
+    The AppImage itself is left alone. True if there was one."""
+    return packaged() and remove()
 
 
 def describe() -> str:

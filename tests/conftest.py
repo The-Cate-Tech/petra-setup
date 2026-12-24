@@ -52,8 +52,11 @@ def planner(info):
 
 
 @pytest.fixture
-def fedora():
-    """The demo computer, as Fedora 45."""
-    info = system.demo()
-    info.os_id, info.platform_id, info.os_name = "fedora", "platform:f45", "Fedora Linux 45"
-    return info
+def elsewhere():
+    """The demo computer, as systems Phosphor Petra Installer is not made for."""
+    def make(os_id, platform_id, name):
+        info = system.demo()
+        info.demo = False
+        info.os_id, info.platform_id, info.os_name = os_id, platform_id, name
+        return info
+    return make

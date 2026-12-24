@@ -2,18 +2,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
 #
-# The Claude app on Rocky Linux, from Anthropic's own signed Debian repository.
+# The Claude app on Rocky Linux and RHEL 10, from Anthropic's own signed Debian package.
 #
 #   claude-desktop.sh install   install, or update to the newest version
+#   claude-desktop.sh rpm DIR   only build the RPM, and leave it in DIR
 #   claude-desktop.sh remove    take it out again (your sign-in and chats stay in ~/.config)
 #
+# Run it as your own user. It calls sudo only to hand the finished RPM to dnf.
+#
 # Anthropic publishes the Claude app for Debian and Ubuntu only. This checks the package
-# exactly as apt would before trusting it, then unpacks it under /opt/claude-desktop:
+# exactly as apt would before trusting it:
 #   1. Anthropic's signing key must have the fingerprint recorded below, and nothing else;
 #   2. that key must have signed the repository's Release file, which must not be stale;
 #   3. Release gives the SHA-256 of the package list; the list must match it;
 #   4. the list gives the SHA-256 of the package; the package must match it.
-# Anything that does not match stops the script before a single file is installed.
+# Anything that does not match stops the script before a single file is installed. Then it
+# packs the same files, unchanged, into an RPM on this computer, so dnf knows the app,
+# installs the libraries it needs, and removes it cleanly. The RPM is for this computer:
+# the app is Anthropic's, not free software, and not ours to hand on.
 set -Eeuo pipefail
 export LC_ALL=C
 trap '[ "$?" -eq 3 ] || printf "STOPPED: claude-desktop failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
@@ -22,28 +28,36 @@ BASE=https://downloads.claude.ai/claude-desktop
 KEY_URL=$BASE/key.asc
 REPO=$BASE/apt/stable
 FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE   # Anthropic, recorded 2026-12-06
-APP=/opt/claude-desktop
-SELF=/usr/local/sbin/petra-claude-desktop
+OLD=/opt/claude-desktop            # where Phosphor Petra Installer up to 0.3 unpacked it
+# what the app's binary links against, worked out with ldd on a bare Rocky 10.3
+LIBS="alsa-lib at-spi2-atk at-spi2-core atk cairo cups-libs gtk3 libX11 libXcomposite
+libXdamage libXext libXfixes libXrandr libXtst libnotify libsecret libxcb mesa-libgbm nspr nss
+nss-util pango xdg-utils"
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }   # 3: a stop that already said why
-[ "$(id -u)" -eq 0 ] || die "this installs under /opt: run it with sudo."
+[ "$(id -u)" -ne 0 ] || die "run this as your own user: it calls sudo itself."
+
+remove_old() {   # the copy that 0.3 and older unpacked under /opt
+    [ -e "$OLD/.petra-version" ] || [ -e /usr/local/sbin/petra-claude-desktop ] || return 0
+    sudo rm -rf "$OLD" "$OLD.new" "$OLD.old"
+    sudo rm -f /usr/local/bin/claude-desktop /usr/local/sbin/petra-claude-desktop \
+        /usr/local/share/applications/com.anthropic.Claude.desktop \
+        /usr/local/share/mime/packages/com.anthropic.Claude.xml
+    sudo find /usr/local/share/icons/hicolor -name claude-desktop.png -delete 2>/dev/null || true
+    say "The older copy in $OLD is gone; the RPM takes over"
+}
 
 remove() {
-    rm -rf "$APP" "$APP.new" "$APP.old"
-    rm -f /usr/local/bin/claude-desktop /usr/local/share/applications/com.anthropic.Claude.desktop \
-          /usr/local/share/mime/packages/com.anthropic.Claude.xml
-    rm -f /usr/local/share/icons/hicolor/*/apps/claude-desktop.png
-    command -v update-mime-database >/dev/null && update-mime-database /usr/local/share/mime || true
-    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/local/share/applications || true
-    rm -f "$SELF"
+    if rpm -q claude-desktop >/dev/null 2>&1; then sudo dnf remove -y claude-desktop; fi
+    remove_old
     say "Removed. Your sign-in and settings stay in ~/.config/Claude until you delete them."
 }
 
-install_app() {
-    local have want version file
-    for tool in ar xz gpg curl; do
-        command -v "$tool" >/dev/null || die "$tool is missing (sudo dnf install binutils xz gnupg2 curl)."
+build() {   # sets VERSION, and RPM unless that version is installed already
+    local have want version file tool
+    for tool in ar xz gpg curl rpmbuild; do
+        command -v "$tool" >/dev/null || die "$tool is missing (sudo dnf install binutils xz gnupg2 curl rpm-build)."
     done
     WORK=$(mktemp -d)
     trap 'rm -rf "$WORK"' EXIT
@@ -81,10 +95,10 @@ install_app() {
     [ -n "${version:-}" ] || die "the package list has no claude-desktop."
     [[ "$file" =~ ^pool/main/c/claude-desktop/claude-desktop_[A-Za-z0-9.+~-]+_amd64\.deb$ ]] \
         || die "unexpected package path: $file"
-    if [ "$(cat "$APP/.petra-version" 2>/dev/null)" = "$version" ]; then
-        say "Claude $version is already installed and is the newest."
-        [ "$(readlink -f -- "$0")" = "$SELF" ] || install -m 755 "$0" "$SELF"
-        return
+    VERSION=${version//-/.}          # an RPM version holds no dash
+    RPM=
+    if [ -z "${1:-}" ] && [ "$(rpm -q --qf '%{VERSION}' claude-desktop 2>/dev/null)" = "$VERSION" ]; then
+        return 0
     fi
 
     say "Downloading Claude $version"
@@ -95,40 +109,61 @@ install_app() {
 
     (cd "$work" && ar x claude.deb data.tar.xz)
     mkdir "$work/root"
-    tar -xJf "$work/data.tar.xz" -C "$work/root" ./usr/lib/claude-desktop ./usr/share/icons \
-        ./usr/share/applications
+    tar -xJf "$work/data.tar.xz" -C "$work/root" ./usr
     [ -x "$work/root/usr/lib/claude-desktop/claude-desktop" ] || die "the package has no claude-desktop."
-
-    rm -rf "$APP.new" "$APP.old"
-    cp -a "$work/root/usr/lib/claude-desktop" "$APP.new"
-    chown -R root:root "$APP.new"
-    # Electron's sandbox helper must be setuid root, as the Debian package ships it
-    chmod 4755 "$APP.new/chrome-sandbox"
-    printf '%s\n' "$version" > "$APP.new/.petra-version"
-    [ ! -e "$APP" ] || mv "$APP" "$APP.old"
-    mv "$APP.new" "$APP"
-    rm -rf "$APP.old"
-
-    ln -sfn "$APP/claude-desktop" /usr/local/bin/claude-desktop
-    mkdir -p /usr/local/share/applications /usr/local/share/mime/packages /usr/local/share/icons
-    sed 's|^Exec=claude-desktop|Exec=/usr/local/bin/claude-desktop|' \
-        "$work/root/usr/share/applications/com.anthropic.Claude.desktop" \
-        > /usr/local/share/applications/com.anthropic.Claude.desktop
-    cp -a "$work/root/usr/share/icons/hicolor" /usr/local/share/icons/
-    if [ -f "$APP/resources/linux-mime/com.anthropic.Claude.xml" ]; then
-        install -m 644 "$APP/resources/linux-mime/com.anthropic.Claude.xml" /usr/local/share/mime/packages/
-        command -v update-mime-database >/dev/null && update-mime-database /usr/local/share/mime || true
+    rm -rf "$work/root/usr/share/lintian" "$work/root/usr/share/doc-base"
+    mkdir -p "$work/root/usr/bin" "$work/root/usr/share/mime/packages"
+    ln -sfn ../lib/claude-desktop/claude-desktop "$work/root/usr/bin/claude-desktop"
+    if [ -f "$work/root/usr/lib/claude-desktop/resources/linux-mime/com.anthropic.Claude.xml" ]; then
+        cp "$work/root/usr/lib/claude-desktop/resources/linux-mime/com.anthropic.Claude.xml" \
+            "$work/root/usr/share/mime/packages/"
     fi
-    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/local/share/applications || true
-    command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -f /usr/local/share/icons/hicolor || true
-    command -v restorecon >/dev/null && restorecon -R "$APP" /usr/local/share/applications /usr/local/share/icons || true
-    [ "$(readlink -f -- "$0")" = "$SELF" ] || install -m 755 "$0" "$SELF"
-    say "Claude $version is installed. Open it from the app menu, or run claude-desktop."
-    say "To update later: sudo /usr/local/sbin/petra-claude-desktop install"
+    chmod -R u+rwX,go+rX "$work/root"
+
+    say "Packing it as an RPM"
+    {
+        printf '%s\n' '%global debug_package %{nil}' '%global __os_install_post %{nil}' \
+            '%global _build_id_links none' '%global _binary_payload w3T0.zstdio' \
+            'Name: claude-desktop' "Version: $VERSION" 'Release: 1.petra' \
+            "Summary: Anthropic's Claude app" \
+            "License: Proprietary (Anthropic's terms)" 'URL: https://claude.ai/' \
+            'Vendor: Anthropic, repacked on this computer by Phosphor Petra Installer' 'AutoReqProv: no'
+        for tool in $LIBS; do echo "Requires: $tool"; done
+        printf '%s\n' '%description' \
+            "The Claude app exactly as Anthropic's signed Debian package holds it, repacked" \
+            'on this computer. Anthropic supports it on Debian and Ubuntu only.' \
+            '%install' "cp -a \"$work/root/.\" %{buildroot}/" '%files' '%defattr(-,root,root,-)'
+        # every file and link by name; folders only where the app owns them
+        (cd "$work/root" && find usr/lib/claude-desktop -type d -printf '%%dir "/%p"\n' \
+            && find usr \( -type f -o -type l \) ! -name chrome-sandbox -printf '"/%p"\n')
+        # Electron's sandbox helper must be setuid root, as the Debian package ships it
+        echo '%attr(4755,root,root) /usr/lib/claude-desktop/chrome-sandbox'
+    } > "$work/claude-desktop.spec"
+    rpmbuild -bb --define "_topdir $work/rpmbuild" --define "_rpmdir $work" \
+        --define '_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' --target x86_64 \
+        "$work/claude-desktop.spec" > "$work/rpmbuild.log" 2>&1 \
+        || { tail -n 20 "$work/rpmbuild.log" >&2; die "the RPM could not be built."; }
+    RPM="$work/claude-desktop-$VERSION-1.petra.x86_64.rpm"
+    [ -f "$RPM" ] || die "rpmbuild made no RPM."
 }
 
 case "${1:-}" in
-    install) install_app ;;
+    install)
+        build
+        if [ -z "$RPM" ]; then
+            say "Claude $VERSION is already installed and is the newest."
+        else
+            sudo dnf install -y "$RPM"
+            say "Claude $VERSION is installed. Open it from the app menu, or run claude-desktop."
+        fi
+        remove_old
+        ;;
+    rpm)
+        [ -d "${2:-}" ] || die "say which folder to put the RPM in."
+        build always
+        cp "$RPM" "$2/"
+        say "Built $2/$(basename "$RPM"). It is for your own computers: the app is Anthropic's."
+        ;;
     remove) remove ;;
-    *) sed -n '5,8p' "$0"; exit 2 ;;
+    *) sed -n '7,9p' "$0"; exit 2 ;;
 esac

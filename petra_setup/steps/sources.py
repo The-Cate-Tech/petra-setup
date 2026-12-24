@@ -1,40 +1,65 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Software sources: every repository beyond Rocky's own, each optional.
+"""Software sources: every repository beyond the system's own, each optional.
 
-Trust is anchored the same way for each (docs/DECISIONS.md, D-20): a release package that
-Rocky itself ships in its "extras" repository is installed from there, signed by Rocky;
-then the key it installed is compared with the fingerprint recorded in stepkit.KEYS.
-RPM Fusion nonfree is the one source Rocky does not carry, so its release package is
-fetched, its embedded key checked against the record, and its signature verified with
-that key before anything is installed from it.
+Trust is anchored the same way for each (docs/DECISIONS.md, D-20, D-87): a release package
+that Rocky itself ships in its "extras" repository is installed from there, signed by
+Rocky. On RHEL, which has no extras, and for RPM Fusion nonfree, which nobody carries, it
+comes from its publisher, and helpers/release-package checks its key against the
+fingerprint recorded in stepkit.KEYS and its signature against that key first. Either way
+the key it installed is compared with the record afterwards.
 """
 
-from ..stepkit import Cmd, Step, key_check
+from ..stepkit import KEYS, Cmd, Step, key_check
 
-NONFREE_RPM = "https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-10.noarch.rpm"
-NONFREE_KEY = "etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-nonfree-el-10"
+RELEASE_RPMS = {   # name in KEYS: (package, where its publisher offers it)
+    "epel": ("epel-release",
+             "https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm"),
+    "rpmfusion-free": ("rpmfusion-free-release",
+                       "https://mirrors.rpmfusion.org/free/el/"
+                       "rpmfusion-free-release-10.noarch.rpm"),
+    "rpmfusion-nonfree": ("rpmfusion-nonfree-release",
+                          "https://mirrors.rpmfusion.org/nonfree/el/"
+                          "rpmfusion-nonfree-release-10.noarch.rpm"),
+    "elrepo": ("elrepo-release",
+               "https://www.elrepo.org/elrepo-release-10.el10.elrepo.noarch.rpm"),
+    "phosphor-repo": ("phosphor-repo",
+                      "https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm"),
+}
+
+
+def release_package(which: str, what: str) -> Cmd:
+    package, url = RELEASE_RPMS[which]
+    key, fingerprints = KEYS[which]
+    return Cmd(f"bash @{{helper:release-package}} {package} \\\n  {url} \\\n"
+               f"  {key} {fingerprints[0]}", what)
+
 
 STEPS = (
     Step(
         id="epel", group="sources", title="EPEL and CRB",
-        summary="Fedora's extra packages for Enterprise Linux, and Rocky's build repository.",
-        why="EPEL (Extra Packages for Enterprise Linux) is maintained by Fedora volunteers "
-            "and carries thousands of packages Rocky leaves out: GNOME Tweaks, tray icons, "
-            "7-Zip, VLC, DKMS, Snap and more. CRB is Rocky's own repository of build "
-            "dependencies, which many EPEL packages need.",
+        summary="The community's extra packages for Enterprise Linux, and the build repository.",
+        why="EPEL (Extra Packages for Enterprise Linux) is maintained by volunteers "
+            "and carries thousands of packages Rocky and RHEL leave out: GNOME Tweaks, tray icons, "
+            "7-Zip, VLC, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own "
+            "repository of build dependencies, which many EPEL packages need.",
         license="EPEL and CRB packages are free software, each under its own licence",
         check="rpm -q epel-release >/dev/null 2>&1 && "
-              "dnf -C repolist --enabled 2>/dev/null | grep -c '^crb' >/dev/null",
+              "dnf -C repolist --enabled 2>/dev/null | grep -cE '^(crb|codeready-builder|rhui-codeready|"
+              "ubi-10-.*codeready)' >/dev/null",
         commands=(
-            Cmd("sudo dnf install -y epel-release dnf-plugins-core",
-                "EPEL's release package, from Rocky's own extras repository, and the plugin "
-                "that provides `dnf config-manager`."),
+            Cmd("sudo dnf install -y dnf-plugins-core",
+                "The plugin that provides `dnf config-manager`."),
+            release_package("epel", "EPEL's release package: from Rocky's own extras "
+                            "repository, or on RHEL from EPEL, with its key and signature "
+                            "checked first."),
             key_check("epel"),
-            Cmd("sudo dnf config-manager --set-enabled crb", "Turn CRB on."),
+            Cmd("sudo /usr/bin/crb enable",
+                "Turn CRB on. EPEL's own tool knows its name on Rocky and on RHEL (where "
+                "it asks subscription-manager)."),
         ),
         source_url="https://docs.fedoraproject.org/en-US/epel/",
-        undo=("sudo dnf config-manager --set-disabled crb", "sudo dnf remove epel-release"),
+        undo=("sudo /usr/bin/crb disable", "sudo dnf remove epel-release"),
         recommended=True,
     ),
     Step(
@@ -42,14 +67,15 @@ STEPS = (
         summary="Free software that Rocky and EPEL cannot ship: full FFmpeg, codecs, VLC "
                 "plugins.",
         why="Some free software implements formats covered by patents in some countries "
-            "(H.264, HEVC, AAC and more), so Red Hat, Rocky and Fedora leave it out. RPM "
+            "(H.264, HEVC, AAC and more), so Red Hat and Rocky leave it out. RPM "
             "Fusion carries it. Enabling the repository installs nothing by itself: the "
             "codec steps say what they take from it.",
         license="RPM Fusion free: free software only; some of it patent-encumbered",
         check="rpm -q rpmfusion-free-release >/dev/null 2>&1",
         commands=(
-            Cmd("sudo dnf install -y rpmfusion-free-release",
-                "RPM Fusion's release package, from Rocky's own extras repository."),
+            release_package("rpmfusion-free", "RPM Fusion's release package: from Rocky's own "
+                            "extras repository, or on RHEL from RPM Fusion, with its key and "
+                            "signature checked first."),
             key_check("rpmfusion-free"),
         ),
         requires=("epel",), source_url="https://rpmfusion.org/Configuration",
@@ -68,18 +94,10 @@ STEPS = (
         license="RPM Fusion nonfree: each package under its own, non-free, terms",
         check="rpm -q rpmfusion-nonfree-release >/dev/null 2>&1",
         commands=(
-            Cmd("command -v cpio >/dev/null || sudo dnf install -y cpio",
-                "cpio unpacks the key from inside the package."),
-            Cmd(f'curl -fsSL -o "$PETRA_WORK/nonfree.rpm" {NONFREE_RPM}\n'
-                'mkdir -p "$PETRA_WORK/nonfree" && cd "$PETRA_WORK/nonfree"\n'
-                f"rpm2cpio ../nonfree.rpm | cpio -idm --quiet ./{NONFREE_KEY}",
-                "Fetch the release package from RPM Fusion and unpack the signing key "
-                "inside it."),
-            key_check("rpmfusion-nonfree", f'"$PETRA_WORK"/nonfree/{NONFREE_KEY}'),
-            Cmd('rpm -K "$PETRA_WORK/nonfree.rpm" | grep -c "digests signatures OK" >/dev/null '
-                '|| { echo "The signature does not verify. Stopping."; exit 1; }\n'
-                'sudo dnf install -y "$PETRA_WORK/nonfree.rpm"',
-                "Verify the package's signature with that key, and only then install it."),
+            release_package("rpmfusion-nonfree", "RPM Fusion nonfree's release package, from "
+                            "RPM Fusion: the key inside it must match the fingerprint "
+                            "recorded here, and must have signed it."),
+            key_check("rpmfusion-nonfree"),
         ),
         requires=("rpmfusion-free",), source_url="https://rpmfusion.org/Configuration",
         also_in=("addons",),
@@ -89,13 +107,13 @@ STEPS = (
         id="rpmfusion-tainted", group="sources", title="RPM Fusion tainted",
         summary="libdvdcss, for playing DVDs you own.",
         why="'Tainted' holds software whose legality depends on where you live, chiefly "
-            "libdvdcss, which reads the copy protection on commercial DVDs. Rocky's extras "
-            "repository carries the release package for it.",
+            "libdvdcss, which reads the copy protection on commercial DVDs. RPM Fusion "
+            "carries the release package for it.",
         license="RPM Fusion free tainted: free software whose use is restricted in some "
                 "countries",
         check="rpm -q rpmfusion-free-release-tainted >/dev/null 2>&1",
         commands=(Cmd("sudo dnf install -y rpmfusion-free-release-tainted",
-                      "The tainted repository's release package, from Rocky's extras."),),
+                      "The tainted repository's release package."),),
         requires=("rpmfusion-free",), also_in=("addons",),
         notes=("RPM Fusion also has a nonfree tainted repository. On Enterprise Linux 10 it "
                "holds only firmware for TV tuner cards, so it is not set up here: "
@@ -113,8 +131,9 @@ STEPS = (
         license="ELRepo: free software, mostly GPL-2.0 drivers",
         check="rpm -q elrepo-release >/dev/null 2>&1",
         commands=(
-            Cmd("sudo dnf install -y elrepo-release",
-                "ELRepo's release package, from Rocky's own extras repository."),
+            release_package("elrepo", "ELRepo's release package: from Rocky's own extras "
+                            "repository, or on RHEL from ELRepo, with its key and signature "
+                            "checked first."),
             key_check("elrepo"),
         ),
         source_url="https://elrepo.org/",
@@ -137,7 +156,7 @@ STEPS = (
         check="flatpak remotes --user --columns=name 2>/dev/null | grep -cx flathub >/dev/null",
         commands=(
             Cmd("command -v flatpak >/dev/null || sudo dnf install -y flatpak",
-                "Install Flatpak if it is missing (Rocky and Fedora Workstation have it)."),
+                "Install Flatpak if it is missing (Rocky Workstation has it)."),
             Cmd("flatpak remote-add --user --if-not-exists flathub "
                 "https://dl.flathub.org/repo/flathub.flatpakrepo",
                 "Add Flathub for your user."),

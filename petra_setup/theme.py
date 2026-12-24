@@ -126,6 +126,7 @@ QFrame#prompt {{ background: {PANEL_FACE}; border-top: 1px solid {PANEL_EDGE}; }
 QLabel#promptCmd {{ color: {YOU}; font-family: {MONO_FONT}; font-size: 12px; }}
 QLabel#promptNote {{ color: {LABEL}; font-size: 13px; }}
 QFrame#bar {{ background: {STATUS_BG}; border-top: 1px solid {PANEL_EDGE}; }}
+QFrame#credit {{ background: {STATUS_BG}; border-top: 1px solid {PANEL_EDGE}; }}
 QFrame#rule {{ background: {PANEL_EDGE}; max-height: 1px; min-height: 1px; border: none; }}
 
 QCheckBox {{ spacing: 8px; color: {LABEL}; }}

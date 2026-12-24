@@ -21,11 +21,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
       - name: Shell scripts
         run: |
-          shellcheck install.sh petra-setup scripts/build-release.sh
+          shellcheck install.sh petra-setup scripts/*.sh packaging/flatpak/launcher.in
           shellcheck -S warning tests/rocky/*.sh tests/rocky/fake-udevadm
           shellcheck -S warning petra_setup/helpers/petra-disk \
             petra_setup/helpers/petra-restore-point petra_setup/helpers/claude-desktop.sh \
-            petra_setup/helpers/petra-home-move
+            petra_setup/helpers/petra-home-move petra_setup/helpers/petra-fetch \
+            petra_setup/helpers/release-package petra_setup/helpers/jellyfin-folder \
+            petra_setup/helpers/android-tools
       - name: docs/STEPS.md matches the catalog
         run: |
           PETRA_SETUP_DEMO=1 python -m petra_setup docs > /tmp/STEPS.md
@@ -59,3 +61,26 @@ jobs:
             rockylinux/rockylinux:10 bash -c '
             bash /src/tests/rocky/test-home-move.sh &&
             bash /src/tests/rocky/test-home-move-lvm.sh'
+
+  rpm:
+    # The package people get: built on Rocky 10 the way a release is, installed where only
+    # BaseOS and AppStream are switched on, started, and held to the store standards.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: The-Cate-Tech/phosphor-packages
+          path: phosphor-packages
+      - run: bash scripts/build-release.sh tarballs
+      - name: Build, install and audit the RPM on Rocky Linux 10
+        run: |
+          docker run --rm -v "$PWD":/src rockylinux/rockylinux:10 bash -c '
+            set -e
+            dnf -y -q install rpm-build binutils python3 desktop-file-utils libappstream-glib appstream >/dev/null
+            rpmbuild -tb --define "_topdir /tmp/rpm" /src/dist/*-vendored.tar >/tmp/log 2>&1 || { tail -40 /tmp/log; exit 1; }
+            dnf -y -q install /tmp/rpm/RPMS/x86_64/*.rpm >/dev/null
+            petra-setup --version
+            petra-setup list | tail -3
+            QT_QPA_PLATFORM=offscreen python3 -I -c "import sys; sys.path.insert(0, \"/usr/lib64/phosphor-petra-installer\"); from petra_setup import gui, askpass; print(\"window code loads\")"
+            python3 /src/phosphor-packages/phosphor-packages audit /tmp/rpm/RPMS/x86_64/*.rpm'

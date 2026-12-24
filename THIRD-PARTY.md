@@ -11,14 +11,15 @@ here because the licence consequences are different.
 | Python standard library | PSF-2.0 | used by every form of Petra Setup |
 | Qt for Python (PySide6) and Qt 6 | LGPL-3.0-only (Qt also offers GPL and commercial terms) | the window only; not needed by the text mode |
 | The Modern colour set | from Phosphor, GPL-3.0-or-later, same author | `petra_setup/theme.py` |
-| Helper scripts (`petra-disk`, `petra-restore-point` and its systemd units, `claude-desktop.sh`) | GPL-3.0-or-later, part of Petra Setup | `petra_setup/helpers/` |
+| Helper scripts (`petra_setup/helpers/`: drives, restore points, repositories, Proton, Claude, Jellyfin, Android) | GPL-3.0-or-later, part of Petra Setup | `petra_setup/helpers/` |
 
 The text mode imports nothing outside Python's standard library.
 
-## 2. What the AppImage bundles
+## 2. What the packages bundle
 
 The tarball bundles nothing: `install.sh` fetches PySide6 from PyPI onto your machine.
-The AppImage carries, unmodified:
+The RPM and the Flatpak carry the last two Qt rows below and use the system's own Python; the
+AppImage carries all of it. Everything is unmodified:
 
 | Bundled | Licence | Source |
 |---|---|---|
@@ -27,13 +28,18 @@ The AppImage carries, unmodified:
 | Qt 6 libraries inside PySide6 | LGPL-3.0-only | <https://download.qt.io/official_releases/qt/> |
 | pip, and whatever pip installed with it | MIT | <https://github.com/pypa/pip> |
 
+The RPM and the Flatpak hold Qt and PySide6 6.12.1, pinned by hash in
+`packaging/bundle-requirements.txt`, with the notices of every third-party part inside Qt
+(`licenses/qt/`) and a list of where each source is (`SOURCES.txt`).
+
 The exact versions in a given AppImage are listed inside it, in
 `usr/share/doc/petra-setup/BUNDLED.txt` (`./Petra-Setup-….AppImage --appimage-extract`
 unpacks it).
 
 **LGPL notice.** Qt and PySide6 are used as separate shared libraries and are not
 modified. You may replace them: unpack the AppImage, swap the files under
-`usr/python/lib/python3.12/site-packages/PySide6`, and run `AppRun`; or use the tarball,
+`usr/python/lib/python3.12/site-packages/PySide6`, and run `AppRun`; with the RPM, swap them in
+`/usr/lib64/phosphor-petra-installer/PySide6`; or use the tarball,
 which uses whatever PySide6 you install. The LGPL-3.0 and GPL-3.0 texts are in
 [LICENSE](LICENSE) (GPL) and at <https://www.gnu.org/licenses/lgpl-3.0.html>.
 
@@ -42,9 +48,9 @@ SQL and so on). Removing files is the only change; none is edited.
 
 ## 3. What Petra Setup installs, but does not contain
 
-None of the following is in this repository, the tarballs or the AppImages. A step
+None of the following is in this repository or in any package made from it. A step
 downloads it from its publisher onto your machine, when you run that step, under the
-publisher's licence. Licences are as each project states them on 2026-12-06; the
+publisher's licence. Licences are as each project states them on 2026-12-23; the
 project's own page is the authority, and each step links to it.
 
 ### Not free software (in the Add-ons edition)
@@ -59,6 +65,7 @@ project's own page is the authority, and each step links to it.
 | Google Chrome | Google Chrome | <https://www.google.com/chrome/terms/> | Google's RPM repository |
 | Visual Studio Code | Microsoft's build of VS Code | <https://code.visualstudio.com/license> (the source is MIT) | Microsoft's RPM repository |
 | Claude Code | Claude Code | Anthropic's terms | Anthropic's dnf repository |
+| Android tools | Google's platform-tools: adb, fastboot (the tools' source is Apache-2.0) | Android SDK terms: <https://developer.android.com/studio/terms> | dl.google.com |
 | Steam | Steam client | <https://store.steampowered.com/subscriber_agreement/> | Flathub |
 
 ### Free software with patent or legal restrictions in some countries (in the Add-ons edition)
@@ -69,6 +76,7 @@ project's own page is the authority, and each step links to it.
 | Play DVDs you own | libdvdcss, libdvdread, libdvdnav | GPL-2.0-or-later | circumvents CSS; the DMCA and similar laws |
 | VLC media player | VLC (EPEL), vlc-plugins-freeworld (RPM Fusion) | GPL-2.0-or-later, LGPL-2.1-or-later | patented formats |
 | Video decoding on Intel | Intel media driver | MIT, BSD-3-Clause | patented formats |
+| Jellyfin server | Jellyfin (GPL-2.0-only), with the full FFmpeg | GPL-2.0-only, GPL-2.0-or-later | its FFmpeg decodes patented formats |
 
 Petra Setup asks you to accept before it runs any step in these two tables. It never
 accepts for you, and a saved profile never records acceptance.
@@ -88,9 +96,9 @@ accepts for you, and a saved profile never records acceptance.
 | AppImage support | FUSE 2 library | LGPL-2.1-or-later |
 | Gear Lever | Gear Lever | GPL-3.0-or-later |
 | Flatseal | Flatseal | GPL-3.0-or-later |
-| LibreOffice | LibreOffice | MPL-2.0 |
 | Proton VPN, Pass, Mail, Bridge, Lumo | Proton's client apps | GPL-3.0. The services behind them are Proton's hosted services, some paid |
-| Phosphor | Phosphor | GPL-3.0-or-later |
+| The Phosphor suite | the Phosphor repository and Cate-Tech's apps | GPL-3.0-or-later. Doc-Docs carries LibreOffice's engine (MPL-2.0) |
+| AMD card for AI and compute | ROCm's HIP runtime, rocminfo, rocm-smi (EPEL) | MIT, NCSA |
 | LibreWolf | LibreWolf | MPL-2.0 |
 | Brave | Brave browser | MPL-2.0; Brave's optional services have their own terms |
 | Docker Engine | Docker CE, CLI, containerd, Buildx, Compose | Apache-2.0 |
@@ -102,7 +110,6 @@ accepts for you, and a saved profile never records acceptance.
 | ProtonPlus | ProtonPlus | GPL-3.0 |
 | MangoHud and gamescope | MangoHud (MIT), gamescope (BSD-2-Clause) | as shown |
 | Heroic Games Launcher | Heroic | GPL-3.0 |
-| Jellyfin | Jellyfin server | GPL-2.0 |
 | See your drives clearly | GNOME Disks, smartmontools | GPL-2.0-or-later |
 | Mount a drive (NTFS) | ntfs-3g | GPL-2.0-or-later |
 | Format a drive (exFAT) | exfatprogs | GPL-2.0-or-later |
@@ -144,13 +151,14 @@ itself; "compared with" is the independent place the same fingerprint was found.
 | Google | `EB4C 1BFD 4F04 2F6D DDCC EC91 7721 F63B D38B 4796` | <https://www.google.com/linuxrepositories/> |
 | Microsoft (VS Code) | `BC52 8686 B50D 79E3 39D3 721C EB3E 94AD BE12 29CF` | <https://learn.microsoft.com/linux/packages> |
 | Docker | `060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35` | <https://docs.docker.com/engine/install/rhel/> |
+| Phosphor repository (Cate-Tech) | `C3D7 92DC E6E6 6F95 487A 5D27 BC3F 4AFE A53D 7305` | `KEY-FINGERPRINT` in <https://github.com/The-Cate-Tech/phosphor-packages>, 2026-12-23 |
+| Proton Mail Bridge (in `helpers/petra-fetch`) | `D51E 64D3 E63E DC3E EF78 64CE E2C7 5D68 E623 4B07` | none: from proton.me only, 2026-12-23 |
 | Anthropic (Claude Code, Claude app) | `31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE` | <https://code.claude.com/docs/en/setup> |
 
 **ELRepo's Secure Boot certificate**, which the ELRepo NVIDIA step asks the firmware to
 trust, is checked by its SHA-256 before use:
 `8614be58462864707824d63818f07c4d2007572aeca877faf3d92275c1440b89`
-(`/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der`, installed by `elrepo-release` from
-Rocky's own extras repository).
+(`/etc/pki/elrepo/SECURE-BOOT-KEY-elrepo.org.der`, installed by `elrepo-release`).
 
 **DKMS's own signing key** (`/var/lib/dkms/mok.pub`) is made on the computer by DKMS the
 first time it builds a module; it is not fetched from anywhere. The xpadneo and wired
@@ -161,5 +169,5 @@ Microsoft also has a 2025 key (`AA86 F75E …`) for repositories created after A
 VS Code's repository is older and is signed with the key above; installing from it with
 signature checking on was tested on 2026-12-06.
 
-All twelve checks were run for real against the live keys on Rocky Linux 10.3 on
-2026-12-06, and a made-up key, alone and hidden beside EPEL's, was refused.
+The first twelve checks were run for real against the live keys on Rocky Linux 10.3 on
+2026-12-06, the last two on 2026-12-23, and a made-up key, alone and hidden beside EPEL's, was refused.

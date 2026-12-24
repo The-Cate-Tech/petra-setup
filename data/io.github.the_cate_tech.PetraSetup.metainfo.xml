@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- Copyright (C) 2026 Dennis Godowsky -->
+<component type="desktop-application">
+  <id>io.github.the_cate_tech.PetraSetup</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Phosphor Petra Installer</name>
+  <summary>Set up a new Rocky or RHEL desktop</summary>
+  <description>
+    <p>Turns a fresh Rocky Linux 10 or RHEL 10 install with GNOME into a computer that is
+    ready for everyday use: video that plays, drives that mount, games, the apps people ask
+    for, and restore points for when an update goes wrong.</p>
+    <p>You tick what you want. Each step says why it exists and shows the exact commands
+    before anything runs, and it can tell you afterwards whether everything held.</p>
+    <ul>
+      <li>Software comes from signed sources, and every signing key is checked</li>
+      <li>Software that is not free, or that uses patented formats, asks you first</li>
+      <li>Anything that erases data makes you type a word to confirm, every time</li>
+      <li>The same steps work in a terminal, or as a script you can keep</li>
+      <li>No account and no telemetry</li>
+    </ul>
+    <p>For Rocky Linux 10 and RHEL 10 with GNOME on 64-bit PCs. Other systems are not
+    supported, and it changes nothing on them.</p>
+  </description>
+  <launchable type="desktop-id">petra-setup.desktop</launchable>
+  <developer id="io.github.the_cate_tech">
+    <name>Dennis Godowsky (Cate-Tech)</name>
+  </developer>
+  <branding>
+    <color type="primary" scheme_preference="light">#8ff0b5</color>
+    <color type="primary" scheme_preference="dark">#17613c</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/The-Cate-Tech/petra-setup/main/docs/screenshots/step.png</image>
+      <caption>Every step shows its commands before they run</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/The-Cate-Tech/petra-setup/main/docs/screenshots/home.png</image>
+      <caption>What it found on this computer, and where to start</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/The-Cate-Tech/petra-setup/main/docs/screenshots/drives.png</image>
+      <caption>Drives by model and serial number, never by guess</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/The-Cate-Tech/petra-setup</url>
+  <url type="bugtracker">https://github.com/The-Cate-Tech/petra-setup/issues</url>
+  <url type="vcs-browser">https://github.com/The-Cate-Tech/petra-setup</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <provides>
+    <binary>petra-setup</binary>
+  </provides>
+  <releases>
+    <release version="0.4.0" date="2026-12-23">
+      <description>
+        <p>The first version for GNOME Software, tested on a real Rocky Linux 10.3 install.</p>
+        <ul>
+          <li>The Phosphor apps install from their own signed repository</li>
+          <li>Check everything: did each finished step hold, and is the next start safe?</li>
+          <li>Proton, Jellyfin and Claude install as RPMs instead of Flatpaks or loose files</li>
+          <li>Works on RHEL 10, which has none of Rocky's extra repositories</li>
+          <li>Fixed: a fixed network address could be skipped as already done</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.3.1" date="2026-12-18">
+      <description>
+        <p>A bug and capability check of the whole program, and a new icon.</p>
+      </description>
+    </release>
+  </releases>
+</component>

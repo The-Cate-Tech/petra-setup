@@ -16,7 +16,8 @@ else: Petra Setup can open by itself, once, the first time each person logs in.
 Install the program for everyone, then add the autostart entry:
 
 ```bash
-sudo install -m 755 Petra-Setup-0.2.0-x86_64.AppImage /usr/local/bin/petra-setup
+sudo dnf install https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm
+sudo dnf install phosphor-petra-installer
 sudo install -D -m 644 data/petra-setup-first-boot.desktop \
     /etc/xdg/autostart/petra-setup-first-boot.desktop
 ```
@@ -34,8 +35,7 @@ petra-setup script epel rpmfusion-free codecs archives appimage-support > post-s
 
 Then in `%post`, run its commands **without** the `sudo` words and without its "not as
 root" guard (root is the only user there). Leave to first login what belongs to a person:
-Flathub and every Flatpak, GNOME settings, the tray-icon extension, the Jellyfin user
-service, git identity. Leave driver steps out of `%post` too: the installer's kernel is
+Flathub and every Flatpak, GNOME settings, the tray-icon extension, git identity. Leave driver steps out of `%post` too: the installer's kernel is
 not the kernel the system will boot, and DKMS builds for the running one. Leave terms to
 the person: accepting a publisher's terms is theirs to do, at first login.
 

@@ -21,7 +21,7 @@ STEPS = (
               f"| grep -c {APPINDICATOR} >/dev/null",
         commands=(
             Cmd("sudo dnf install -y gnome-shell-extension-appindicator",
-                "Install the extension (EPEL on Rocky; Fedora has it)."),
+                "Install the extension (EPEL)."),
             Cmd("python3 - <<'PY'\n"
                 "import ast, subprocess\n"
                 f"uuid = '{APPINDICATOR}'\n"

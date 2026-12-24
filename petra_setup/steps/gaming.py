@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Gaming: Steam as a Flatpak, controllers, Proton builds, overlays."""
 
-from ..stepkit import (FLATPAK_NOTE, PINS, Cmd, Step, enrol_key, flatpak,
-                       needs_current_kernel, on)
+from ..stepkit import (PINS, Cmd, Step, enrol_key, flatpak,
+                       needs_current_kernel)
 from ..system import SysInfo
 
 DKMS_KEY = "/var/lib/dkms/mok.pub"   # DKMS signs every module it builds with this key
@@ -46,11 +46,7 @@ STEPS = (
             notes=_STEAM_NOTES + (
                 "RPM Fusion nonfree has a `steam` package, but it needs the 32-bit "
                 "libraries Enterprise Linux 10 no longer has. Use this one.",
-            ),
-            overrides=(on("fedora", notes=_STEAM_NOTES + (
-                "Fedora still has 32-bit libraries, so RPM Fusion's `steam` package works "
-                "there too. The Flatpak keeps Steam and its runtime apart from the system "
-                "and is the same on Rocky and Fedora.", FLATPAK_NOTE)),)),
+            )),
     Step(
         id="nvidia-flatpak", group="gaming", title="NVIDIA libraries for Flatpak apps",
         summary="The 64-bit and 32-bit NVIDIA runtime that matches the running driver.",
@@ -95,7 +91,7 @@ STEPS = (
         license="MIT", source_url="https://github.com/ValveSoftware/steam-devices",
         check="rpm -q steam-devices >/dev/null 2>&1",
         commands=(
-            Cmd("sudo dnf install -y steam-devices", "Install Valve's rules (EPEL on Rocky; Fedora has them)."),
+            Cmd("sudo dnf install -y steam-devices", "Install Valve's rules (EPEL)."),
             Cmd("sudo udevadm control --reload-rules && sudo udevadm trigger",
                 "Make udev apply them now."),
         ),
@@ -121,8 +117,8 @@ STEPS = (
                 f'"$src" && git -C "$src" checkout -q {PINS["xpadneo"]}\n'
                 '(cd "$src" && sudo ./install.sh)\n'
                 'sudo rm -rf "$src"',
-                "Fetch xpadneo at the commit that was read and built on Rocky 10.2 (and "
-                "on Fedora 45's kernel 7.3), and run its installer, which registers the "
+                "Fetch xpadneo at the commit that was read and built on Rocky 10, "
+                "and run its installer, which registers the "
                 "module with DKMS."),
             Cmd("sudo dkms status | grep hid-xpadneo", "Confirm it built."),
             enrol_key(DKMS_KEY, "DKMS"),

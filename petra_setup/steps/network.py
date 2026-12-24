@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Network: Tailscale, and a fixed address on the home network."""
 
-from ..stepkit import OK, Cmd, Param, Step, key_check, on, repo_file
+from ..stepkit import OK, Cmd, Param, Step, key_check, repo_file
 from ..system import SysInfo
 
 TAILSCALE_REPO = """
@@ -15,10 +15,6 @@ repo_gpgcheck=1
 gpgcheck=1
 gpgkey=https://pkgs.tailscale.com/stable/rhel/10/repo.gpg
 """
-# The same key signs Tailscale's Fedora repository (checked 2026-12-06)
-TAILSCALE_REPO_FEDORA = TAILSCALE_REPO.replace("/rhel/10/", "/fedora/")
-
-
 
 def _has_network(info: SysInfo) -> tuple[str, str]:
     if not info.connection:
@@ -36,19 +32,11 @@ _TAILSCALE_COMMANDS = (
     Cmd("sudo dnf install -y tailscale", "Install it."),
     Cmd("sudo systemctl enable --now tailscaled",
         "Start the service now and at every boot."),
-    Cmd("sudo tailscale up --operator=\"$USER\"",
+    Cmd("sudo tailscale up --timeout=10m --operator=\"$USER\"",
         "Sign this computer in. It prints a link: open it in a browser and approve "
         "the device. --operator lets you run `tailscale` without sudo afterwards.",
         interactive=True),
 )
-
-_TAILSCALE_FEDORA = {
-    key_check("tailscale").run:
-        key_check("tailscale", "https://pkgs.tailscale.com/stable/fedora/repo.gpg"),
-    repo_file("tailscale", TAILSCALE_REPO, "Tailscale").run:
-        repo_file("tailscale", TAILSCALE_REPO_FEDORA, "Tailscale"),
-}
-
 
 STEPS = (
     Step(
@@ -71,9 +59,6 @@ STEPS = (
         ),
         undo=("sudo tailscale logout", "sudo dnf remove tailscale",
               "sudo rm /etc/yum.repos.d/tailscale.repo"),
-        overrides=(on("fedora", source_url="https://tailscale.com/kb/1050/install-fedora",
-                      commands=tuple(_TAILSCALE_FEDORA.get(c.run, c)
-                                     for c in _TAILSCALE_COMMANDS)),),
     ),
     Step(
         id="static-ip", group="network", title="Fixed address on your home network",
@@ -88,12 +73,14 @@ STEPS = (
                   default_from="connection"),
             Param("address", "Address", "With its prefix. Pick one high in the range, "
                   "outside what the router hands out.", kind="ipv4_prefix",
-                  example="192.168.1.240/24"),
+                  default_from="static_address", example="192.168.1.240/24"),
             Param("gateway", "Router", kind="ipv4", default_from="gateway"),
             Param("dns", "DNS server", "The router's address keeps lookups as they are now.",
                   kind="ipv4", default_from="gateway"),
         ),
-        check="ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null",
+        # the address being there is not enough: DHCP may have handed out the same one
+        check="ip -4 -o addr show | awk '{print $4}' | grep -cxF @{address} >/dev/null && "
+              "nmcli -g ipv4.method connection show @{connection} | grep -cx manual >/dev/null",
         commands=(
             Cmd("if ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 | grep -cxF @{ip_only} >/dev/null; then\n"
                 "  echo \"That is this computer's own address now: keeping it.\"\n"

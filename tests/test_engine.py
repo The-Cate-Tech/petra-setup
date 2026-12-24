@@ -113,7 +113,8 @@ def test_addons_planner_cannot_reach_free_steps(info):
         p.plan(["tailscale"])
     assert {s.id for s in p.needs_terms(p.steps)} == {
         "nvidia-driver", "intel-video", "codecs", "dvd", "vlc", "unrar", "claude-desktop",
-        "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak", "nvidia-elrepo"}
+        "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak", "nvidia-elrepo",
+        "android-tools", "jellyfin"}
 
 
 def test_blockers(info):
@@ -346,7 +347,7 @@ def test_profiles_never_hold_dangerous_steps(tmp_path, planner):
 def test_presets_tick_only_what_applies(info):
     p = Planner(info, "full")
     everyday = p.preset("everyday")
-    assert "codecs" in everyday and "libreoffice" in everyday
+    assert "codecs" in everyday and "phosphor-doc-doc" in everyday
     assert "restore-points" in everyday                              # the 8 TB drive can hold them
     gaming = p.preset("gaming")
     assert "nvidia-flatpak" not in gaming                            # blocked until the driver runs
@@ -453,58 +454,92 @@ def test_wired_xbox_fix_is_guarded_and_turns_rumble_on(planner):
     assert "chmod -R u=rwX,go=rX /usr/src/xpad-0.4" in run
 
 
-# ------------------------------------------------------------------------ Fedora (D-83)
-def test_fedora_is_supported_and_says_its_support_is_partial(fedora):
-    assert fedora.platform == "fedora" and fedora.supported
-    assert not fedora.blockers()
-    assert any("Fedora support has only just started" in w for w in fedora.warnings())
+# --------------------------------------------------------- Rocky and RHEL 10 only (D-92)
+@pytest.mark.parametrize("os_id, platform_id, name", [
+    ("debian", "", "Debian GNU/Linux 13 (trixie)"), ("arch", "", "Arch Linux"),
+    ("fedora", "platform:f45", "Fedora Linux 45"), ("rocky", "platform:el9", "Rocky Linux 9.8"),
+    ("rocky", "platform:el11", "Rocky Linux 11.0")])
+def test_nothing_runs_on_other_systems(elsewhere, os_id, platform_id, name):
+    info = elsewhere(os_id, platform_id, name)
+    assert not info.supported
+    assert name in info.blockers()[0] and "Nothing here will be changed" in info.blockers()[0]
 
 
-def test_on_fedora_rocky_only_steps_say_why(fedora):
-    p = Planner(fedora, "full")
-    assert p.state(BY_ID["codecs"]).code == NA
-    assert "Not for Fedora yet" in p.state(BY_ID["codecs"]).reason
-    assert "has what this brings" in p.state(BY_ID["epel"]).reason
-    assert p.state(BY_ID["libreoffice"]).code == READY
+def test_rocky_and_rhel_are_targets_and_their_relatives_get_a_note(elsewhere):
+    for os_id in ("rocky", "rhel"):
+        info = elsewhere(os_id, "platform:el10", os_id)
+        assert info.is_target and not info.blockers()
+        assert not any("nobody has tested" in w for w in info.warnings())
+    alma = elsewhere("almalinux", "platform:el10", "AlmaLinux 10.3")
+    assert not alma.blockers() and any("nobody" in w for w in alma.warnings())
 
 
-def test_on_fedora_epel_requirements_fall_away(fedora):
-    p = Planner(fedora, "full")
-    assert p.state(BY_ID["steam-devices"]).code == READY
-    assert [s.id for s in p.plan(["steam-devices"])] == ["steam-devices"]
-    rocky = Planner(system.demo(), "full")
-    assert [s.id for s in rocky.plan(["steam-devices"])] == ["epel", "steam-devices"]
+def test_another_desktop_gets_a_note(info):
+    assert not any("made for GNOME" in w for w in info.warnings())
+    info.desktop = "KDE"
+    assert any("made for GNOME" in w for w in info.warnings())
 
 
-def test_on_fedora_steps_run_their_fedora_commands(fedora):
-    p = Planner(fedora, "full")
-    assert p.commands(BY_ID["kernel-cap"])[0].run == "sudo dnf config-manager setopt installonly_limit=3"
-    assert "libdnf5.conf.d" in p.here(BY_ID["kernel-cap"]).check
-    for sid, url in (("docker", "download.docker.com/linux/fedora/"),
-                     ("tailscale", "pkgs.tailscale.com/stable/fedora/")):
-        runs = "\n".join(c.run for c in p.commands(BY_ID[sid]))
-        assert url in runs and "rhel" not in runs
-    rocky = Planner(system.demo(), "full")
-    assert "--setopt=installonly_limit=3" in rocky.commands(BY_ID["kernel-cap"])[0].run
+# ------------------------------------------------------------ values already set (0.4)
+def test_a_name_already_given_counts_as_done(info):
+    info.demo = False
+    assert info.own_hostname == ""                        # still the installer's
+    info.hostname = "petra.lan"
+    p = Planner(info, "full", checker=lambda text: '= petra ]' in text)
+    assert p.state(BY_ID["hostname"]).code == DONE
+    p.set("hostname", "hostname", "other")                # and can still be changed
+    assert p.state(BY_ID["hostname"]).code == READY
 
 
-def test_fedora_script_has_fedora_commands(fedora):
-    p = Planner(fedora, "full")
-    script = p.script(["kernel-cap", "docker"])
-    assert "setopt installonly_limit=3" in script and "linux/fedora/" in script
-    assert "epel" not in script.lower().replace("epel on rocky", "")
+def test_a_fixed_address_is_done_only_when_it_is_fixed():
+    """0.3 called it done when DHCP happened to have handed out the same address."""
+    check = BY_ID["static-ip"].check
+    assert "ipv4.method" in check and "manual" in check
+
+
+def test_jellyfin_steps_aside_for_the_flatpak(info):
+    info.jellyfin_flatpak = True
+    st = Planner(info, "full").state(BY_ID["jellyfin"])
+    assert st.code == NA and "8096" in st.reason
+
+
+# ------------------------------------------------------------- did it all hold (D-91)
+def test_verify_remembers_values_and_notices_what_is_gone(info, tmp_path, monkeypatch):
+    from petra_setup import verify
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(verify, "_run", lambda *a, **k: "")
+    monkeypatch.setattr(verify, "_run_any", lambda *a, **k: "")
+    info.demo = False
+    p = Planner(info, "full", checker=lambda text: True)
+    p.values.update({"hostname.hostname": "petra", "grow-root.confirm": "GROW"})
+    verify.remember(p, BY_ID["hostname"])
+    verify.remember(p, BY_ID["epel"])
+    verify.remember(p, BY_ID["grow-root"])                # has no check: nothing to ask later
+    text = (tmp_path / "petra-setup" / "completed.json").read_text()
+    assert "petra" in text and "GROW" not in text
+    assert set(verify.completed()) == {"hostname", "epel"}
+    monkeypatch.setattr(Planner, "passes", lambda self, s: s.id == "hostname"
+                        and self.values["hostname.hostname"] == "petra")
+    found = verify._steps(p)
+    assert found[0].title.startswith("1 of 2")
+    assert found[1].level == verify.BAD and "EPEL" in found[1].title
+
+
+def test_verify_reads_the_system(info, monkeypatch):
+    from petra_setup import verify
+    info.demo, info.kernel_newest = False, "6.12.0-300.el10.x86_64"
+    out = {"systemctl": "bad.service loaded failed failed Bad\n",
+           "dkms": f"xpad/0.4, {info.kernel}, x86_64: installed\n"}
+    monkeypatch.setattr(verify, "_run", lambda cmd, **k: out.get(cmd[0], ""))
+    monkeypatch.setattr(verify, "_run_any", lambda cmd: "   [E] unreachable on boot\n")
+    text = " ".join(f"{f.level}:{f.title} {f.detail}" for f in verify.look(Planner(info, "full")))
+    assert "bad:Failed system services: bad.service" in text
+    assert "bad:/etc/fstab has a mistake" in text
+    assert "bad:Not built for the newest kernel: xpad" in text
+    assert "note:A restart is waiting" in text
 
 
 # ------------------------------------------------- the 0.3.1 audit (docs/CHANGELOG.md)
-def test_a_planner_made_before_looking_takes_fedora_forms_once_it_looks(fedora):
-    """The window builds its planner before it has detected the computer."""
-    p = Planner(system.SysInfo(os_name="Looking at this computer…"), "full")
-    assert "--setopt" in p.commands(BY_ID["kernel-cap"])[0].run
-    p.refresh(fedora)
-    assert p.commands(BY_ID["kernel-cap"])[0].run.endswith("setopt installonly_limit=3")
-    assert "libdnf5" in p.here(BY_ID["kernel-cap"]).check
-
-
 def test_a_step_cannot_be_planned_over_the_one_it_conflicts_with():
     info = system.demo()
     info.demo = False
@@ -524,7 +559,7 @@ def test_lasting_effects_are_listed_and_kept_in_scripts(planner):
 
 def test_every_step_that_leaves_something_running_or_open_says_so():
     for sid in ("restore-points", "docker", "tailscale", "static-ip", "jellyfin-firewall",
-                "jellyfin-service", "nvidia-elrepo", "xpad", "xpadneo", "claude-desktop",
+                "jellyfin", "nvidia-elrepo", "xpad", "xpadneo", "claude-desktop",
                 "no-suspend", "epel", "elrepo", "rpmfusion-free", "unmount-drive"):
         assert BY_ID[sid].afterwards, sid
 
@@ -583,3 +618,25 @@ def test_text_mode_holds_back_a_step_that_became_ready_during_the_run(monkeypatc
     r.log = engine.Log()
     assert r.run_step(BY_ID["chrome"]) == 0          # non-free, never cleared before the run
     assert not calls and r.waiting == [BY_ID["chrome"]]
+
+
+def test_the_check_never_says_all_well_next_to_a_note():
+    from petra_setup import verify as v
+    assert v.summary([v.Finding(v.OK, "a")]).startswith("Everything")
+    assert "1 thing worth knowing" in v.summary([v.Finding(v.OK, "a"), v.Finding(v.NOTE, "b")])
+    assert v.summary([v.Finding(v.BAD, "a"), v.Finding(v.NOTE, "b")]) == "1 thing to look at."
+
+
+def test_an_old_ten_second_drive_wait_is_pointed_out(monkeypatch):
+    from types import SimpleNamespace
+
+    from petra_setup import verify as v
+    from petra_setup.system import FstabEntry, SysInfo
+    monkeypatch.setattr(v, "_run", lambda *_a, **_k: "")
+    monkeypatch.setattr(v, "_run_any", lambda *_a, **_k: "")
+    info = SysInfo()
+    for wait, found in (("10s", True), ("90s", False)):
+        info.fstab = [FstabEntry("UUID=x", "/mnt/nope", "xfs", f"nofail,x-systemd.device-timeout={wait}")]
+        titles = [f.title for f in v._boot(SimpleNamespace(info=info))]
+        assert "/mnt/nope is not mounted" in titles
+        assert any("10 seconds" in x for x in titles) == found

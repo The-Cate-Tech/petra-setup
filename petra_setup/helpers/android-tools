@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# adb and fastboot from Google, for your user, and access to the phone without root.
+#
+#   android-tools install   install, or update to the newest stable release
+#   android-tools remove    take them out again
+#
+# Nobody packages them for Enterprise Linux 10. Google's own list of releases names the
+# newest stable one and its checksum; the download must match it. They go into
+# ~/.local/share/android/platform-tools, with links in ~/.local/bin. One udev rule lets the
+# person at the keyboard, and nobody else, open a phone in adb or fastboot mode.
+set -Eeuo pipefail
+export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: android-tools failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }
+[ "$(id -u)" -ne 0 ] || die "run this as your own user: it calls sudo itself."
+
+BASE=https://dl.google.com/android/repository
+DIR=${XDG_DATA_HOME:-$HOME/.local/share}/android
+BIN=$HOME/.local/bin
+RULE=/etc/udev/rules.d/70-petra-android.rules
+
+case "${1:-}" in
+    install)
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        curl -fsSL --retry 3 --proto '=https' -o "$work/list.xml" "$BASE/repository2-3.xml"
+        read -r version sum file < <(python3 -I - "$work/list.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+for p in ET.parse(sys.argv[1]).getroot().iter("remotePackage"):
+    if p.get("path") != "platform-tools" or p.find("channelRef").get("ref") != "channel-0":
+        continue      # channel-0 is "stable"
+    version = ".".join(p.findtext("revision/" + n, "0") for n in ("major", "minor", "micro"))
+    for a in p.iter("archive"):
+        if a.findtext("host-os") == "linux":
+            print(version, a.findtext("complete/checksum"), a.findtext("complete/url"))
+            sys.exit()
+PY
+        ) || true
+        [[ "${sum:-}" =~ ^[0-9a-f]{40}$ && "${file:-}" =~ ^platform-tools_r[0-9.]+-linux\.zip$ ]] \
+            || die "Google's list of releases could not be understood."
+        if [ "$(cat "$DIR/version" 2>/dev/null)" = "$version" ] && [ -x "$DIR/platform-tools/adb" ]; then
+            say "adb and fastboot $version are installed and are the newest."
+        else
+            say "Downloading platform-tools $version"
+            curl -fL --retry 3 --proto '=https' --progress-bar -o "$work/pt.zip" "$BASE/$file"
+            [ "$(sha1sum "$work/pt.zip" | cut -d' ' -f1)" = "$sum" ] \
+                || die "the download does not match Google's checksum."
+            say "The download matches Google's checksum"
+            python3 -I -m zipfile -e "$work/pt.zip" "$work/out"
+            [ -f "$work/out/platform-tools/adb" ] || die "the download holds no adb."
+            chmod 755 "$work/out/platform-tools/"{adb,fastboot}
+            mkdir -p "$DIR" "$BIN"
+            rm -rf "$DIR/platform-tools"
+            mv "$work/out/platform-tools" "$DIR/platform-tools"
+            printf '%s\n' "$version" > "$DIR/version"
+        fi
+        for tool in adb fastboot; do
+            if [ -e "$BIN/$tool" ] && [ ! -L "$BIN/$tool" ]; then
+                die "$BIN/$tool is a file of your own. Move it away and run this again."
+            fi
+            ln -sfn "$DIR/platform-tools/$tool" "$BIN/$tool"
+        done
+        printf '%s\n' '# Written by Phosphor Petra Installer: phones in adb (ff4201) or fastboot (ff4203) mode, for' \
+            '# whoever sits at this computer.' \
+            'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", TAG+="uaccess"' \
+            'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4203:*", TAG+="uaccess"' \
+            | sudo tee "$RULE" >/dev/null
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --subsystem-match=usb
+        "$BIN/adb" version
+        ;;
+    remove)
+        rm -rf "$DIR/platform-tools" "$DIR/version"
+        for tool in adb fastboot; do
+            if [ -L "$BIN/$tool" ]; then rm -f "$BIN/$tool"; fi
+        done
+        sudo rm -f "$RULE"
+        say "Removed. Your adb keys stay in ~/.android."
+        ;;
+    *) sed -n '7,8p' "$0"; exit 2 ;;
+esac

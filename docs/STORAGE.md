@@ -59,12 +59,15 @@ owner, so you can save to it without `sudo`.
 Every mount Petra Setup adds to `/etc/fstab` looks like:
 
 ```
-UUID=… /mnt/storage xfs defaults,nofail,x-systemd.device-timeout=10s,x-gvfs-show,x-gvfs-name=Storage 0 0
+UUID=… /mnt/storage xfs defaults,nofail,x-systemd.device-timeout=90s,x-gvfs-show,x-gvfs-name=Storage 0 0
 ```
 
 - `UUID=` names the filesystem itself, so it does not matter which port the drive is in.
 - `nofail`: if the drive is missing, the computer still starts.
-- `x-systemd.device-timeout=10s`: and it does not wait ninety seconds for it.
+- `x-systemd.device-timeout=90s`: a slow drive gets a minute and a half to answer. Startup does
+  not wait for it, because of `nofail`. Up to 0.3.1 this was 10 seconds, which a hard drive can
+  miss, and then it stays unmounted until the next start. "Check everything" finds such lines
+  and gives the one command that corrects them.
 - `x-gvfs-show`: GNOME Files shows the drive in its sidebar.
 
 Before `/etc/fstab` changes, the new line is tested on its own, the file is copied to

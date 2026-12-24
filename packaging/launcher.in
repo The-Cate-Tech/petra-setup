@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+# Installed as "petra-setup" by the RPM. -I ignores PYTHONPATH and anything pip put in your
+# home folder, so neither can break it or slip into it.
+import sys
+
+sys.path.insert(0, "@LIBDIR@")
+from petra_setup.__main__ import main  # noqa: E402
+
+sys.exit(main())

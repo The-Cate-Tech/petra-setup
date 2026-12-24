@@ -24,7 +24,7 @@ The rules for writing a step (tests/test_catalog.py enforces them):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Callable
 
 from .system import SysInfo
@@ -43,6 +43,9 @@ PINS = {
 # primary-key fingerprints the download may contain). A download holding any other key is
 # refused. The second source each fingerprint was compared against is in THIRD-PARTY.md.
 KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
+    # The Phosphor repository, Cate-Tech's own (KEY-FINGERPRINT in phosphor-packages)
+    "phosphor-repo": ("/etc/pki/rpm-gpg/RPM-GPG-KEY-phosphor",
+                      ("C3D792DCE6E66F95487A5D27BC3F4AFEA53D7305",)),
     "epel": ("/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-10",
              ("7D8D15CBFC4E62688591FB2633D98517E37ED158",)),
     "rpmfusion-free": ("/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-free-el-10",
@@ -134,18 +137,6 @@ class Step:
     afterwards: tuple[str, ...] = ()
     when: Callable[[SysInfo], tuple[str, str]] | None = None
     derive: Callable[[dict, SysInfo], dict] | None = None
-    # The systems a step is written and tested for (D-83): "el10" (Rocky, AlmaLinux, RHEL
-    # 10) and "fedora". Elsewhere it is shown as not applicable, with the reason.
-    platforms: tuple[str, ...] = ("el10",)
-    # Fields that differ on one platform, made with on(): commands, check, notes...
-    overrides: tuple[tuple[str, tuple[tuple[str, object], ...]], ...] = ()
-
-    def on_platform(self, platform: str) -> "Step":
-        """This step as it runs on one platform: its overrides for it applied."""
-        for name, fields in self.overrides:
-            if name == platform:
-                return replace(self, **dict(fields))
-        return self
 
     @property
     def needs_terms(self) -> bool:
@@ -158,19 +149,6 @@ class Step:
     @property
     def danger_words(self) -> str:
         return {"erases": "ERASES DATA", "permanent": "CANNOT BE UNDONE"}.get(self.danger, "")
-
-
-def on(platform: str, **fields) -> tuple[str, tuple[tuple[str, object], ...]]:
-    """One entry of Step.overrides: on("fedora", commands=(...), check="...")."""
-    return (platform, tuple(fields.items()))
-
-
-PLATFORM_NAMES = {"el10": "Rocky Linux and other Enterprise Linux 10 systems",
-                  "fedora": "Fedora"}
-
-# Steps that exist on Enterprise Linux only to bring in what Fedora already has. A step
-# written for both may require them: on Fedora the requirement simply falls away.
-EL_BACKFILL = ("epel",)
 
 
 def alternatives(requirement: str) -> list[str]:
@@ -265,6 +243,22 @@ def flatpak(id: str, group: str, title: str, app: str, summary: str, why: str,
         requires=requires, notes=notes, **extra)
 
 
+def fetched(id: str, title: str, package: str, summary: str, why: str, license: str,
+            older_flatpak: str, notes: tuple[str, ...] = (), **extra) -> Step:
+    """A Proton app: an RPM from its publisher, who has no repository for Enterprise Linux.
+    `older_flatpak`: the Flatpak that 0.3 and older installed, which still counts."""
+    return Step(
+        id=id, group="apps", title=title, summary=summary, why=why, license=license,
+        check=f"rpm -q {package} >/dev/null 2>&1 || "
+              f"flatpak info --user {older_flatpak} >/dev/null 2>&1",
+        commands=(Cmd(f"bash @{{helper:petra-fetch}} install {id}",
+                      "Fetch the newest release, check it against what its publisher put "
+                      "beside it, and hand it to dnf."),),
+        undo=(f"sudo dnf remove {package}",),
+        notes=notes + ("Updates: 'Update the apps dnf cannot' fetches newer releases.",),
+        **extra)
+
+
 def enrol_key(der: str, who: str) -> Cmd:
     """With Secure Boot on, ask the firmware to trust a module-signing key at the next
     restart. mokutil's own password prompt cannot be answered in the run pane, so a
@@ -318,6 +312,12 @@ def enrol_key(der: str, who: str) -> Cmd:
     return Cmd(run, f"If Secure Boot is on, ask the firmware to trust {who}'s signing key at "
                     "the next restart, with a one-time code printed here. Otherwise nothing.")
 
+
+FULL_FFMPEG = Cmd(
+    "if rpm -q ffmpeg-free >/dev/null 2>&1 || rpm -q libavcodec-free >/dev/null 2>&1; then\n"
+    "  sudo dnf install -y ffmpeg --allowerasing\n"
+    "fi",
+    "If EPEL's reduced FFmpeg is installed, put the full one in its place, in one go.")
 
 FLATPAK_NOTE = ("Check who publishes a Flatpak before trusting it: its Flathub page shows "
                 "a verified badge when the publisher is the project itself.")

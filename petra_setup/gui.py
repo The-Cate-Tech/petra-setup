@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy,
                                QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import __version__, edition, integrate, system, theme
+from . import CREDIT, __version__, edition, integrate, system, theme, verify
 from .catalog import BY_ID, GROUPS, PRESETS, Step
 from .engine import (BLOCKED, DONE, HELPERS, INPUT, NA, PLACEHOLDER, READY, RESTART,
                      STATE_WORDS, Log, ParamError, Planner, State, choices, config_dir,
@@ -70,6 +70,18 @@ class Refresher(QThread):
         info = system.detect()
         self.planner.refresh(info)
         self.ready.emit(info, {s.id: self.planner.state(s) for s in self.planner.steps})
+
+
+class Verifier(QThread):
+    """The read-only "did it all hold" look (verify.py), off the main thread."""
+    done = Signal(list)
+
+    def __init__(self, info: system.SysInfo, which: str) -> None:
+        super().__init__()
+        self.info, self.which = info, which
+
+    def run(self) -> None:
+        self.done.emit(verify.look(Planner(self.info, self.which)))
 
 
 class RootTask(QThread):
@@ -160,7 +172,7 @@ class StepCard(QFrame):
     # ----------------------------------------------------------------- the details
     def build_detail(self) -> None:
         self._built = True
-        s = self.planner.here(self.step)    # its Fedora form on Fedora
+        s = self.step
         lay = QVBoxLayout(self.detail)
         lay.setContentsMargins(26, 4, 0, 2)
         lay.setSpacing(8)
@@ -382,14 +394,22 @@ class Window(QMainWindow):
         self._after_refresh = None
         self._queued_refresh = None
         self._closed = False
+        self.doubtful: list[str] = []
+        self._verifier: Verifier | None = None
+        self.findings: list | None = None
 
-        self.setWindowTitle(edition.name())
+        self.setWindowTitle(f"{edition.name()} {__version__}")
         self.setWindowIcon(app_icon())
         self.resize(1180, 800)
         root = QWidget()
         root.setObjectName("root")
         self.setCentralWidget(root)
-        row = QHBoxLayout(root)
+        column = QVBoxLayout(root)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        row = QHBoxLayout()
+        column.addLayout(row, 1)
+        column.addWidget(self.build_credit())
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         row.addWidget(self.build_sidebar())
@@ -420,7 +440,7 @@ class Window(QMainWindow):
         lay = QVBoxLayout(side)
         lay.setContentsMargins(14, 20, 14, 14)
         lay.setSpacing(3)
-        lay.addWidget(label("PETRA SETUP", "wordmark", wrap=False))
+        lay.addWidget(label("PETRA INSTALLER", "wordmark", wrap=False))
         if self.planner.edition == "addons":
             badge = QHBoxLayout()
             badge.addWidget(label("ADD-ONS", "edition", wrap=False))
@@ -445,9 +465,18 @@ class Window(QMainWindow):
             if i == 0 or i == len(names) - 3:
                 lay.addSpacing(10)
         lay.addStretch(1)
-        lay.addWidget(label(f"{edition.name()} {__version__}", "byline"))
-        lay.addWidget(label("by Cate-Tech · GPL-3.0-or-later", "byline"))
         return side
+
+    def build_credit(self) -> QWidget:
+        """The strip along the very bottom: what this is, which version, and whose."""
+        strip = QFrame()
+        strip.setObjectName("credit")
+        lay = QHBoxLayout(strip)
+        lay.setContentsMargins(16, 3, 16, 4)
+        lay.addWidget(label(f"{edition.name()} {__version__}  ·  {CREDIT}", "byline", wrap=False))
+        lay.addStretch(1)
+        lay.addWidget(label("GPL-3.0-or-later", "byline", wrap=False))
+        return strip
 
     def group_steps(self, key: str) -> list[Step]:
         return [s for s in self.planner.steps if s.group == key]
@@ -604,6 +633,12 @@ class Window(QMainWindow):
             self.home_body.addWidget(label(
                 "Demo mode: this is a made-up Rocky workstation. You can look at "
                 "everything and preview any run; nothing will be executed.", "warn"))
+        if integrate.packaged() and integrate.desktop_file().exists():
+            self.home_body.addWidget(label(
+                "An older copy of this program is still in your home folder, and its menu entry "
+                "hides this one. Take it out: run ./install.sh --uninstall in the folder you "
+                "unpacked it from, or delete " + str(integrate.desktop_file()), "warn",
+                select=True))
         for text in info.blockers():
             self.home_body.addWidget(label(text, "stop"))
         for text in info.warnings():
@@ -639,13 +674,39 @@ class Window(QMainWindow):
             b.clicked.connect(self.toggle_menu_entry)
             row.addWidget(b)
             self.home_body.addLayout(row)
-        self.home_body.addWidget(label("START FROM", "plate"))
+        self.home_body.addWidget(label("DID IT ALL HOLD?", "plate"))
         row = QHBoxLayout()
+        row.addWidget(label("After a run and a restart, or months later: checks every finished "
+                            "step again, and that the next start will go well. Changes "
+                            "nothing.", "note"), 1)
+        self.verify_button = QPushButton("Check everything")
+        self.verify_button.setObjectName("preset")
+        self.verify_button.setEnabled(not info.demo and info.supported)
+        self.verify_button.clicked.connect(self.verify)
+        row.addWidget(self.verify_button)
+        self.home_body.addLayout(row)
+        if self.findings is not None:
+            card = QFrame()
+            card.setObjectName("card")
+            lay = QVBoxLayout(card)
+            lay.setContentsMargins(16, 12, 16, 12)
+            lay.setSpacing(5)
+            look = {verify.OK: ("✓", theme.GREEN), verify.NOTE: ("•", theme.AMBER),
+                    verify.BAD: ("!", theme.RED)}
+            for f in self.findings:
+                mark, color = look[f.level]
+                w = label(f"{mark}  {f.title}", "body")
+                w.setStyleSheet(f"color: {color};")
+                lay.addWidget(w)
+                if f.detail:
+                    lay.addWidget(label("     " + f.detail, "note", select=True))
+            self.home_body.addWidget(card)
+        self.home_body.addWidget(label("START FROM", "plate"))
         b = QPushButton("Recommended")
         b.setObjectName("preset")
         b.setToolTip("The starred essentials that apply to this computer.")
         b.clicked.connect(lambda: self.tick_recommended())
-        row.addWidget(b)
+        buttons = [b]
         for key, title, about, _ids in PRESETS:
             if not any(s in self.planner.ids for s in _ids):
                 continue
@@ -653,12 +714,32 @@ class Window(QMainWindow):
             b.setObjectName("preset")
             b.setToolTip(about)
             b.clicked.connect(lambda _c, k=key, n=title: self.tick_preset(k, n))
-            row.addWidget(b)
-        row.addStretch(1)
-        self.home_body.addLayout(row)
+            buttons.append(b)
+        for i in range(0, len(buttons), 5):     # one long row would make the page too wide
+            row = QHBoxLayout()
+            for b in buttons[i:i + 5]:
+                row.addWidget(b)
+            row.addStretch(1)
+            self.home_body.addLayout(row)
         self.home_body.addWidget(label("Each adds ticks to what is already ticked; nothing "
                                        "runs until you press Run. None of them ever erases "
                                        "anything.", "note"))
+
+    def verify(self) -> None:
+        if self._verifier is not None and self._verifier.isRunning():
+            return
+        self.verify_button.setEnabled(False)
+        self.verify_button.setText("Checking…")
+        self._verifier = Verifier(self.planner.info, self.planner.edition)
+        self._verifier.done.connect(self.verified)
+        self._verifier.start()
+
+    def verified(self, findings: list) -> None:
+        if self._closed:
+            return
+        self.findings = findings
+        self.fill_home()
+        self.set_status(verify.summary(findings))
 
     def fill_drives(self) -> None:
         clear(self.drives_body)
@@ -1032,7 +1113,7 @@ class Window(QMainWindow):
         box = QMessageBox(self)
         box.setWindowTitle("About Phosphor Petra Installer")
         box.setTextFormat(Qt.TextFormat.PlainText)
-        box.setText(f"{edition.name()} {__version__} by Cate-Tech")
+        box.setText(f"{edition.name()} {__version__}\n{CREDIT}")
         box.setInformativeText(
             "Copyright (C) 2026 Dennis Godowsky.\n\n"
             "Phosphor Petra Installer is free software: you can redistribute it and/or modify it under "
@@ -1086,6 +1167,7 @@ class Window(QMainWindow):
         if not self.preview_only and self.rp_first.isVisible() and self.rp_first.isChecked():
             steps = self.planner.safety_first(steps)
         self.running, self.stopping, self.ran_reboot, self.waiting = True, False, False, []
+        self.doubtful, self.findings = [], None
         self.ran_relogin = False
         self.queue = list(steps)
         self.log = None if self.preview_only else Log()
@@ -1142,7 +1224,7 @@ class Window(QMainWindow):
             if i:
                 body.addSpacing(8)
             body.addWidget(label(s.title, "cardTitle"))
-            for line in self.planner.here(s).afterwards:
+            for line in s.afterwards:
                 body.addWidget(label("•  " + line, "body"))
         body.addStretch(1)
         scroll = QScrollArea()
@@ -1229,7 +1311,9 @@ class Window(QMainWindow):
         card = self.cards[sid]
         card.toggle(True)
         scroll = self.pages.currentWidget()
-        QTimer.singleShot(0, lambda: scroll.ensureWidgetVisible(card))
+        # its top, not whichever part is nearest: an open card is taller than the window
+        QTimer.singleShot(0, lambda: scroll.verticalScrollBar().setValue(
+            card.mapTo(scroll.widget(), card.rect().topLeft()).y() - 12))
 
     def next_step(self) -> None:
         self.commands = []
@@ -1358,12 +1442,25 @@ class Window(QMainWindow):
 
     def step_done(self) -> None:
         step = self.current
-        self.write("Done.\n", theme.GREEN)
         self.ran_reboot |= step.reboot
         self.ran_relogin |= step.relogin
         self.set_prompt(False)
         self.prompt_step.setText("CHECKING WHAT CHANGED")
-        self.refresh(self.next_step)   # states can change: a new kernel, a loaded driver
+        # look again before going on: states can change (a new kernel, a loaded driver)
+        self.refresh(lambda: self.step_checked(step))
+
+    def step_checked(self, step: Step) -> None:
+        if not self.preview_only:
+            verify.remember(self.planner, step)
+        if not self.running:      # stopped while it was looking
+            return
+        if self.preview_only or verify.held(self.planner, step):
+            self.write("Done.\n", theme.GREEN)
+        else:
+            self.doubtful.append(step.title)
+            self.write("Every command succeeded, but this step's own check does not pass "
+                       "yet. Look at the output above, and at the step's notes.\n", theme.AMBER)
+        self.next_step()
 
     def fail(self, code: int) -> None:
         step = self.current
@@ -1397,6 +1494,9 @@ class Window(QMainWindow):
             if self.waiting:
                 lines.append(("Waiting for a restart or a value: " + ", ".join(self.waiting) + ".",
                               theme.AMBER))
+            if self.doubtful:
+                lines.append(("Finished, but not in place by their own checks: "
+                              + ", ".join(self.doubtful) + ".", theme.AMBER))
             if self.ran_reboot or not self.planner.info.kernel_current:
                 lines.append(("Restart the computer, then open Phosphor Petra Installer again. It checks "
                               "what is already in place and carries on.", theme.AMBER))
@@ -1405,8 +1505,9 @@ class Window(QMainWindow):
                               "next login.", theme.AMBER))
             if self.log and self.log.path:
                 lines.append((f"Log: {self.log.path}", theme.DIM))
-            if failed is None and not self.stopping and not self.waiting:
-                lines.append(("All done.", theme.GREEN))
+            if failed is None and not self.stopping and not self.waiting and not self.doubtful:
+                lines.append(("All done. After the next restart, 'Check everything' on the "
+                              "first page tells you that it held.", theme.GREEN))
         self.write("\n")
         for text, color in lines:
             self.write(text + "\n", color)
@@ -1453,8 +1554,9 @@ class Window(QMainWindow):
                 event.ignore()
                 return
         self._closed = True
-        if self._refresher is not None:
-            self._refresher.wait(5000)
+        for thread in (self._refresher, self._verifier):
+            if thread is not None:
+                thread.wait(5000)
         self.session.close()
         if getattr(self.args, "first_boot", False):
             first_boot_stamp().parent.mkdir(parents=True, exist_ok=True)
@@ -1510,10 +1612,14 @@ def main(args=None) -> int:
         return 0
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("petra-setup")
-    app.setDesktopFileName("petra-setup")
+    # GNOME finds the icon by this name: it is the menu entry's file name, which a Flatpak
+    # has to call by its own ID
+    app.setDesktopFileName("io.github.the_cate_tech.PetraSetup"
+                           if os.environ.get("PETRA_SETUP_FLATPAK") else "petra-setup")
     app.setWindowIcon(app_icon())
     try:
         integrate.follow_moves()     # the AppImage was moved: keep the menu entry working
+        integrate.make_way()         # the RPM is running: an old AppImage entry would hide its own
     except OSError:
         pass
     app.setStyleSheet(theme.stylesheet(str(DATA)))

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Phosphor Petra Installer as a Flatpak. Build it with
+#   scripts/build-release.sh flatpak
+# READ THIS FIRST: the program sets up the computer itself (drivers, drives, repositories),
+# so it has to run outside the sandbox. The Flatpak is only a way to deliver it; it isolates
+# nothing. The RPM is the better choice on every system this program supports.
+# docs/DECISIONS.md, D-94. Not submitted to Flathub.
+id: io.github.the_cate_tech.PetraSetup
+branch: stable
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: petra-setup
+finish-args:
+  # start the program outside the sandbox; everything else follows from this one line
+  - --talk-name=org.freedesktop.Flatpak
+  # only so that the window server's address can be read and handed over
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+modules:
+  - name: petra-setup
+    buildsystem: simple
+    build-options:
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - scripts/install-tree.sh . /app/lib/phosphor-petra-installer /app/share/licenses/io.github.the_cate_tech.PetraSetup
+      - install -Dm755 packaging/flatpak/launcher.in /app/bin/petra-setup
+      - install -Dm644 data/petra-setup.svg /app/share/icons/hicolor/scalable/apps/io.github.the_cate_tech.PetraSetup.svg
+      - install -Dm644 petra_setup/assets/icons/petra-setup-256.png /app/share/icons/hicolor/256x256/apps/io.github.the_cate_tech.PetraSetup.png
+      - sed 's/^Icon=.*/Icon=io.github.the_cate_tech.PetraSetup/; s/^StartupWMClass=.*/StartupWMClass=io.github.the_cate_tech.PetraSetup/' data/petra-setup.desktop | install -Dm644 /dev/stdin /app/share/applications/io.github.the_cate_tech.PetraSetup.desktop
+      - sed 's/>petra-setup.desktop</>io.github.the_cate_tech.PetraSetup.desktop</' data/io.github.the_cate_tech.PetraSetup.metainfo.xml | install -Dm644 /dev/stdin /app/share/metainfo/io.github.the_cate_tech.PetraSetup.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..
+        skip: [.git, .venv, dist, build, vendor]
+      - type: file
+        url: https://files.pythonhosted.org/packages/84/58/7ecca315073e1ef37bacc1d5afcf005cb91a9ca1c98224d17cfd7bb252f4/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+      - type: file
+        url: https://files.pythonhosted.org/packages/09/5d/9312919bf4b9697d55eab81345e7e549e0d45f0414452ef7624782f5721e/shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl
+        sha256: d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03

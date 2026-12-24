@@ -34,18 +34,18 @@ a computer you already have. [docs/PURPOSE.md](docs/PURPOSE.md) has the full rea
 [docs/FEATURES.md](docs/FEATURES.md) explains every feature: what it is for, what it does
 and why it is built that way.
 
-**Where it runs:** Rocky Linux 10 (every 10.x release), and AlmaLinux and RHEL 10 on the
-same platform, on x86_64. That is the focus. **Fedora** support has started: 45 of the
-66 steps run on Fedora 45 too, and the rest say plainly that they are not for Fedora yet
-([docs/FEDORA.md](docs/FEDORA.md)).
+**Where it runs:** Rocky Linux 10 and Red Hat Enterprise Linux 10 (every 10.x release) with
+GNOME, on x86_64. Those are the only targets. On anything else it opens, explains itself and
+changes nothing. AlmaLinux and other relatives on the same platform are let through with a
+note that nobody has tested them.
 
 ![Phosphor Petra Installer showing the NVIDIA driver step: why it exists, the exact commands, and what to know](docs/screenshots/step.png)
 
 ## What it does
 
-Sixty-four steps in thirteen groups, in the order they should run. Pick a starting
-point (Everyday desktop, Gaming, Privacy, Developer, Home media server), add or remove
-anything, press Run.
+Seventy-eight steps in fourteen groups, in the order they should run. Pick a starting
+point (Everyday desktop, Gaming, Privacy, Developer, Home media server, Creator, Everything
+Phosphor), add or remove anything, press Run.
 
 | Group | Steps |
 |---|---|
@@ -53,15 +53,16 @@ anything, press Run.
 | Software sources | EPEL and CRB, RPM Fusion free / nonfree / tainted, ELRepo, Flathub, Snap |
 | Storage | see drives, mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume, take room from `/home` for `/` |
 | Restore points | daily copies of the system on another drive, like Timeshift; one before every run; a whole system back, even onto a new drive |
-| Graphics | NVIDIA driver from NVIDIA, or ELRepo's signed one for Secure Boot; hardware video decoding on NVIDIA and Intel |
+| Graphics | NVIDIA driver from NVIDIA, or ELRepo's signed one for Secure Boot; hardware video decoding on NVIDIA and Intel; ROCm for AI on AMD |
 | Codecs and media | every common audio and video format, DVDs, VLC |
 | Desktop comfort | tray icons, GNOME Tweaks with minimise/maximise, archives (7z, RAR), AppImages and Gear Lever, never suspend |
-| Apps | Flatseal, LibreOffice, Proton VPN / Pass / Mail / Bridge, Lumo, the Claude app, Phosphor |
+| Apps | Flatseal, Proton VPN / Pass / Mail / Bridge, Lumo, the Claude app, and one step that updates the apps dnf cannot |
+| Phosphor suite | Cate-Tech's signed repository, and from it Doc-Docs, Files, Terminal, Convert, Date, Calculator, Mic, React, Network and Lin2Win; Phosphor itself |
 | Browsers | LibreWolf, Brave, Google Chrome |
-| Developer tools | git identity, VS Code, Docker Engine, Distrobox, Claude Code |
+| Developer tools | git identity, VS Code, Docker Engine, Distrobox, Android's adb and fastboot, Claude Code |
 | Network | Tailscale, a fixed address on your home network |
 | Gaming | Steam, the NVIDIA libraries for Flatpak, controllers, Xbox pads over Bluetooth and by cable, ProtonPlus, MangoHud and gamescope, Heroic |
-| Media server | Jellyfin with a read-only library, started at boot, open to your home network only |
+| Media server | Jellyfin (an RPM with its own user) with a read-only library, started at boot, open to your home network only |
 
 Every step lists, before you run it:
 
@@ -86,20 +87,50 @@ The full list, generated from the program itself: [docs/STEPS.md](docs/STEPS.md)
   [docs/RESTORE-POINTS.md](docs/RESTORE-POINTS.md)
 - **Every repository key is checked** against a fingerprint recorded in the program; a
   download with any unexpected key is refused. Nothing ever turns signature checking off.
+- **Check everything**, on the first page or `petra-setup verify`: after a restart, or months
+  later, it checks each finished step again and whether the next start will go well.
 - **No telemetry**, no update check, no network traffic of its own.
 
 ![The Storage group: formatting a drive needs the word ERASE, and the system drive is never listed](docs/screenshots/storage.png)
 
 ## Get it
 
-Two editions, each as an AppImage and a tarball, from the
-[Releases page](https://github.com/The-Cate-Tech/petra-setup/releases). Check the download
-against `SHA256SUMS` first.
+**With dnf or GNOME Software (the way to go).** It is in Cate-Tech's signed Phosphor
+repository. One command adds the repository, for good:
 
-| Edition | For |
+```bash
+sudo dnf install https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm
+```
+
+Then open **Software** and search for "phosphor", or:
+
+```bash
+sudo dnf install phosphor-petra-installer
+```
+
+If neither finds it yet, the newest version is still waiting to be signed; the same RPM is in this
+project's `rpm-0.4.0` branch.
+
+It updates with the rest of the system. The first time, dnf shows the repository's signing key;
+answer `y` if the fingerprint is `C3D7 92DC E6E6 6F95 487A 5D27 BC3F 4AFE A53D 7305`.
+
+If you used the AppImage or the tarball before, take that copy out first, or its menu entry
+hides the new one: `petra-setup app-menu remove` from the AppImage, or
+`./install.sh --uninstall` from the tarball.
+
+**Other ways**, from the [Releases page](https://github.com/The-Cate-Tech/petra-setup/releases).
+Check a download against `SHA256SUMS` first. None of them updates itself.
+
+| File | For |
 |---|---|
-| **Phosphor Petra Installer** | everyone: every step |
-| **Phosphor Petra Installer: Add-ons** | only the steps whose software is not free software or is patent-encumbered, and what they need ([docs/EDITIONS.md](docs/EDITIONS.md)) |
+| RPM | the same package, without the repository |
+| AppImage | trying it without installing anything |
+| Flatpak | people who want everything as a Flatpak. **Its sandbox protects nothing**: a program that sets up the computer has to run outside it |
+| Tarball | reading the source, or text mode only |
+
+There are two editions as an AppImage and a tarball: the whole program, and **Add-ons**, only the
+steps whose software is not free software or is patent-encumbered
+([docs/EDITIONS.md](docs/EDITIONS.md)). The RPM and the Flatpak are the whole program.
 
 **AppImage**: one file, nothing to install. The newest one is always at the same link:
 
@@ -153,6 +184,7 @@ petra-setup run --preset everyday              # a starting point, asked step by
 petra-setup run --dry-run nvidia-driver        # see it without running it
 petra-setup script epel codecs > setup.sh      # keep it as a script
 petra-setup run --profile lab.toml --set hostname.hostname=node3
+petra-setup verify                             # did everything hold?
 petra-setup restore-points                     # list them
 ```
 
@@ -161,8 +193,8 @@ box) only for the commands that need it, and never sees or keeps it.
 
 ## What it will not do
 
-- Run in the live installer session, as root, or on anything but Rocky Linux 10 (or
-  AlmaLinux / RHEL 10) on x86_64. It still opens there and explains everything.
+- Run in the live installer session, as root, or on anything but Rocky Linux 10 or
+  RHEL 10 (and their direct relatives) on x86_64. It still opens there and explains everything.
 - Erase the drive the system runs from, or anything mounted or in use.
 - Add another drive to the system volume, or shrink `/home` while you are logged in.
 - Accept anyone's terms for you, or save that you did.
@@ -186,12 +218,11 @@ explains.
 | [DECISIONS.md](docs/DECISIONS.md) | every decision, numbered, with the reasons |
 | [STORAGE.md](docs/STORAGE.md) | formatting, mounting, pools, growing `/`, taking room from `/home`, and recovering from a bad fstab |
 | [RESTORE-POINTS.md](docs/RESTORE-POINTS.md) | how restore points work and how to go back, onto the same drive or a new one |
-| [FEDORA.md](docs/FEDORA.md) | which steps run on Fedora, which do not yet, and why |
 | [EDITIONS.md](docs/EDITIONS.md) | the two editions, and non-free versus patent-encumbered |
 | [LICENSING.md](docs/LICENSING.md) | how the licences fit together |
 | [FIRST-LOGIN.md](docs/FIRST-LOGIN.md) | opening it at each person's first login, profiles for several machines |
 | [TESTING.md](docs/TESTING.md) | exactly what was tested, where, and what was not |
-| [ROADMAP.md](docs/ROADMAP.md) | what's next: real-hardware runs, Fedora, Rocky 11 |
+| [ROADMAP.md](docs/ROADMAP.md) | what's next: real-hardware runs, the rest of the suite, Rocky 11 |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | everything it installs or bundles, and every key fingerprint |
 
 ## Not affiliated

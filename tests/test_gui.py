@@ -36,7 +36,8 @@ def test_opens_with_recommended_steps_ticked_and_runs_off_in_demo(window):
     assert set(window.selected()) == {
         "hostname", "update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "drive-tools",
         "restore-points", "codecs", "tray-icons", "gnome-tweaks", "archives",
-        "appimage-support", "flatseal", "libreoffice"}
+        "appimage-support", "flatseal", "phosphor-repo",
+        "phosphor-doc-doc"}
     assert not window.go.isEnabled() and window.preview.isEnabled()
     assert window.cards["nvidia-flatpak"].state.code == "blocked"
     assert not window.cards["nvidia-flatpak"].tick.isEnabled()
@@ -79,7 +80,7 @@ def test_addons_edition_shows_only_its_steps(monkeypatch):
     assert "format-drive" not in w.cards and "tailscale" not in w.cards
     assert [b.text() for b in w.nav_buttons] == [
         "This computer", "Start here", "Software sources", "Graphics", "Codecs and media",
-        "Desktop comfort", "Apps", "Browsers", "Developer tools", "Gaming", "Drives",
+        "Desktop comfort", "Apps", "Browsers", "Developer tools", "Gaming", "Media server", "Drives",
         "Your restore points"]
     w.close()
 
@@ -121,7 +122,7 @@ def test_presets_tick_without_erasing(window):
     window.clear_ticks()
     window.tick_preset("server", "Home media server")
     assert set(window.selected()) == {"no-suspend", "tailscale", "jellyfin", "jellyfin-access",
-                                      "jellyfin-service", "jellyfin-firewall"}
+                                      "jellyfin-firewall"}
     for key in ("everyday", "gaming", "privacy", "developer"):
         window.tick_preset(key, key)
     assert not any(window.cards[s].step.destructive for s in window.selected())
@@ -193,3 +194,47 @@ def test_a_plan_that_cannot_be_made_says_why_instead_of_failing(window, monkeypa
     window.cards["nvidia-elrepo"].tick.blockSignals(False)
     window.start(preview=True)
     assert not window.running and shown and "cannot both" in shown[0]
+
+
+def test_the_name_version_and_author_are_on_the_window(window):
+    from PySide6.QtWidgets import QLabel
+
+    from petra_setup import __version__
+    assert __version__ in window.windowTitle()
+    texts = [w.text() for w in window.findChildren(QLabel, "byline")]
+    assert f"Phosphor Petra Installer {__version__}  ·  By Dennis Godowsky, a.k.a. Cate-Tech" in texts
+
+
+def test_a_preview_claims_and_records_nothing(window, monkeypatch):
+    from petra_setup import verify
+    noted = []
+    monkeypatch.setattr(verify, "remember", lambda *a: noted.append(a))
+    window.clear_ticks()
+    window.cards["epel"].tick.setChecked(True)
+    window.start(preview=True)
+    for _ in range(40):
+        settle(100)
+        if not window.running:
+            break
+    text = window.term.toPlainText()
+    assert "nothing was changed" in text and "own check" not in text
+    assert not noted and not window.doubtful
+
+
+def test_the_first_page_is_no_wider_than_the_window(window):
+    window.resize(1180, 800)
+    settle(200)
+    page = window.pages.widget(0)
+    inner = page.widget() if hasattr(page, "widget") else page
+    assert inner.minimumSizeHint().width() <= page.width()
+
+
+def test_the_rpm_takes_out_an_old_appimage_entry(monkeypatch, tmp_path):
+    from petra_setup import integrate
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    app = tmp_path / "P.AppImage"
+    app.write_text("")
+    integrate.install(str(app))
+    assert not integrate.make_way() and integrate.is_installed()      # not the RPM: left alone
+    monkeypatch.setattr(integrate, "packaged", lambda: True)
+    assert integrate.make_way() and not integrate.desktop_file().exists() and app.exists()

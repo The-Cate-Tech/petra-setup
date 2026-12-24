@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .stepkit import KEYS, PINS, Cmd, Param, Step, alternatives  # noqa: F401
-from .steps import (apps, browsers, desktop, dev, gaming, graphics, media, network,
+from .steps import (apps, browsers, desktop, dev, gaming, graphics, media, network, phosphor,
                     restore, server, sources, start, storage)
 
 GROUPS = [
@@ -25,34 +25,18 @@ GROUPS = [
      "erasing."),
     ("restore", "Restore points",
      "A daily copy of the system on another drive, to go back to if something breaks."),
-    ("graphics", "Graphics", "NVIDIA's driver, and hardware video decoding."),
+    ("graphics", "Graphics", "Drivers for NVIDIA, compute on AMD, and hardware video decoding."),
     ("media", "Codecs and media", "Play every common format, DVDs you own, and VLC."),
     ("desktop", "Desktop comfort", "Tray icons, window buttons, archives and AppImages."),
-    ("apps", "Apps", "Office, Proton, Claude and Phosphor, each from its publisher."),
+    ("apps", "Apps", "Proton, Claude and Flatseal, each from its publisher."),
+    ("phosphor", "Phosphor suite",
+     "Cate-Tech's own apps, from one signed repository that GNOME Software shows."),
     ("browsers", "Browsers", "Firefox is already here. These add the others."),
     ("dev", "Developer tools", "git, editors, containers and Claude Code."),
     ("network", "Network", "Tailscale, and a fixed address on your home network."),
     ("gaming", "Gaming", "Steam as a Flatpak, controllers, Proton builds, overlays."),
     ("server", "Media server", "Jellyfin serving one folder to your home network."),
 ]
-
-# Steps written and run on Fedora too (docs/FEDORA.md, D-83). Everything else is for
-# Rocky Linux and Enterprise Linux 10 only, and Fedora shows it as not applicable, with
-# the reason. A step whose commands differ on Fedora carries them itself, with on().
-FEDORA_TOO = {
-    "hostname", "update", "kernel-cap", "flathub",
-    "drive-tools", "mount-drive", "unmount-drive", "format-drive",
-    "build-tools",
-    "tray-icons", "gnome-tweaks", "archives", "appimage-support", "gear-lever", "no-suspend",
-    "flatseal",
-    "libreoffice", "proton-vpn", "proton-pass", "proton-mail", "proton-bridge", "lumo",
-    "claude-desktop", "phosphor",
-    "librewolf", "brave", "chrome",
-    "git-identity", "vscode", "docker", "distrobox", "claude-code",
-    "tailscale", "static-ip",
-    "steam", "steam-devices", "xpadneo", "xpad", "protonplus", "steam-overlays", "heroic",
-    "jellyfin", "jellyfin-access", "jellyfin-service", "jellyfin-firewall",
-}
 
 # What each step changes for later, beyond the run (Step.afterwards, D-84). Kept in one
 # place so the list of lasting effects can be read and checked as a whole. Each line says
@@ -69,6 +53,7 @@ AFTERWARDS: dict[str, tuple[str, ...]] = {
                  "rename the machine in its admin console.",),
     "kernel-cap": ("Only the newest three kernels are kept: the oldest one you could fall "
                    "back to is removed at each kernel update.",),
+    "phosphor-repo": (_VENDOR.format(who="Cate-Tech"),),
     "epel": ("EPEL and CodeReady Builder stay switched on, and `dnf upgrade` updates "
              "their packages from then on. EPEL is a community project: right after a "
              "Rocky point release (10.3 to 10.4, say) one of its packages can hold an "
@@ -127,10 +112,8 @@ AFTERWARDS: dict[str, tuple[str, ...]] = {
                    "for it.",),
     "no-suspend": ("Plugged in and idle, this computer never sleeps on its own while you "
                    "are logged in, so it uses more power. The screen still locks.",),
-    "claude-desktop": ("It is unpacked under /opt, not installed as a package, so dnf "
-                       "never updates it: run this step again for a newer version.",),
-    "phosphor": ("The AppImage does not update itself: run this step again for a newer "
-                 "version.",),
+    "claude-desktop": ("dnf knows it but has nowhere to update it from: run 'Update the "
+                       "apps dnf cannot' for a newer version.",),
     "librewolf": (_VENDOR.format(who="LibreWolf"),),
     "brave": (_VENDOR.format(who="Brave"),),
     "chrome": (_VENDOR.format(who="Google"),
@@ -159,20 +142,19 @@ AFTERWARDS: dict[str, tuple[str, ...]] = {
               "another Steam later means moving that folder.",),
     "xpadneo": (_DKMS,),
     "xpad": (_DKMS,),
-    "jellyfin-access": ("Jellyfin can read that folder (read-only) for as long as the "
-                        "permission stays.",),
-    "jellyfin-service": ("Jellyfin starts at boot and keeps running after you log out. "
-                         "That is 'lingering' for your user, which keeps any other user "
-                         "service you add running too.",),
+    "jellyfin-access": ("Every file in that folder gets an access rule that lets Jellyfin's "
+                        "user read it, and files added later inherit it.",),
+    "jellyfin": ("Jellyfin starts at every boot and runs with nobody logged in. Until the "
+                 "firewall step, only this computer can reach it.",
+                 "ffmpeg comes from RPM Fusion from now on, in place of ffmpeg-free."),
     "jellyfin-firewall": ("The port stays open to the addresses you gave, at every boot, "
                           "until the rule is removed (see To undo).",),
 }
 
 STEPS: tuple[Step, ...] = tuple(
-    replace(s, **({"platforms": ("el10", "fedora")} if s.id in FEDORA_TOO else {}),
-            **({"afterwards": AFTERWARDS[s.id]} if s.id in AFTERWARDS else {}))
+    replace(s, afterwards=AFTERWARDS[s.id]) if s.id in AFTERWARDS else s
     for s in (start.STEPS + sources.STEPS + storage.STEPS + restore.STEPS + graphics.STEPS
-              + media.STEPS + desktop.STEPS + apps.STEPS + browsers.STEPS + dev.STEPS
+              + media.STEPS + desktop.STEPS + apps.STEPS + phosphor.STEPS + browsers.STEPS + dev.STEPS
               + network.STEPS + gaming.STEPS + server.STEPS))
 
 BY_ID = {s.id: s for s in STEPS}
@@ -181,11 +163,12 @@ BY_ID = {s.id: s for s in STEPS}
 # that apply to this computer and are not done; nothing destructive is ever in one.
 PRESETS = (
     ("everyday", "Everyday desktop",
-     "Updates, the common sources, codecs, tray icons, archives, LibreOffice, and "
+     "Updates, the common sources, codecs, tray icons, archives, and "
      "restore points if there is a second drive.",
      ("update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "drive-tools",
       "restore-points", "codecs", "tray-icons", "gnome-tweaks", "archives",
-      "appimage-support", "flatseal", "libreoffice", "vlc")),
+      "appimage-support", "flatseal", "vlc",
+      "phosphor-repo", "phosphor-doc-doc")),
     ("gaming", "Gaming",
      "Steam, the NVIDIA driver and its Flatpak libraries, controllers, Proton builds.",
      ("nvidia-driver", "nvidia-elrepo", "nvidia-video", "steam", "nvidia-flatpak",
@@ -200,8 +183,15 @@ PRESETS = (
     ("server", "Home media server",
      "Jellyfin with a read-only library, at boot, open to your home network; Tailscale "
      "for away from home; no sleeping.",
-     ("no-suspend", "tailscale", "jellyfin", "jellyfin-access", "jellyfin-service",
-      "jellyfin-firewall")),
+     ("no-suspend", "tailscale", "jellyfin", "jellyfin-access", "jellyfin-firewall")),
+    ("creator", "Creator",
+     "Phosphor Mic, React and Convert, with the codecs they and your players use.",
+     ("codecs", "phosphor-repo", "phosphor-mic", "phosphor-react", "phosphor-convert")),
+    ("phosphor", "Everything Phosphor",
+     "Every Phosphor app in the repository.",
+     ("phosphor-repo", "phosphor-doc-doc", "phosphor-fi", "phosphor-terminal",
+      "phosphor-convert", "phosphor-date", "phosphor-calculator", "phosphor-mic",
+      "phosphor-react", "phosphor-network", "phosphor-lin2win")),
 )
 PRESET_BY_KEY = {p[0]: p for p in PRESETS}
 

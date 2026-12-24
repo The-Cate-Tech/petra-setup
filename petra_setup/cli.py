@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import __version__, edition, system
+from . import CREDIT, __version__, edition, system, verify
 from .catalog import BY_ID, GROUPS, PRESETS, Step
 from .engine import (BLOCKED, DONE, INPUT, NA, READY, RESTART, SHELL, STATE_WORDS, Log,
                      ParamError, Planner, _wrap, choices, load_profile, stage_helpers,
@@ -61,7 +61,7 @@ def ask(question: str, default: str = "") -> str:
 # ------------------------------------------------------------------------- read-only
 def header(planner: Planner) -> None:
     print(c(f"{edition.name(planner.edition)} {__version__}", "bold")
-          + c("  by Cate-Tech", "dim"))
+          + c("  " + CREDIT, "dim"))
     if planner.info.demo:
         say("Demo mode: a made-up Rocky workstation. Nothing will run.", color="amber")
 
@@ -97,7 +97,6 @@ def cmd_list(planner: Planner) -> int:
 
 
 def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
-    step = planner.here(step)      # its Fedora form on Fedora
     st = planner.state(step)
     print("\n" + c(step.title, "bold") + "  "
           + c(STATE_WORDS[st.code], _STATE_COLOR[st.code]))
@@ -132,8 +131,8 @@ def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
                 print("      " + c(v, "you") + c(f"  {label}", "dim"))
     print("\n  " + c("Commands", "dim"))
     for cmd in planner.preview(step):
-        if cmd.note:
-            say("# " + cmd.note, 4, "dim")
+        for line in _wrap(cmd.note, 80) if cmd.note else []:
+            print("    " + c("# " + line, "dim"))    # each line a comment: it gets copied
         for line in cmd.run.splitlines():
             print("    " + c(line, "you"))
     if step.check:
@@ -206,9 +205,8 @@ def cmd_docs(planner: Planner) -> int:
            "is never ticked for you, saved in a profile or part of a preset.", "",
            "Commands that say `\"$PETRA_HELPERS\"/NAME` run a script shipped with Petra "
            "Setup in `petra_setup/helpers/NAME`; read it there.", "",
-           "Every step is written for Rocky Linux and other Enterprise Linux 10 systems. "
-           "Those marked **Fedora too** have also been run on Fedora; where a command "
-           "differs there, the Fedora form follows. docs/FEDORA.md has the details.", ""]
+           "Every step is written for Rocky Linux 10 and RHEL 10 with GNOME, and nothing "
+           "else.", ""]
     full = Planner(planner.info, "full", checker=lambda _t: False)
     prop = {s.id for s in Planner(planner.info, "addons", checker=lambda _t: False).steps}
     for key, title, about in GROUPS:
@@ -218,8 +216,7 @@ def cmd_docs(planner: Planner) -> int:
                     + (" · **non-free**" if s.nonfree else "")
                     + (" · **patents**" if s.encumbered else "")
                     + (f" · **{s.danger_words}**" if s.destructive else "")
-                    + (" · in Add-ons" if s.id in prop else "")
-                    + (" · **Fedora too**" if "fedora" in s.platforms else ""), "", s.why, ""]
+                    + (" · in Add-ons" if s.id in prop else ""), "", s.why, ""]
             if s.unsupported:
                 out += [f"> **Not supported by its publisher.** {s.unsupported}", ""]
             if s.untested:
@@ -244,17 +241,6 @@ def cmd_docs(planner: Planner) -> int:
             out += ["```", ""]
             if s.check:
                 out += ["Counts as done when this succeeds:", "", "```bash", s.check, "```", ""]
-            fedora = s.on_platform("fedora")
-            if fedora is not s and fedora.commands != s.commands:
-                out += ["On Fedora, instead:", "", "```bash"]
-                for cmd in fedora.commands:
-                    if cmd.note:
-                        out += [f"# {line}" for line in _wrap(cmd.note, 86)]
-                    out.append(cmd.run)
-                out += ["```", ""]
-                if fedora.check != s.check:
-                    out += ["On Fedora, done when this succeeds:", "", "```bash", fedora.check,
-                            "```", ""]
             for note in s.notes:
                 first, *rest = note.split("\n")
                 out.append(f"- {first}")
@@ -281,6 +267,7 @@ class Runner:
         self.restart = False
         self.relogin = False
         self.waiting: list[Step] = []
+        self.doubtful: list[Step] = []    # ran without an error, yet its check fails
         self.work: tempfile.TemporaryDirectory | None = None
         self.env = dict(os.environ)
         # steps whose terms, typed confirmation and lasting effects were seen before the
@@ -415,7 +402,7 @@ class Runner:
         say("What this run changes for later:", color="amber")
         for s in later:
             print("  " + c(s.title, "bold"))
-            for line in self.p.here(s).afterwards:
+            for line in s.afterwards:
                 say("- " + line, 4)
         if self.dry or self.yes or not sys.stdin.isatty():
             return True
@@ -473,7 +460,13 @@ class Runner:
             self.restart |= step.reboot
             self.relogin |= step.relogin
             self.p.refresh(system.detect())
-            say("Done.", 2, "green")
+            verify.remember(self.p, step)
+            if verify.held(self.p, step):
+                say("Done.", 2, "green")
+            else:
+                self.doubtful.append(step)
+                say("Every command succeeded, but this step's own check does not pass yet. "
+                    f"Look at the output above, then: petra-setup show {step.id}", 2, "amber")
         return 0
 
     def finish(self, failed: int) -> None:
@@ -484,6 +477,9 @@ class Runner:
         if self.waiting:
             say("Waiting for a restart or a value: "
                 + ", ".join(s.title for s in self.waiting) + ".", color="amber")
+        if self.doubtful:
+            say("Finished, but not in place by their own checks: "
+                + ", ".join(s.title for s in self.doubtful) + ".", color="amber")
         if self.restart or not self.p.info.kernel_current:
             say("Restart the computer, then run Phosphor Petra Installer again. It checks what is "
                 "already done and carries on from there.", color="amber")
@@ -494,8 +490,9 @@ class Runner:
             self.work.cleanup()
         if self.log and self.log.path:
             say(f"Log: {self.log.path}", color="dim")
-        if not failed and not self.waiting:
-            say("All done.", color="green")
+        if not failed and not self.waiting and not self.doubtful:
+            say("All done. After the next restart, `petra-setup verify` checks that "
+                "everything held.", color="green")
 
 
 def cmd_guide(planner: Planner, runner: Runner) -> int:
@@ -559,6 +556,24 @@ def cmd_presets(planner: Planner) -> int:
     return 0
 
 
+def cmd_verify(planner: Planner) -> int:
+    header(planner)
+    print()
+    marks = {verify.OK: ("ok   ", "green"), verify.NOTE: ("note ", "amber"),
+             verify.BAD: ("LOOK ", "red")}
+    found = verify.look(planner)
+    for f in found:
+        mark, color = marks[f.level]
+        print("  " + c(mark, color) + f.title)
+        if f.detail:
+            say(f.detail, 7, "dim")
+    bad = sum(f.level == verify.BAD for f in found)
+    print()
+    noted = any(f.level == verify.NOTE for f in found)
+    say(verify.summary(found), color="red" if bad else "amber" if noted else "green")
+    return 1 if bad else 0
+
+
 def cmd_restore_points() -> int:
     tool = "/usr/local/sbin/petra-restore-point"
     if not os.access(tool, os.X_OK):
@@ -620,6 +635,8 @@ def main(args) -> int:
         return cmd_restore_points()
     if command == "check":
         return cmd_check(planner)
+    if command == "verify":
+        return cmd_verify(planner)
     if command == "list":
         return cmd_list(planner)
     if command == "drives":

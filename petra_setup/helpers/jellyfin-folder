@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Godowsky
+#
+# Let the Jellyfin service read a media folder, and never write to it.
+#
+#   jellyfin-folder allow FOLDER    let it read FOLDER and everything in it
+#   jellyfin-folder forget FOLDER   take that away again
+#
+# Jellyfin runs as a user of its own, "jellyfin", which cannot see your files. An access
+# rule (ACL) on the folder lets that one user read it, now and for files added later;
+# nobody else gains anything. Then systemd shows the folder to the service read-only, so
+# a bug or a bad plugin cannot change or delete the library even where the file
+# permissions would let it.
+set -Eeuo pipefail
+export LC_ALL=C
+trap '[ "$?" -eq 3 ] || printf "STOPPED: jellyfin-folder failed unexpectedly at line %s.\n" "$LINENO" >&2' ERR
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'STOPPED: %s\n' "$*" >&2; exit 3; }
+DROPIN=/etc/systemd/system/jellyfin.service.d/petra-media.conf
+
+[ $# -eq 2 ] || { sed -n '5,9p' "$0"; exit 2; }
+[ "$(id -u)" -eq 0 ] || die "this sets permissions: run it with sudo."
+id jellyfin >/dev/null 2>&1 || die "Jellyfin is not installed."
+folder=$(readlink -e -- "$2") || die "$2 is not a folder on this computer."
+[ -d "$folder" ] || die "$2 is not a folder."
+case "$folder" in
+    /|/etc|/etc/*|/usr|/usr/*|/boot|/boot/*|/var|/root|/root/*|/proc/*|/sys/*|/dev/*|/home)
+        die "$folder belongs to the system. Give the folder that holds your films and music." ;;
+esac
+can_read() { runuser -u jellyfin -- test -r "$1" -a -x "$1"; }
+
+write_dropin() {   # the folders, one "# media: PATH" line each, on standard input
+    local tmp p
+    tmp=$(mktemp)
+    {
+        echo "# Written by Phosphor Petra Installer (jellyfin-folder): Jellyfin may read these, not change them."
+        echo "[Service]"
+        while IFS= read -r p; do
+            [ -n "$p" ] || continue
+            printf '# media: %s\n' "$p"
+            p=${p//\\/\\\\}; p=${p//\"/\\\"}; p=${p//%/%%}
+            printf 'ReadOnlyPaths="-%s"\n' "$p"     # "-": a drive that is away is no error
+        done
+    } > "$tmp"
+    if grep -q '^ReadOnlyPaths=' "$tmp"; then
+        install -D -m 644 "$tmp" "$DROPIN"
+        command -v restorecon >/dev/null && restorecon "$DROPIN" || true
+    else
+        rm -f "$DROPIN"
+    fi
+    rm -f "$tmp"
+    systemctl daemon-reload
+    if systemctl is-active --quiet jellyfin; then systemctl restart jellyfin; fi
+}
+known() { sed -n 's/^# media: //p' "$DROPIN" 2>/dev/null || true; }
+
+case "$1" in
+    allow)
+        command -v setfacl >/dev/null || dnf install -y acl
+        # every folder on the way down must at least let it pass through
+        way=""
+        IFS=/ read -ra parts <<< "${folder#/}"
+        for part in "${parts[@]}"; do
+            way="$way/$part"
+            [ "$way" != "$folder" ] || break
+            if ! runuser -u jellyfin -- test -x "$way"; then
+                setfacl -m u:jellyfin:--x -- "$way" 2>/dev/null \
+                    || die "$way does not let Jellyfin through, and its filesystem has no access rules."
+                say "Jellyfin may pass through $way (it still cannot list it)"
+            fi
+        done
+        if setfacl -R -m u:jellyfin:rX -- "$folder" 2>/dev/null; then
+            find "$folder" -type d -exec setfacl -m d:u:jellyfin:rX -- {} +
+            say "Jellyfin may read $folder, and files added to it later"
+        elif can_read "$folder"; then
+            say "This drive has no Linux permissions (exFAT or NTFS); Jellyfin can read it already"
+        else
+            die "this drive has no Linux permissions and does not let Jellyfin read it. Mount it with 'Mount a drive', which allows reading."
+        fi
+        can_read "$folder" || die "Jellyfin still cannot read $folder."
+        { known | grep -vxF -- "$folder" || true; printf '%s\n' "$folder"; } | write_dropin
+        say "And it cannot change anything there: systemd shows it the folder read-only"
+        ;;
+    forget)
+        setfacl -R -x u:jellyfin -x d:u:jellyfin -- "$folder" 2>/dev/null || true
+        { known | grep -vxF -- "$folder" || true; } | write_dropin
+        say "Jellyfin no longer has $folder"
+        ;;
+    *) sed -n '5,9p' "$0"; exit 2 ;;
+esac

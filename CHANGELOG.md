@@ -1,10 +1,52 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-23
 
-- The program is called **Phosphor Petra Installer** now (it was Petra Setup), in the app menu
-  and its own window. Searching for "phosphor" finds it next to the other Phosphor apps. The
-  command is still `petra-setup`, and settings, profiles and file names stay.
+Now an RPM, for GNOME Software and `dnf`, and tested on a real Rocky Linux 10.3 install.
+
+**New**
+- The program is called **Phosphor Petra Installer** (it was Petra Setup). Searching for
+  "phosphor" finds it next to the other Phosphor apps. The command is still `petra-setup`, and
+  settings, profiles and file names stay.
+- **An RPM** that needs nothing outside BaseOS and AppStream, made for the Phosphor repository,
+  so it installs from GNOME Software and updates with the system. Also a **Flatpak**, whose
+  sandbox protects nothing, because a program that sets up the computer has to run outside it.
+- **Check everything** (first page, or `petra-setup verify`): checks every finished step again,
+  then failed services, `/etc/fstab`, drivers for the newest kernel, free space, SELinux and the
+  firewall. It changes nothing.
+- **Phosphor suite**: Cate-Tech's signed repository, then Doc-Docs, Files, Terminal, Convert,
+  Date, Calculator, Mic, React, Network and Lin2Win from it. Phosphor itself comes from there
+  as soon as it is in it; until then it is the AppImage. Two new starting points: Creator and
+  Everything Phosphor.
+- **Android tools** (adb, fastboot), **AMD card for AI and compute** (ROCm from EPEL; not yet
+  tried on a real card), and **Update the apps dnf cannot**.
+- The name, version and "By Dennis Godowsky, a.k.a. Cate-Tech" along the bottom edge.
+
+**Changed**
+- **Rocky Linux 10 and RHEL 10 with GNOME are the only targets.** The partial Fedora support is
+  gone.
+- **RPMs first.** Proton Mail, Pass and Bridge are RPMs, checked against what Proton publishes.
+  Jellyfin is RPM Fusion's RPM, with a user of its own that can read one folder and change
+  nothing in it. The Claude app is packed into an RPM on your computer. Flatpaks from 0.3 keep
+  working.
+- **LibreOffice is no longer offered**; Phosphor Doc-Docs takes its place. Doc-Docs is a word
+  processor. There is no Phosphor spreadsheet or presentation program yet.
+
+**Fixed**
+- **A drive that is slow to wake could stay unmounted after a restart.** Storage gave it 10
+  seconds; now 90, without slowing startup. If an older version set up your drives, **Check
+  everything** says so and gives the one command that corrects it.
+- "A fixed address" counted as done, and was skipped, when the router had already handed out the
+  same address. It now checks that the address is really fixed.
+- EPEL, RPM Fusion and ELRepo could not be added on RHEL, which has no "extras" repository.
+- A repository whose key was never accepted could leave a step waiting for an answer nobody saw.
+- Accented letters and check marks in a command's output could turn into question marks.
+- `petra-setup show` broke long comments over two lines and lost the `#` on the second, so a
+  copied block could run part of a sentence.
+- A step whose commands succeeded but whose own check fails is now named, not called done.
+- The computer's name, the fixed address and the git identity show as done once they are set.
+- Opening a step from a missing value shows its top, not its middle.
+- Signing in to Tailscale gives up after ten minutes instead of waiting for ever.
 
 ## 0.3.1 (2026-12-18)
 

@@ -28,10 +28,12 @@ there is no bounty.
 
 Worth knowing before you rely on it:
 
-- **The publishers it downloads from**: Rocky, EPEL, RPM Fusion, ELRepo, NVIDIA,
+- **The publishers it downloads from**: Rocky or Red Hat, EPEL, RPM Fusion, ELRepo, NVIDIA,
   Google, Microsoft, Brave, Docker, Anthropic, LibreWolf, Tailscale, Flathub and the apps
-  on it, the Snap Store if you enable it, and GitHub for xpadneo (pinned to a commit) and
-  Phosphor (checked against its release checksums, which are not a signature). A
+  on it, Cate-Tech's Phosphor repository, the Snap Store if you enable it, and GitHub for
+  xpadneo (pinned to a commit) and Phosphor. Four downloads are checked against a checksum from
+  the same server, which is not a signature: Phosphor's AppImage, Proton Mail, Proton Pass and
+  Google's Android tools. A
   compromised publisher is outside what this tool can defend against. It narrows the
   window: every repository key is compared with a recorded fingerprint, and a key
   download holding any unrecorded key is refused (THIRD-PARTY.md lists them all).

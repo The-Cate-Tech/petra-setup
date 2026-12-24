@@ -152,7 +152,9 @@ cmd_create() {
         || install -m 755 "$ME" "$DEST/petra-restore-points/petra-restore-point"
     if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
         KEEP=1 prune
-        [ "$(free_gb)" -ge "$MIN_FREE_GB" ] || die "$DEST has less than ${MIN_FREE_GB} GB free."
+        [ "$(free_gb)" -ge "$MIN_FREE_GB" ] || die "$DEST has $(free_gb) GB free and a restore point needs ${MIN_FREE_GB} GB to spare.
+  Nothing was changed. Free some room there, or run the steps without one:
+    petra-setup run --no-restore-point ..."
     fi
     name=$(date +%Y-%m-%d_%H-%M-%S)
     dir="$REPO/$name"

@@ -249,11 +249,13 @@ Microsoft basic data so Windows offers it). Labels are limited to 11 characters,
 every one of the three accepts. NTFS formatting is not offered: Rocky's kernel has no
 NTFS driver of its own, and a drive for Windows is better served by exFAT.
 
-**D-32. Mounts: by UUID, `nofail`, ten seconds, visible, yours.** A UUID names the
+**D-32. Mounts: by UUID, `nofail`, ninety seconds, visible, yours.** A UUID names the
 filesystem, not the port. `nofail` stops a missing drive from dropping the boot to
 emergency mode (it happened: "Cannot open access to console, the root account is
-locked", in a loop). `x-systemd.device-timeout=10s` keeps a missing drive from adding
-ninety seconds to every boot. `x-gvfs-show` makes GNOME Files list a drive under `/mnt`.
+locked", in a loop). It also means startup does not wait for the drive at all:
+measured on Rocky 10.3 with a drive missing, startup was finished 39 seconds before the
+90-second wait ran out. Up to 0.3.1 the wait was 10 seconds, in the mistaken belief that a
+longer one slowed every boot; a drive that answered late then stayed unmounted. `x-gvfs-show` makes GNOME Files list a drive under `/mnt`.
 A filesystem Petra Setup just made is given to the person who ran it (otherwise only
 root could write to it); a filesystem with files keeps its owners. exFAT, FAT and NTFS
 have no Linux owners, so they are mounted with the person's uid and gid. NTFS uses
@@ -478,10 +480,11 @@ others, automatic suspend is the one setting that matters; screen lock is left a
 
 **D-58. Flatseal from EPEL** now that EPEL packages it: one less Flatpak, updated by dnf.
 
-**D-59. LibreOffice as a Flatpak.** Red Hat removed LibreOffice from Enterprise Linux 10.
+**D-59. LibreOffice as a Flatpak.** *Removed in 0.4 (Dennis, 2026-12-22): Phosphor Doc-Docs
+takes its place. It is a word processor only, and its step says so.* Red Hat removed LibreOffice from Enterprise Linux 10.
 The Flatpak is published by The Document Foundation itself (Flathub's verified badge).
 
-**D-60. Proton's apps and Lumo as Flatpaks.** Proton has no repository for Enterprise
+**D-60. Proton's apps and Lumo as Flatpaks.** *Since 0.4 only Proton VPN and Lumo; see D-88.* Proton has no repository for Enterprise
 Linux (its RPMs target Fedora). Proton publishes VPN, Pass, Mail, Bridge and Lumo on
 Flathub. Lumo's step says plainly that questions go to Proton's servers.
 
@@ -505,7 +508,8 @@ repositories for Fedora and RHEL. Installed from the `stable` channel it updates
 `dnf upgrade`. The `curl … | bash` installer was rejected: it bypasses the package
 manager and its signatures.
 
-**D-63. Phosphor: the newest release, checked against its checksums.** The step fetches
+**D-63. Phosphor: the newest release, checked against its checksums.** *Until it has an RPM;
+see D-90.* The step fetches
 `releases/latest/download/Phosphor-x86_64.AppImage` and `SHA256SUMS` from the
 Cate-Tech repository, compares them, and keeps the file only if they match. That proves
 the download is the file GitHub published for that release; it is not a signature, and
@@ -606,7 +610,8 @@ the firmware blocks stops the step.
 
 ## Media server
 
-**D-75. Jellyfin as a Flatpak, one read-only folder, at boot, home network only.** No
+**D-75. Jellyfin as a Flatpak, one read-only folder, at boot, home network only.** *An RPM
+since 0.4; see D-96.* No
 Enterprise Linux 10 repository exists. Read-only access means a bad plugin cannot delete
 a library. A user service plus linger starts it at boot with nobody logged in. The
 firewall rule admits the home network's range and nothing else; remote access belongs to
@@ -630,7 +635,7 @@ there is one, is called `phosphor-petra-installer`.
 
 ## Scope
 
-**D-78. Rocky Linux 10.x now; Fedora-based systems later, in part.** The program runs
+**D-78. Rocky Linux 10.x now; Fedora-based systems later, in part.** *Replaced by D-92.* The program runs
 steps only on `platform:el10` on x86_64 (Rocky, AlmaLinux, RHEL 10, every point
 release), because many steps name version-specific sources (`rhel10` repositories,
 RPM Fusion's `el-10` packages, EPEL 10). Rocky 11 will need those sources moved and
@@ -662,7 +667,7 @@ starts. A step that becomes ready only during a run never got that question (nor
 terms or typed word), so it waits for the next run. Considered: a badge on every card
 (40 badges say nothing), and asking per step (one question per run is enough to be read).
 
-**D-83. Fedora, started in parallel: each step says where it runs.** Dennis asked to
+**D-83. Fedora, started in parallel: each step says where it runs.** *Withdrawn by D-92.* Dennis asked to
 start Fedora now, with Rocky and RHEL staying the focus. Every step now lists the
 platforms it is written and tested for (`el10` always; `fedora` for 45 steps after a
 run on Fedora 45), and a step whose commands differ carries its Fedora form itself
@@ -676,7 +681,79 @@ of Fedora steps is in one place (`catalog.FEDORA_TOO`) so it is easy to audit.
 Considered: a separate Fedora catalog (two of everything to keep in step), and
 per-command platform switches in shell (`if [ -e /etc/fedora-release ]`), which would
 put untested branches into every exported script. RPM Fusion, codecs and NVIDIA wait
-for each Fedora release's RPM Fusion keys to be recorded ([FEDORA.md](FEDORA.md)).
+for each Fedora release's RPM Fusion keys to be recorded.
+
+## Version 0.4
+
+**D-87. Repository packages on RHEL.** Rocky's "extras" repository carries the release
+packages of EPEL, RPM Fusion and ELRepo; RHEL has no such repository, so those steps could not
+work there. `helpers/release-package` asks dnf first and otherwise fetches the package from its
+publisher, checks the key inside it against the recorded fingerprint, and checks the package's
+signature against a key ring holding only that key, all before dnf sees it. CRB is switched on
+with EPEL's own `crb` tool, which knows its name on both systems. Considered: a second set of
+steps for RHEL (two of everything to keep in step).
+
+**D-88. RPMs wherever a trustworthy one exists.** Dennis: "RPMs where possible throughout
+fetching". Proton Mail and Pass are checked against the SHA-512 on proton.me, Bridge against
+Proton's signing key (recorded 2026-12-23), by `helpers/petra-fetch`. Neither is in a
+repository, so one step updates them. The honest limit: a checksum from the same server as the
+file proves the download is whole and is what the server offers; it trusts proton.me. What
+stays a Flatpak, and why:
+
+| Flatpak | Why no RPM |
+|---|---|
+| Steam, NVIDIA's Flatpak libraries, MangoHud and gamescope for it | Enterprise Linux 10 has no 32-bit libraries |
+| Heroic | it has an RPM, but the games it starts need the same 32-bit libraries |
+| ProtonPlus, Gear Lever, Lumo | published only as Flatpaks for this system |
+| Proton VPN | its RPMs are for Fedora's Python version |
+
+**D-89. The Claude app becomes a local RPM.** The checks of D-61 are unchanged; the files are
+then packed, unmodified, into an RPM built on this computer, instead of being copied to `/opt`.
+dnf then knows the app, resolves its libraries and removes it. The RPM is not passed on: the app
+is Anthropic's. A copy from 0.3 in `/opt` is taken out once the RPM is in.
+
+**D-90. The Phosphor apps come from the Phosphor repository.** Dennis's rule for everything he
+builds (2026-12-23): it is installable and updatable as an RPM from one signed repository,
+through GNOME Software and dnf. So an app is offered here when it is there, and not before; a
+test holds the list to that shape. The repository's key is recorded here like any vendor's.
+Phosphor itself is the one exception until it has an RPM.
+
+**D-91. "Did it all hold?"** Finished steps are noted in
+`~/.local/state/petra-setup/completed.json` with the values their check needs (never a typed
+confirmation), so they can be checked again any time. The rest of the look asks only questions
+whose answer decides whether the next start goes well. Read-only, no root, nothing sent.
+
+**D-92. Rocky Linux 10 and RHEL 10 with GNOME are the only targets.** Dennis, 2026-12-22. The
+Fedora layer of D-83 is removed rather than left to rot: per-step platforms, override commands
+and their tests. Relatives with the same platform ID run with a note; other desktops get one
+too; everything else is refused with a sentence that says nothing will change.
+
+**D-93. The RPM carries its own Qt and uses the system's Python.** PySide6 is only in EPEL on
+Enterprise Linux, and this program is what sets EPEL up, so requiring it would mean nobody could
+install the installer. Qt is pinned by hash, trimmed to what the window loads and never edited;
+Python is the system's 3.12, so its security fixes arrive with the system's. Everything the RPM
+requires is in BaseOS or AppStream. The menu entry and icon keep the name `petra-setup`.
+
+**D-94. A Flatpak that says it is not a sandbox.** Dennis asked for one. This program installs
+drivers and mounts drives, which nothing inside a sandbox can do, so its Flatpak starts the same
+files outside, with `flatpak-spawn --host`. The manifest, the README and the page here say so. The
+RPM is the better choice on every system this supports. It will not be sent to Flathub.
+
+**D-95. Android tools from Google, checked against Google's list.** No package exists for
+Enterprise Linux 10. The list gives a SHA-1, which shows the file is whole; what makes it
+Google's is the connection to dl.google.com, and the step says that. The udev rule matches the
+adb and fastboot interfaces rather than vendors, and uses `uaccess`: the person at the keyboard,
+not every user.
+
+**D-96. Jellyfin from RPM Fusion.** It runs as its own user, so it is let into one folder by an
+access rule for that user, and systemd shows it the folder read-only on top. The package ships a
+sudo rule that lets that user mount and unmount anything without a password; the step switches
+those lines off, because nothing here needs them. Someone who already runs the Flatpak keeps it:
+both want port 8096.
+
+**D-97. ROCm from EPEL, not from AMD.** The kernel already drives AMD cards, and EPEL 10 packages
+ROCm's libraries, so mixing an AMD card with an NVIDIA one needs no AMD repository and no
+out-of-tree AMD driver. Untested on a real card, and marked so in the step.
 
 ## Open questions
 
@@ -685,14 +762,12 @@ do in its own test container:
 
 1. **Taking room from `/home` on a real computer** (D-82): passes on real LVM in CI,
    not yet from a real live USB on a real system drive. Dennis is trying it in a VM.
-2. **Pools, removing pools and growing `/` on real LVM.** Their argument and safety checks
-   are tested; `lvcreate`, `lvextend` and `raid1` themselves need a machine or VM with
-   device-mapper (CI's runners have it, so these can move there next).
+2. ~~Pools, removing pools and growing `/` on real LVM.~~ Done in a VM for 0.4
+   ([TESTING.md](TESTING.md)).
 3. **Restoring on real hardware** (D-46, D-81): both whole-system restores are tested in
    a container on loop devices, not yet from a real live USB onto a real drive, with LVM
    and LUKS volumes.
-4. **Fedora** (D-83): 45 steps run on Fedora 45 in a container; RPM Fusion, codecs,
-   NVIDIA, restore points and the Btrfs layout are next, and a Fedora VM run of the
-   window ([FEDORA.md](FEDORA.md)).
+4. **The name.** Phosphor Petra Installer is 24 characters; stores may cut it after 20.
+   Dennis may shorten it to Phosphor Installer (D-86).
 5. **Wired Xbox pads on real hardware** (D-79): built and signed on Rocky 10.3's kernel,
    not yet loaded with a pad plugged in.

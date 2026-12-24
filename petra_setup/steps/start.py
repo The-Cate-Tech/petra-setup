@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Start here: a name, updates, and room for kernels."""
 
-from ..stepkit import Cmd, Param, Step, on
+from ..stepkit import Cmd, Param, Step
 
 STEPS = (
     Step(
@@ -12,7 +12,7 @@ STEPS = (
             "your terminal, on your network and in Tailscale, so pick it once, early.",
         license="systemd (LGPL-2.1-or-later), already installed",
         params=(Param("hostname", "Name", "Lower-case letters, digits and hyphens.",
-                      kind="hostname", example="petra"),),
+                      kind="hostname", example="petra", default_from="own_hostname"),),
         check='[ "$(hostnamectl --static 2>/dev/null)" = @{hostname} ]',
         commands=(Cmd("sudo hostnamectl set-hostname @{hostname}", "Set the name."),),
         notes=("Open a new terminal afterwards: the prompt keeps the old name until then.",),
@@ -45,12 +45,5 @@ STEPS = (
         commands=(Cmd("sudo dnf config-manager --save --setopt=installonly_limit=3",
                       "Write the limit into /etc/dnf/dnf.conf."),),
         recommended=True,
-        overrides=(on("fedora",
-                      # dnf 5 has its own config-manager syntax, and depending on its
-                      # version writes dnf.conf or a drop-in file: the check reads both
-                      check="grep -Eqs '^installonly_limit *= *[23]$' /etc/dnf/dnf.conf "
-                            "/etc/dnf/libdnf5.conf.d/*.conf",
-                      commands=(Cmd("sudo dnf config-manager setopt installonly_limit=3",
-                                    "Write the limit into dnf 5's settings."),)),),
     ),
 )

@@ -24,7 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SUPPORTED_PLATFORM = "platform:el10"
+TARGET_IDS = ("rocky", "rhel")   # tested for; other Enterprise Linux 10 systems get a note
 PCI_VENDORS = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
+JELLYFIN_FLATPAK = "org.jellyfin.JellyfinServer"
 MOUNTABLE_FS = ("xfs", "ext4", "btrfs", "exfat", "ntfs", "vfat")   # "mount a drive" offers these
 SNAPSHOT_FS = ("xfs", "ext4", "btrfs")   # need hard links, permissions and SELinux labels
 SMALL_ROOT_GB = 100  # Anaconda's automatic layout gives / 70 GiB; warn below this
@@ -189,7 +191,7 @@ class SysInfo:
     nvidia_loaded: bool = False
     nvidia_version: str = ""
     nvidia_route: str = ""        # "nvidia" (NVIDIA's repository) or "elrepo", if installed
-    kernel_xpad: bool = False     # the running kernel was built with its own xpad (Fedora)
+    kernel_xpad: bool = False     # the running kernel was built with its own xpad
     has_flatpak: bool = False
     root_total_gb: float = 0.0
     root_free_gb: float = 0.0
@@ -207,21 +209,28 @@ class SysInfo:
     restore_points: bool = False   # petra-restore-point is installed and configured
     restore_dest: str = ""         # the folder restore points are kept in, if configured
     in_container: bool = False     # Docker, Podman, toolbox, distrobox...
+    static_address: str = ""       # the address, when the connection already has a fixed one
+    git_name: str = ""             # what git is set to already, for this user
+    git_email: str = ""
+    fetched_apps: list[str] = field(default_factory=list)   # installed by petra-fetch
+    jellyfin_flatpak: bool = False # the Flatpak server is installed (Phosphor Petra Installer up to 0.3)
     demo: bool = False
 
     # ------------------------------------------------------------------ derived facts
     @property
-    def platform(self) -> str:
-        """Which family of steps applies here: "el10", "fedora", or "" for neither."""
-        if self.platform_id == SUPPORTED_PLATFORM:
-            return "el10"
-        if self.os_id == "fedora":
-            return "fedora"
-        return ""
+    def supported(self) -> bool:
+        """Enterprise Linux 10 on x86_64: Rocky Linux 10 and RHEL 10 are the targets (D-92).
+        Repositories, keys and package names are all for version 10, so 11 is not guessed."""
+        return self.platform_id == SUPPORTED_PLATFORM and self.arch == "x86_64"
 
     @property
-    def supported(self) -> bool:
-        return bool(self.platform) and self.arch == "x86_64"
+    def is_target(self) -> bool:
+        return self.supported and self.os_id in TARGET_IDS
+
+    @property
+    def own_hostname(self) -> str:
+        """The name this computer was given, or "" while it still has the installer's."""
+        return "" if self.needs_hostname else self.hostname.split(".")[0]
 
     @property
     def has_nvidia(self) -> bool:
@@ -249,9 +258,10 @@ class SysInfo:
         out = []
         if not self.supported:
             out.append(f"This is {self.os_name} ({self.arch or 'unknown CPU'}). Phosphor Petra Installer "
-                       "runs its steps on Rocky Linux 10 and other Enterprise Linux 10 "
-                       "systems, and some of them on Fedora, on x86_64. You can still read "
-                       "every step and export a script.")
+                       "is made for Rocky Linux 10 and RHEL 10 with GNOME, on x86_64, and "
+                       "runs its steps nowhere else: they use dnf, Enterprise Linux "
+                       "repositories and SELinux. Nothing here will be changed. You can "
+                       "still read every step.")
         if self.is_live:
             out.append("This is the live installer session, not the installed system. "
                        "Anything installed here is gone at the next restart. Restart into "
@@ -269,11 +279,15 @@ class SysInfo:
             out.append(f"A newer kernel ({self.kernel_newest}) is installed than the one "
                        f"running ({self.kernel}). Restart before installing drivers, so "
                        "they are built for the kernel you will actually boot.")
-        if self.platform == "fedora":
-            out.append("Fedora support has only just started. Phosphor Petra Installer is written for "
-                       "Rocky Linux; steps that have not been written and tested for Fedora "
-                       "yet are shown as not applicable, with the reason (docs/FEDORA.md).")
-        if self.has_nvidia and self.secure_boot and self.platform == "el10":
+        if self.supported and not self.is_target:
+            out.append(f"{self.os_name} is a relative of the two systems Phosphor Petra Installer is made "
+                       "for, Rocky Linux 10 and RHEL 10. The steps should work, but nobody "
+                       "has tested them here.")
+        if self.supported and self.desktop and not self.is_gnome:
+            out.append(f"This is the {self.desktop} desktop. Phosphor Petra Installer is made for GNOME: "
+                       "steps that change GNOME are switched off here, and the rest are "
+                       "not tested on it.")
+        if self.has_nvidia and self.secure_boot:
             out.append("Secure Boot is on. A driver built on this computer is not signed and "
                        "will not load, so use 'NVIDIA driver, Secure Boot-ready (ELRepo)', "
                        "which enrols ELRepo's key at the next restart (docs/DECISIONS.md, "
@@ -286,8 +300,8 @@ class SysInfo:
                        "automatic layout gives / 70 GiB, and drivers, kernels and "
                        "system-wide Flatpaks all land there. This program installs Flatpaks "
                        "for your user (in /home) for that reason."
-                       + (" Storage has two steps that can grow it; read docs/STORAGE.md "
-                          "before using either." if self.platform == "el10" else ""))
+                       " Storage has two steps that can grow it; read docs/STORAGE.md "
+                       "before using either.")
         if self.in_container:
             out.append("This is running inside a container. The computer's real drives can "
                        "look unused from in here, so every step that erases or mounts a "
@@ -484,7 +498,7 @@ def _secure_boot() -> bool | None:
 
 def _kernel_option(kernel: str, name: str) -> bool:
     """Whether the running kernel was built with an option, as =y or =m. Enterprise Linux
-    keeps the build configuration in /boot, Fedora in /lib/modules as well."""
+    keeps the build configuration in both places."""
     for path in (f"/lib/modules/{kernel}/config", f"/boot/config-{kernel}"):
         text = _read(path)
         if text:
@@ -679,6 +693,21 @@ def detect() -> SysInfo:
     info.restore_points = (os.access("/usr/local/sbin/petra-restore-point", os.X_OK)
                            and os.path.exists("/etc/petra-restore-point.conf"))
     info.restore_dest = restore_dest(_read("/etc/petra-restore-point.conf"))
+    if info.connection:
+        method = _run(["nmcli", "-g", "ipv4.method", "connection", "show", info.connection])
+        info.static_address = info.address if method.strip() == "manual" else ""
+    info.git_name = _run(["git", "config", "--global", "user.name"]).strip()
+    info.git_email = _run(["git", "config", "--global", "user.email"]).strip()
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    try:
+        info.fetched_apps = sorted(os.listdir(os.path.join(state, "petra-setup", "fetched")))
+    except OSError:
+        pass
+    if _run(["rpm", "-q", "claude-desktop"]) or os.path.isdir("/opt/claude-desktop"):
+        info.fetched_apps.append("claude-desktop")
+    info.jellyfin_flatpak = any(
+        os.path.isdir(f"{root}/app/{JELLYFIN_FLATPAK}") for root in
+        (os.path.expanduser("~/.local/share/flatpak"), "/var/lib/flatpak"))
     virt = _run(["systemd-detect-virt", "--container"]).strip()
     info.in_container = (virt not in ("", "none") or os.path.exists("/run/.containerenv")
                          or os.path.exists("/.dockerenv"))

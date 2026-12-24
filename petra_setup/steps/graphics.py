@@ -175,4 +175,28 @@ STEPS = (
                "Intel graphics before Broadwell (2014) use the older i965 driver instead."),
         undo=("sudo dnf remove intel-media-driver",),
     ),
+    Step(
+        id="amd-compute", group="graphics", title="AMD card for AI and compute (ROCm)",
+        summary="AMD's ROCm libraries from EPEL, beside an NVIDIA card or alone.",
+        why="The kernel already drives AMD cards. What a language model or Blender needs on "
+            "top is ROCm, AMD's answer to CUDA. EPEL packages it for Enterprise Linux 10, so "
+            "no repository of AMD's is added and the kernel's own driver stays. It does not "
+            "touch an NVIDIA driver: each program picks the card it uses.",
+        license="MIT and University of Illinois/NCSA (ROCm)",
+        source_url="https://rocm.docs.amd.com/",
+        check="rpm -q rocm-hip rocminfo rocm-smi >/dev/null 2>&1",
+        commands=(Cmd("sudo dnf install -y rocm-hip rocminfo rocm-smi",
+                      "Install ROCm's HIP runtime and the tools that show the card (EPEL)."),
+                  Cmd("rocminfo 2>/dev/null | grep -E 'Marketing Name|gfx' || "
+                      "echo \"rocminfo sees no card yet. Restart, then run rocminfo.\"",
+                      "Show which cards ROCm can use.")),
+        requires=("epel",), when=has_gpu("AMD"),
+        untested="the packages install on Rocky 10.3, but no AMD card has been in the "
+                 "computer yet. `rocminfo` and a real model are the test.",
+        notes=("AMD supports ROCm on a short list of cards; many others work. `rocminfo` "
+               "naming a gfx version is a good sign.",
+               "With NVIDIA and AMD together: llama.cpp built for CUDA uses the NVIDIA card, "
+               "built for ROCm the AMD one, and its Vulkan build can use both."),
+        undo=("sudo dnf remove rocm-hip rocminfo rocm-smi",),
+    ),
 )

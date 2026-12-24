@@ -234,7 +234,9 @@ add_mount() {
     gid=${SUDO_GID:-0}
     fs=$(blkid -s TYPE -o value "$dev")
     type=$fs
-    opts="defaults,nofail,x-systemd.device-timeout=10s,x-gvfs-show"
+    # nofail: startup never waits for this drive, so 90 seconds costs nothing, and a hard
+    # drive that is slow to spin up needs far more than 10 (it would stay unmounted)
+    opts="defaults,nofail,x-systemd.device-timeout=90s,x-gvfs-show"
     case "$fs" in
         xfs|btrfs) ;;
         ext4) pass=2 ;;

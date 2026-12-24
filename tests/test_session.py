@@ -91,3 +91,11 @@ def test_marker_split_across_reads_never_leaves_a_blank_line(monkeypatch):
         out = "".join(v for k, v in events if k == "out")
         assert [v for k, v in events if k == "done"] == [1, 0], cut
         assert out == "before\nnext\n", (cut, out)
+
+
+def test_a_character_split_between_two_reads_survives(session):
+    """A pseudo-terminal hands over 4096 bytes at a time, wherever that falls."""
+    kind, code, out = run(session, "for i in $(seq 700); do printf 'a✓é'; done; sleep 0.2; "
+                                   "printf '\\303'; sleep 0.3; printf '\\251'; echo")
+    assert (kind, code) == ("done", 0)
+    assert "\ufffd" not in out and out.count("✓") == 700 and out.endswith("é\n")

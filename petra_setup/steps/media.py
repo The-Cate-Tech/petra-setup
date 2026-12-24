@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Dennis Godowsky
 """Codecs and media: play every common format, DVDs you own, and VLC."""
 
-from ..stepkit import ENCUMBERED_TERMS, Cmd, Step
+from ..stepkit import ENCUMBERED_TERMS, FULL_FFMPEG, Cmd, Step
 
 CODECS = ("ffmpeg gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly "
           "gstreamer1-plugin-libav lame")
@@ -20,10 +20,7 @@ STEPS = (
         encumbered=True, terms_url=ENCUMBERED_TERMS,
         check=f"rpm -q {CODECS} >/dev/null 2>&1",
         commands=(
-            Cmd("if rpm -q ffmpeg-free >/dev/null 2>&1; then\n"
-                "  sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing\n"
-                "fi",
-                "If EPEL's reduced FFmpeg is installed, swap it for the full one in one go."),
+            FULL_FFMPEG,
             Cmd(f"sudo dnf install -y {CODECS}",
                 "Install full FFmpeg and the GStreamer plugins for the patented formats."),
         ),

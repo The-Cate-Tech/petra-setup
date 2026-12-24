@@ -1,13 +1,31 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Media server: Jellyfin serving one folder to the home network."""
+"""Media server: Jellyfin serving one folder to the home network.
 
-from ..stepkit import Cmd, Param, Step, flatpak
+Up to 0.3 this installed Jellyfin's Flatpak, because no RPM for Enterprise Linux 10
+existed. RPM Fusion has one now, with a system service and its own user (D-89).
+"""
+
+import os
+
+from ..stepkit import ENCUMBERED_TERMS, FULL_FFMPEG, OK, Cmd, Param, Step
 from ..system import SysInfo
 
+SUDOERS = "/etc/sudoers.d/jellyfin-sudoers"
+DROPIN = "/etc/systemd/system/jellyfin.service.d/petra-media.conf"
 
-def _jellyfin_values(values: dict, info: SysInfo) -> dict:
-    return {"media_ro": values["media_path"].rstrip("/") + ":ro"}
+
+def _jellyfin_when(info: SysInfo) -> tuple[str, str]:
+    if info.jellyfin_flatpak:
+        return ("na", "Jellyfin is here already, as the Flatpak. It keeps working and keeps "
+                      "updating; two servers would fight over port 8096. docs/JELLYFIN.md "
+                      "says how to move to the RPM.")
+    return OK
+
+
+def _media_values(values: dict, info: SysInfo) -> dict:
+    # the helper records the real path, whatever link was typed
+    return {"media_line": "# media: " + os.path.realpath(values["media_path"])}
 
 
 def _firewall_values(values: dict, info: SysInfo) -> dict:
@@ -16,84 +34,77 @@ def _firewall_values(values: dict, info: SysInfo) -> dict:
 
 
 STEPS = (
-    flatpak("jellyfin", "server", "Jellyfin server", "org.jellyfin.JellyfinServer",
-            "Your own media server, allowed to read one folder and nothing else.",
-            "Jellyfin has no repository for Enterprise Linux 10; the guides that exist "
-            "install hand-downloaded packages built for version 7. The Flatpak updates "
-            "itself, and its whole state is one folder you can move to another machine.",
-            "GPL-2.0",
-            notes=(
-                "Then open http://localhost:8096 and add libraries by their real paths. "
-                "Paths are case-sensitive.",
-                "State lives in ~/.var/app/org.jellyfin.JellyfinServer: users, watch "
-                "history, metadata. Back that folder up; it is not stored with the media.",
-                "While scanning, 'Unsupported codec with id 98304' is a font attached to "
-                "an MKV for subtitles, not a missing codec.",
-                "For hardware transcoding on NVIDIA: run 'NVIDIA libraries for Flatpak "
-                "apps', restart Jellyfin, then Dashboard, Playback, Transcoding, NVENC.",
-                "A Flatpak runs only while something starts it. See 'Start Jellyfin at "
-                "boot'.")),
+    Step(
+        id="jellyfin", group="server", title="Jellyfin server",
+        summary="Your own media server, running from boot with nobody logged in.",
+        why="Jellyfin streams your films, shows and music to every screen in the house, with "
+            "no account anywhere. RPM Fusion packages it for Enterprise Linux 10: it runs as "
+            "a system service, as a user of its own that cannot see your files until you say "
+            "so, uses the graphics card directly, and updates with `dnf upgrade`.",
+        license="GPL-2.0-only (Jellyfin); its FFmpeg decodes patent-encumbered formats",
+        encumbered=True, terms_url=ENCUMBERED_TERMS,
+        source_url="https://jellyfin.org/docs/",
+        check="rpm -q jellyfin-server jellyfin-web >/dev/null 2>&1 && "
+              "systemctl is-enabled --quiet jellyfin",
+        commands=(
+            FULL_FFMPEG,
+            Cmd("sudo dnf install -y jellyfin", "Install the server and its web page."),
+            Cmd(f"if sudo test -f {SUDOERS}; then\n"
+                "  sudo sed -i -E 's#^(jellyfin ALL=.*NOPASSWD: /bin/u?mount)$#"
+                f"\\# off (Phosphor Petra Installer): \\1#' {SUDOERS}\n"
+                f"  sudo visudo -cf {SUDOERS}\n"
+                "fi",
+                "The package lets Jellyfin's user mount and unmount anything as root, with no "
+                "password. Nothing here needs that, so those two lines are switched off."),
+            Cmd("sudo systemctl enable --now jellyfin",
+                "Start it now and at every boot."),
+            Cmd("for _ in $(seq 90); do\n"
+                "  state=$(curl -fsS -m 2 http://localhost:8096/health 2>/dev/null || true)\n"
+                '  if [ "$state" = Healthy ]; then break; fi\n'
+                "  sleep 2\n"
+                "done\n"
+                'echo "Jellyfin: ${state:-no answer}"\n'
+                '[ "$state" = Healthy ]',
+                "Wait until it says it is healthy, for up to three minutes. The first start "
+                "builds its database and must not be interrupted."),
+        ),
+        requires=("rpmfusion-free",), when=_jellyfin_when,
+        notes=(
+            "Then open http://localhost:8096, make your account, and add libraries by their "
+            "real paths (after 'Give Jellyfin its media folder'). Paths are case-sensitive.",
+            "Its state is in /var/lib/jellyfin and /etc/jellyfin: users, watch history, "
+            "metadata. Back those up; they are not stored with the media.",
+            "For hardware transcoding on NVIDIA: with the driver installed, Dashboard, "
+            "Playback, Transcoding, NVENC. The RPM needs no separate NVIDIA runtime.",
+            "Also run 'Never suspend', or the server sleeps with the desktop.",
+        ),
+        undo=("sudo systemctl disable --now jellyfin",
+              "sudo dnf remove jellyfin jellyfin-server jellyfin-web",
+              "Its state stays in /var/lib/jellyfin and /etc/jellyfin until you delete it."),
+    ),
     Step(
         id="jellyfin-access", group="server", title="Give Jellyfin its media folder",
         summary="Read-only access to the one folder you named.",
-        why="By default the sandbox cannot see your drives. Read-only access means a bug "
-            "or a bad plugin cannot change or delete your library.",
-        license="Flatpak (LGPL-2.1-or-later)",
+        why="Jellyfin runs as a user of its own that cannot see your drives. This lets that "
+            "user read one folder, and has systemd show it to the service read-only, so a "
+            "bug or a bad plugin cannot change or delete your library.",
+        license="acl (GPL-2.0-or-later), systemd (LGPL-2.1-or-later)",
         params=(Param("media_path", "Media folder", "The folder holding your library.",
                       kind="dir", example="/mnt/static_storage/media"),),
-        check="flatpak override --user --show org.jellyfin.JellyfinServer 2>/dev/null "
-              "| grep -cF -- @{media_ro} >/dev/null",
+        check=f"grep -qsxF -- @{{media_line}} {DROPIN}",
         commands=(
-            Cmd("flatpak override --user org.jellyfin.JellyfinServer "
-                "--filesystem=@{media_ro}", "Allow reading that folder, and only that."),
-            Cmd("flatpak override --user --show org.jellyfin.JellyfinServer",
-                "Show the result."),
+            Cmd("sudo bash @{helper:jellyfin-folder} allow @{media_path}",
+                "Let Jellyfin's user read that folder, now and for files added later, and "
+                "make it read-only for the service."),
         ),
-        derive=_jellyfin_values, requires=("jellyfin",),
-        notes=("Drop the `:ro` (in Flatseal) only if you want Jellyfin to save artwork "
-               "next to your files.",),
-        undo=("flatpak override --user --reset org.jellyfin.JellyfinServer",),
-    ),
-    Step(
-        id="jellyfin-service", group="server", title="Start Jellyfin at boot",
-        summary="A user service, so the server is up after a restart with nobody logged in.",
-        why="Without this, every restart takes the server down until someone logs in and "
-            "launches it by hand, and every TV in the house loses it.",
-        license="systemd (LGPL-2.1-or-later), already installed",
-        check="systemctl --user is-enabled --quiet jellyfin.service 2>/dev/null",
-        commands=(
-            Cmd("mkdir -p ~/.config/systemd/user\n"
-                "cat > ~/.config/systemd/user/jellyfin.service <<'UNIT'\n"
-                "[Unit]\n"
-                "Description=Jellyfin media server (Flatpak)\n"
-                "After=network-online.target\n"
-                "\n"
-                "[Service]\n"
-                "ExecStart=/usr/bin/flatpak run --user org.jellyfin.JellyfinServer\n"
-                "ExecStop=/usr/bin/flatpak kill org.jellyfin.JellyfinServer\n"
-                "Restart=on-failure\n"
-                "RestartSec=10\n"
-                "\n"
-                "[Install]\n"
-                "WantedBy=default.target\n"
-                "UNIT",
-                "Write the service file into your own systemd folder."),
-            Cmd("flatpak kill org.jellyfin.JellyfinServer 2>/dev/null || true\n"
-                "systemctl --user daemon-reload && "
-                "systemctl --user enable --now jellyfin.service",
-                "Stop a copy started by hand (it holds port 8096), then start the service."),
-            Cmd('sudo loginctl enable-linger "$USER"',
-                "Let your services run at boot, before and without a login."),
-            Cmd("sleep 5; systemctl --user is-active jellyfin.service",
-                "Check that it is running."),
-        ),
-        requires=("jellyfin",),
-        notes=("Add `--no-pager` to systemctl, or press q: a status screen ending in "
-               "(END) is the pager, and Ctrl+C does not leave it.",
-               "Also run 'Never suspend', or the server sleeps with the desktop."),
-        undo=("systemctl --user disable --now jellyfin.service",
-              "rm ~/.config/systemd/user/jellyfin.service",
-              'sudo loginctl disable-linger "$USER"'),
+        derive=_media_values, requires=("jellyfin",),
+        notes=("Run it again with another path for a second folder.",
+               "Read-only means Jellyfin cannot save artwork next to your files; it keeps "
+               "artwork in its own folder instead.",
+               "A big library takes a minute: every file gets the access rule."),
+        undo=(f"Delete {DROPIN}, then:",
+              "sudo setfacl -R -x u:jellyfin -x d:u:jellyfin FOLDER",
+              "sudo systemctl daemon-reload && sudo systemctl restart jellyfin"),
     ),
     Step(
         id="jellyfin-firewall", group="server", title="Open Jellyfin to your home network",
@@ -105,6 +116,10 @@ STEPS = (
         params=(Param("lan_cidr", "Home network", "Addresses allowed to connect.",
                       kind="cidr", default_from="lan_cidr", example="192.168.1.0/24"),),
         commands=(
+            Cmd("systemctl is-active --quiet firewalld \\\n"
+                "  || { echo \"The firewall is not running, so there is no port to open.\"; "
+                "exit 1; }",
+                "Check the firewall is on."),
             Cmd("sudo firewall-cmd --permanent --add-rich-rule=@{rule}",
                 "Allow TCP 8096 from that network, permanently."),
             Cmd("sudo firewall-cmd --reload && sudo firewall-cmd --list-rich-rules",
