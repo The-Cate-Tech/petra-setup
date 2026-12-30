@@ -34,7 +34,7 @@ def window(monkeypatch):
 
 def test_opens_with_recommended_steps_ticked_and_runs_off_in_demo(window):
     assert set(window.selected()) == {
-        "hostname", "update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "drive-tools",
+        "hostname", "update", "kernel-cap", "epel", "rpmfusion-free", "flathub",
         "restore-points", "codecs", "tray-icons", "gnome-tweaks", "archives",
         "appimage-support", "flatseal", "phosphor-repo",
         "phosphor-doc-doc"}
@@ -219,6 +219,58 @@ def test_a_preview_claims_and_records_nothing(window, monkeypatch):
     text = window.term.toPlainText()
     assert "nothing was changed" in text and "own check" not in text
     assert not noted and not window.doubtful
+
+
+def lines_for(window, sid):
+    from petra_setup.gui import MiniCard
+    return [m for m in window.findChildren(MiniCard) if m.card.step.id == sid]
+
+
+def test_an_app_shown_on_another_page_shares_its_tick(window):
+    from petra_setup.catalog import GROUPS
+    window.clear_ticks()
+    lines = lines_for(window, "phosphor-watch")
+    assert len(lines) == 2                      # Codecs and media, and the search results
+    card = window.cards["phosphor-watch"]
+    lines[0].tick.setChecked(True)
+    assert card.tick.isChecked() and all(m.tick.isChecked() for m in lines)
+    assert window.selected() == ["phosphor-watch"]      # once, however many lines show it
+    card.tick.setChecked(False)
+    assert not any(m.tick.isChecked() for m in lines)
+    # the page it is shown on counts it, and so does its own
+    lines[0].tick.setChecked(True)
+    names = dict(zip(window.group_keys, (b.text() for b in window.nav_buttons[1:])))
+    assert names["media"].endswith("1") and names["phosphor"].endswith("1")
+    assert len(window.group_keys) == len([g for g in GROUPS]) == len(window.nav_buttons) - 3
+    # an app that is not released cannot be ticked from anywhere
+    for m in lines_for(window, "phosphor-share"):
+        assert not m.tick.isEnabled() and "Not released yet" in m.reason.text()
+
+
+def test_search_finds_a_step_by_what_it_does(window):
+    window.select_page(3)
+    window.search.setText("pdf sign")
+    settle(50)
+    assert window.pages.currentIndex() == window.search_page
+    shown = [m.card.step.id for m in window.found_lines if not m.isHidden()]
+    assert shown == ["phosphor-read"] and "1 match " in window.found_note.text()
+    assert not any(b.isChecked() for b in window.nav_buttons)
+    window.search.setText("zzzz")
+    assert "Nothing matches" in window.found_note.text()
+    window.search.setText("")
+    assert window.pages.currentIndex() == 3 and window.nav_buttons[3].isChecked()
+    window.search.setText("video")
+    window.show_card("codecs")                  # Details: to the card, and the box empties
+    assert window.search.text() == "" and window.pages.currentIndex() != window.search_page
+    assert window.nav_buttons[window.pages.currentIndex()].isChecked()
+
+
+def test_every_page_fits_the_window(window):
+    window.resize(1180, 800)
+    settle(200)
+    for i in range(window.pages.count()):
+        page = window.pages.widget(i)
+        assert page.widget().minimumSizeHint().width() <= page.width(), i
 
 
 def test_the_first_page_is_no_wider_than_the_window(window):

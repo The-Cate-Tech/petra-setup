@@ -111,6 +111,12 @@ QLabel#danger {{
     color: {RED}; font-size: 10px; font-weight: 700; letter-spacing: 1px;
     border: 1px solid {RED}; border-radius: 6px; padding: 1px 6px;
 }}
+QLabel#suite {{
+    color: {GREEN}; font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    border: 1px solid {GREEN}; border-radius: 6px; padding: 1px 6px;
+}}
+QFrame#mini {{ background: {PANEL_FACE}; border: 1px solid {PANEL_EDGE}; border-radius: 8px; }}
+QLineEdit#search {{ padding: 6px 8px; font-size: 12px; }}
 QLineEdit#confirm {{ border: 1px solid {RED}; color: {RED}; font-weight: 700; }}
 QPushButton#preset {{ padding: 6px 12px; }}
 QLabel#code, QPlainTextEdit#code {{

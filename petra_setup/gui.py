@@ -25,7 +25,7 @@ from . import CREDIT, __version__, edition, integrate, system, theme, verify
 from .catalog import BY_ID, GROUPS, PRESETS, Step
 from .engine import (BLOCKED, DONE, HELPERS, INPUT, NA, PLACEHOLDER, READY, RESTART,
                      STATE_WORDS, Log, ParamError, Planner, State, choices, config_dir,
-                     load_profile, save_profile, state_dir)
+                     load_profile, save_profile, state_dir, state_words)
 from .session import ShellSession, default_askpass
 
 DATA = Path(__file__).resolve().parent / "assets"   # the icon and the tick mark
@@ -117,6 +117,7 @@ class RootTask(QThread):
 class StepCard(QFrame):
     changed = Signal()
     ticked_on = Signal(str)     # this step was just ticked: untick what conflicts with it
+    applied = Signal()          # its state was set: the lines that stand for it follow
 
     def __init__(self, step: Step, planner: Planner) -> None:
         super().__init__()
@@ -147,6 +148,8 @@ class StepCard(QFrame):
         self.more.clicked.connect(lambda: self.toggle())
         top.addWidget(self.tick, 0, Qt.AlignmentFlag.AlignTop)
         top.addLayout(text, 1)
+        if step.group == "phosphor":
+            top.addWidget(label("PHOSPHOR", "suite", wrap=False), 0, Qt.AlignmentFlag.AlignTop)
         if step.destructive:
             top.addWidget(label(step.danger_words, "danger", wrap=False), 0,
                           Qt.AlignmentFlag.AlignTop)
@@ -352,7 +355,7 @@ class StepCard(QFrame):
     def apply(self, state: State) -> None:
         self.state = state
         color = theme.STATE_COLORS[state.code]
-        self.pill.setText(STATE_WORDS[state.code])
+        self.pill.setText(state_words(self.step, state))
         self.pill.setStyleSheet(f"color: {color};")
         can = state.code in (READY, INPUT)
         if not can:
@@ -365,6 +368,81 @@ class StepCard(QFrame):
         self.reason.setVisible(show_reason)
         dim = state.code in (NA, DONE)
         self.title.setStyleSheet(f"color: {theme.DIM};" if dim else "")
+        self.applied.emit()
+
+
+class MiniCard(QFrame):
+    """One line that stands for a step whose card is on another page: the same tick and
+    the same state, and a way to the card. A Phosphor app is listed once, under Phosphor
+    suite, and shown like this on every page it belongs with; search results are these
+    lines too."""
+    opened = Signal(str)
+
+    def __init__(self, card: StepCard, where: str = "") -> None:
+        super().__init__()
+        self.card = card
+        step = card.step
+        self.setObjectName("mini")
+        self.words = " ".join((step.id, step.title, step.summary, step.why, where,
+                               *step.notes)).lower()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 9, 14, 9)
+        row.setSpacing(10)
+        self.tick = QCheckBox()
+        self.tick.setToolTip("Include this step")
+        self.tick.toggled.connect(self._ticked)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        self.title = label(step.title, "cardTitle")
+        text.addWidget(self.title)
+        text.addWidget(label(step.summary, "cardSummary"))
+        self.reason = label("", "note")
+        self.reason.hide()
+        text.addWidget(self.reason)
+        self.pill = label("", "pill", wrap=False)
+        more = QPushButton("Details")
+        more.setObjectName("link")
+        more.setCursor(Qt.CursorShape.PointingHandCursor)
+        more.setToolTip(f"Open its card, under {where}." if where else "Open its card.")
+        more.clicked.connect(self._open)
+        row.addWidget(self.tick, 0, Qt.AlignmentFlag.AlignTop)
+        row.addLayout(text, 1)
+        if where:
+            row.addWidget(label(where.upper(), "plate", wrap=False), 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(self.pill, 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(more, 0, Qt.AlignmentFlag.AlignTop)
+        card.tick.toggled.connect(self._follow)
+        card.applied.connect(self.sync)
+        self.sync()
+
+    def _open(self) -> None:
+        self.opened.emit(self.card.step.id)
+
+    def _ticked(self, on: bool) -> None:
+        if self.card.tick.isChecked() != on:
+            self.card.tick.setChecked(on)
+
+    def _follow(self, on: bool) -> None:
+        if self.tick.isChecked() != on:
+            self.tick.blockSignals(True)
+            self.tick.setChecked(on)
+            self.tick.blockSignals(False)
+
+    def sync(self) -> None:
+        state = self.card.state
+        color = theme.STATE_COLORS[state.code]
+        self.pill.setText(state_words(self.card.step, state))
+        self.pill.setStyleSheet(f"color: {color};")
+        self.tick.setEnabled(self.card.tick.isEnabled())
+        self._follow(self.card.tick.isChecked())
+        show = bool(state.reason) and state.code in (BLOCKED, NA, RESTART)
+        self.reason.setText(state.reason)
+        self.reason.setStyleSheet(f"color: {color};")
+        self.reason.setVisible(show)
+        self.title.setStyleSheet(f"color: {theme.DIM};" if state.code in (NA, DONE) else "")
+
+    def matches(self, words: list[str]) -> bool:
+        return all(w in self.words for w in words)
 
 
 # ----------------------------------------------------------------------------- window
@@ -447,11 +525,19 @@ class Window(QMainWindow):
             badge.addStretch(1)
             lay.addSpacing(4)
             lay.addLayout(badge)
-        lay.addSpacing(18)
+        lay.addSpacing(14)
+        self.search = QLineEdit()
+        self.search.setObjectName("search")
+        self.search.setPlaceholderText("Search: video, backup, PDF…")
+        self.search.setClearButtonEnabled(True)
+        self.search.setToolTip("Find a step or an app by what it does.")
+        self.search.textChanged.connect(self.search_changed)
+        lay.addWidget(self.search)
+        lay.addSpacing(10)
         self.nav = QButtonGroup(self)
         self.nav.setExclusive(True)
         self.nav_buttons: list[QPushButton] = []
-        names = ["This computer"] + [t for k, t, _ in GROUPS if self.group_steps(k)] + \
+        names = ["This computer"] + [t for k, t, _ in GROUPS if self.page_steps(k)] + \
             ["Drives", "Your restore points"]
         for i, name in enumerate(names):
             b = QPushButton(name)
@@ -481,6 +567,13 @@ class Window(QMainWindow):
     def group_steps(self, key: str) -> list[Step]:
         return [s for s in self.planner.steps if s.group == key]
 
+    def shown_steps(self, key: str) -> list[Step]:
+        """Steps that live under another group and are offered on this group's page too."""
+        return [s for s in self.planner.steps if key in s.shown_in]
+
+    def page_steps(self, key: str) -> list[Step]:
+        return self.shown_steps(key) + self.group_steps(key)
+
     def page(self, title: str, lede: str) -> QVBoxLayout:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -498,24 +591,35 @@ class Window(QMainWindow):
         return lay
 
     def build_pages(self) -> None:
-        self.home = self.page("This computer", "Read-only. Nothing on this page changes anything.")
+        self.home = self.page("This computer", "Start here. Ticks only choose; nothing changes "
+                              "until you press Run.")
         self.home_body = QVBoxLayout()
         self.home_body.setSpacing(10)
         self.home.addLayout(self.home_body)
         self.home.addStretch(1)
         self.group_keys = []
+        for step in self.planner.steps:     # every card first: a page may show another's
+            card = StepCard(step, self.planner)
+            card.changed.connect(self.selection_changed)
+            card.ticked_on.connect(self.untick_conflicts)
+            self.cards[step.id] = card
         for key, title, about in GROUPS:
-            steps = self.group_steps(key)
-            if not steps:
+            steps, shown = self.group_steps(key), self.shown_steps(key)
+            if not steps and not shown:
                 continue
             self.group_keys.append(key)
             lay = self.page(title, about)
+            if shown:
+                lay.addWidget(label("FROM THE PHOSPHOR SUITE", "plate"))
+                for step in shown:
+                    mini = MiniCard(self.cards[step.id])
+                    mini.opened.connect(self.show_card)
+                    lay.addWidget(mini)
+                if steps:
+                    lay.addSpacing(8)
+                    lay.addWidget(label("ALSO ON THIS PAGE", "plate"))
             for step in steps:
-                card = StepCard(step, self.planner)
-                card.changed.connect(self.selection_changed)
-                card.ticked_on.connect(self.untick_conflicts)
-                self.cards[step.id] = card
-                lay.addWidget(card)
+                lay.addWidget(self.cards[step.id])
             lay.addStretch(1)
         self.drives = self.page("Drives", "Every disk, by model and serial number. The sdX "
                                 "letters are handed out afresh at each boot, so never "
@@ -533,6 +637,21 @@ class Window(QMainWindow):
         self.rp.addStretch(1)
         self.rp_task: RootTask | None = None
         self.rp_list: dict | None = None
+        # search: one line for every step, shown or hidden as the words match
+        found = self.page("Search", "")
+        self.found_note = label("", "lede")
+        found.addWidget(self.found_note)
+        titles = {k: t for k, t, _ in GROUPS}
+        self.found_lines: list[MiniCard] = []
+        for step in self.planner.steps:
+            mini = MiniCard(self.cards[step.id], titles[step.group])
+            mini.opened.connect(self.show_card)
+            mini.hide()
+            self.found_lines.append(mini)
+            found.addWidget(mini)
+        found.addStretch(1)
+        self.search_page = self.pages.count() - 1
+        self._before_search = 0
 
     def build_terminal(self) -> QWidget:
         self.term_panel = QWidget()
@@ -623,8 +742,36 @@ class Window(QMainWindow):
 
     # --------------------------------------------------------------------- pages
     def select_page(self, index: int) -> None:
+        if self.search.text():      # leaving the search results for a page
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
         self.pages.setCurrentIndex(index)
         self.nav_buttons[index].setChecked(True)
+
+    def search_changed(self, text: str) -> None:
+        """Show the steps and apps whose name or description holds every word typed."""
+        words = text.lower().split()
+        if not words:
+            self.pages.setCurrentIndex(self._before_search)
+            self.nav_buttons[self._before_search].setChecked(True)
+            return
+        if self.pages.currentIndex() != self.search_page:
+            self._before_search = self.pages.currentIndex()
+        hits = 0
+        for line in self.found_lines:
+            hit = line.matches(words)
+            line.setVisible(hit)
+            hits += hit
+        self.found_note.setText(
+            f"{hits} match{'es' if hits != 1 else ''} for '{text.strip()}'. Tick one here, or "
+            "open its card." if hits else
+            f"Nothing matches '{text.strip()}'. Try a plainer word: video, drive, backup, game.")
+        self.pages.setCurrentIndex(self.search_page)
+        self.nav.setExclusive(False)    # no page on the left is the one showing
+        for b in self.nav_buttons:
+            b.setChecked(False)
+        self.nav.setExclusive(True)
 
     def fill_home(self) -> None:
         clear(self.home_body)
@@ -642,18 +789,8 @@ class Window(QMainWindow):
             self.home_body.addWidget(label(text, "stop"))
         for text in info.warnings():
             self.home_body.addWidget(label(text, "warn"))
-        card = QFrame()
-        card.setObjectName("card")
-        grid = QGridLayout(card)
-        grid.setContentsMargins(16, 14, 16, 14)
-        grid.setHorizontalSpacing(18)
-        grid.setVerticalSpacing(8)
-        for row, (key, value) in enumerate(info.summary()):
-            grid.addWidget(label(key.upper(), "plate", wrap=False), row, 0)
-            grid.addWidget(label(value, "value", select=True), row, 1)
-        grid.setColumnStretch(1, 1)
-        self.home_body.addWidget(card)
-        how = ("Pick a group on the left and tick what you want. Open Details on any step "
+        how = ("Pick a group on the left and tick what you want, or type what you are after "
+               "in the search box. Open Details on any step "
                "to read why it exists, its licence, and the exact commands. Then press "
                "Run: each command is shown and waits for you. A step that is already in "
                "place is skipped, so running again after a restart simply carries on.")
@@ -673,6 +810,42 @@ class Window(QMainWindow):
             b.clicked.connect(self.toggle_menu_entry)
             row.addWidget(b)
             self.home_body.addLayout(row)
+        self.home_body.addWidget(label("WHAT IS THIS COMPUTER FOR?", "plate"))
+        b = QPushButton("Recommended")
+        b.setObjectName("preset")
+        b.setToolTip("The starred essentials that apply to this computer.")
+        b.clicked.connect(lambda: self.tick_recommended())
+        buttons = [b]
+        for key, title, about, _ids in PRESETS:
+            if not any(s in self.planner.ids for s in _ids):
+                continue
+            b = QPushButton(title)
+            b.setObjectName("preset")
+            b.setToolTip(about)
+            b.clicked.connect(lambda _c, k=key, n=title: self.tick_preset(k, n))
+            buttons.append(b)
+        for i in range(0, len(buttons), 5):     # one long row would make the page too wide
+            row = QHBoxLayout()
+            for b in buttons[i:i + 5]:
+                row.addWidget(b)
+            row.addStretch(1)
+            self.home_body.addLayout(row)
+        self.home_body.addWidget(label("Each adds ticks to what is already ticked; nothing "
+                                       "runs until you press Run. None of them ever erases "
+                                       "anything.", "note"))
+        self.home_body.addSpacing(6)
+        self.home_body.addWidget(label("WHAT WAS FOUND HERE", "plate"))
+        card = QFrame()
+        card.setObjectName("card")
+        grid = QGridLayout(card)
+        grid.setContentsMargins(16, 14, 16, 14)
+        grid.setHorizontalSpacing(18)
+        grid.setVerticalSpacing(8)
+        for row, (key, value) in enumerate(info.summary()):
+            grid.addWidget(label(key.upper(), "plate", wrap=False), row, 0)
+            grid.addWidget(label(value, "value", select=True), row, 1)
+        grid.setColumnStretch(1, 1)
+        self.home_body.addWidget(card)
         self.home_body.addWidget(label("DID IT ALL HOLD?", "plate"))
         row = QHBoxLayout()
         row.addWidget(label("After a run and a restart, or months later: checks every finished "
@@ -700,29 +873,6 @@ class Window(QMainWindow):
                 if f.detail:
                     lay.addWidget(label("     " + f.detail, "note", select=True))
             self.home_body.addWidget(card)
-        self.home_body.addWidget(label("START FROM", "plate"))
-        b = QPushButton("Recommended")
-        b.setObjectName("preset")
-        b.setToolTip("The starred essentials that apply to this computer.")
-        b.clicked.connect(lambda: self.tick_recommended())
-        buttons = [b]
-        for key, title, about, _ids in PRESETS:
-            if not any(s in self.planner.ids for s in _ids):
-                continue
-            b = QPushButton(title)
-            b.setObjectName("preset")
-            b.setToolTip(about)
-            b.clicked.connect(lambda _c, k=key, n=title: self.tick_preset(k, n))
-            buttons.append(b)
-        for i in range(0, len(buttons), 5):     # one long row would make the page too wide
-            row = QHBoxLayout()
-            for b in buttons[i:i + 5]:
-                row.addWidget(b)
-            row.addStretch(1)
-            self.home_body.addLayout(row)
-        self.home_body.addWidget(label("Each adds ticks to what is already ticked; nothing "
-                                       "runs until you press Run. None of them ever erases "
-                                       "anything.", "note"))
 
     def verify(self) -> None:
         if self._verifier is not None and self._verifier.isRunning():
@@ -982,7 +1132,7 @@ class Window(QMainWindow):
     def selection_changed(self) -> None:
         wanted = self.selected()
         for key, button, title in zip(self.group_keys, self.nav_buttons[1:], self.group_titles()):
-            n = sum(1 for s in self.group_steps(key) if s.id in wanted)
+            n = sum(1 for s in self.page_steps(key) if s.id in wanted)
             button.setText(f"{title}   {n}" if n else title)
         if self.running:
             return

@@ -214,6 +214,9 @@ class SysInfo:
     git_email: str = ""
     fetched_apps: list[str] = field(default_factory=list)   # installed by petra-fetch
     jellyfin_flatpak: bool = False # the Flatpak server is installed (Phosphor Petra Installer up to 0.3)
+    # package names the Phosphor repository offers; None while it is not set up here or
+    # could not be asked
+    phosphor_listed: frozenset | None = None
     demo: bool = False
 
     # ------------------------------------------------------------------ derived facts
@@ -708,10 +711,39 @@ def detect() -> SysInfo:
     info.jellyfin_flatpak = any(
         os.path.isdir(f"{root}/app/{JELLYFIN_FLATPAK}") for root in
         (os.path.expanduser("~/.local/share/flatpak"), "/var/lib/flatpak"))
+    info.phosphor_listed = phosphor_listed()
     virt = _run(["systemd-detect-virt", "--container"]).strip()
     info.in_container = (virt not in ("", "none") or os.path.exists("/run/.containerenv")
                          or os.path.exists("/.dockerenv"))
     return info
+
+
+def phosphor_listed(cache: str = "/var/cache/dnf") -> frozenset | None:
+    """The names of the packages the Phosphor repository offers, read from the copy of its
+    list that dnf keeps, which any account may read. Nothing is run as root and nothing
+    is fetched: asking dnf itself would mean accepting the repository's key once more for
+    this account alone. None when the repository is not set up here or has no list yet.
+
+    The copy is as fresh as dnf's last look (at most six hours old after any dnf command
+    run with sudo), so an app published this hour can be missing until 'Update everything'."""
+    import bz2
+    import glob
+    import gzip
+    import lzma
+    if not _run(["rpm", "-q", "phosphor-repo"]):
+        return None
+    files = glob.glob(os.path.join(cache, "phosphor-*", "repodata", "*primary.xml*"))
+    if not files:
+        return None
+    newest = max(files, key=os.path.getmtime)
+    opener = {".gz": gzip.open, ".xz": lzma.open, ".bz2": bz2.open}.get(
+        os.path.splitext(newest)[1], open)
+    try:
+        with opener(newest, "rt", errors="replace") as f:
+            text = f.read()
+    except (OSError, EOFError, ValueError, lzma.LZMAError):
+        return None
+    return frozenset(re.findall(r"<name>([^<\s]+)</name>", text)) or None
 
 
 def restore_dest(conf: str) -> str:

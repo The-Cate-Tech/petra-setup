@@ -129,6 +129,7 @@ class Step:
     recommended: bool = False
     repeatable: bool = False
     also_in: tuple[str, ...] = ()   # editions this step joins besides the ones it earns
+    shown_in: tuple[str, ...] = ()  # other groups whose page offers this step as well
     unsupported: str = ""    # said plainly when the publisher does not support this route
     untested: str = ""       # said plainly when a step has not yet run on a real computer
     # What this step changes for later, beyond the run: lasting effects a person should

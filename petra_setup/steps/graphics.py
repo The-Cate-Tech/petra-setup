@@ -125,7 +125,7 @@ STEPS = (
                 "Setup."),
             enrol_key(ELREPO_SB_CERT, "ELRepo"),
         ),
-        requires=("elrepo",), reboot=True, when=_nvidia_elrepo, conflicts=("nvidia-driver",),
+        requires=("epel", "elrepo"), reboot=True, when=_nvidia_elrepo, conflicts=("nvidia-driver",),
         notes=(
             "Write the code down before restarting. The blue screen waits about ten seconds; "
             "if you miss it, run `sudo mokutil --import "

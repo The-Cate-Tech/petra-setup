@@ -22,15 +22,18 @@ GROUPS = [
      "Every repository beyond Rocky's own. Each is optional and says what it brings."),
     ("storage", "Storage",
      "See, mount, format and combine drives. The system drive is never offered for "
-     "erasing."),
-    ("restore", "Restore points",
-     "A daily copy of the system on another drive, to go back to if something breaks."),
+     "erasing. Drive health and cleanup are Phosphor Disk's."),
+    ("restore", "Undo and restore",
+     "Two different nets. Phosphor Rewind undoes one update and backs up your files. "
+     "Restore points bring back a whole system that no longer starts."),
     ("graphics", "Graphics", "Drivers for NVIDIA, compute on AMD, and hardware video decoding."),
-    ("media", "Codecs and media", "Play every common format, DVDs you own, and VLC."),
+    ("media", "Codecs and media", "Play every common format and DVDs you own, with Phosphor's player and editors."),
     ("desktop", "Desktop comfort", "Tray icons, window buttons, archives and AppImages."),
-    ("apps", "Apps", "Proton, Claude and Flatseal, each from its publisher."),
+    ("apps", "Apps", "Documents, PDFs, notes and local AI from the Phosphor suite; Proton, Claude and "
+     "Flatseal, each from its publisher."),
     ("phosphor", "Phosphor suite",
-     "Cate-Tech's own apps, from one signed repository that GNOME Software shows."),
+     "Every Phosphor app in one place, from one signed repository that GNOME Software "
+     "shows. Each is also on the page it belongs with."),
     ("browsers", "Browsers", "Firefox is already here. These add the others."),
     ("dev", "Developer tools", "git, editors, containers and Claude Code."),
     ("network", "Network", "Tailscale, and a fixed address on your home network."),
@@ -162,13 +165,19 @@ BY_ID = {s.id: s for s in STEPS}
 # Starting points a person can pick in the window (or --preset). Each ticks the steps
 # that apply to this computer and are not done; nothing destructive is ever in one.
 PRESETS = (
+    ("newcomer", "New to Linux",
+     "The everyday desktop, plus the apps that explain a problem, undo an update and "
+     "watch your drives.",
+     ("update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "restore-points",
+      "codecs", "tray-icons", "archives", "phosphor-repo", "phosphor-doctor",
+      "phosphor-rewind", "phosphor-disk", "phosphor-doc-doc", "phosphor-read",
+      "phosphor-watch", "phosphor-fi")),
     ("everyday", "Everyday desktop",
-     "Updates, the common sources, codecs, tray icons, archives, and "
-     "restore points if there is a second drive.",
-     ("update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "drive-tools",
-      "restore-points", "codecs", "tray-icons", "gnome-tweaks", "archives",
-      "appimage-support", "flatseal", "vlc",
-      "phosphor-repo", "phosphor-doc-doc")),
+     "Updates, the common sources, codecs, tray icons, archives, a player, a word "
+     "processor, and restore points if there is a second drive.",
+     ("update", "kernel-cap", "epel", "rpmfusion-free", "flathub", "restore-points",
+      "codecs", "tray-icons", "gnome-tweaks", "archives", "appimage-support", "flatseal",
+      "phosphor-repo", "phosphor-doc-doc", "phosphor-watch", "phosphor-disk")),
     ("gaming", "Gaming",
      "Steam, the NVIDIA driver and its Flatpak libraries, controllers, Proton builds.",
      ("nvidia-driver", "nvidia-elrepo", "nvidia-video", "steam", "nvidia-flatpak",
@@ -178,21 +187,25 @@ PRESETS = (
      "LibreWolf, the Proton apps, Flatseal and Tailscale.",
      ("librewolf", "flatseal", "proton-vpn", "proton-pass", "proton-mail", "tailscale")),
     ("developer", "Developer",
-     "git, VS Code, Docker, Distrobox and Claude Code.",
-     ("git-identity", "build-tools", "vscode", "docker", "distrobox", "claude-code")),
+     "git, VS Code, Docker, Distrobox, Claude Code and Phosphor Terminal.",
+     ("git-identity", "build-tools", "vscode", "docker", "distrobox", "claude-code",
+      "phosphor-repo", "phosphor-terminal")),
     ("server", "Home media server",
      "Jellyfin with a read-only library, at boot, open to your home network; Tailscale "
      "for away from home; no sleeping.",
      ("no-suspend", "tailscale", "jellyfin", "jellyfin-access", "jellyfin-firewall")),
     ("creator", "Creator",
-     "Phosphor Mic, React and Convert, with the codecs they and your players use.",
-     ("codecs", "phosphor-repo", "phosphor-mic", "phosphor-react", "phosphor-convert")),
+     "Phosphor Film, Photo, Mic, React, Convert and Watch, with the codecs they use.",
+     ("codecs", "phosphor-repo", "phosphor-film", "phosphor-photo", "phosphor-mic",
+      "phosphor-react", "phosphor-convert", "phosphor-watch", "phosphor-burn")),
     ("phosphor", "Everything Phosphor",
-     "Every Phosphor app in the repository.",
-     ("phosphor-repo", "phosphor-doc-doc", "phosphor-fi", "phosphor-terminal",
-      "phosphor-convert", "phosphor-date", "phosphor-calculator", "phosphor-mic",
-      "phosphor-react", "phosphor-network", "phosphor-lin2win")),
+     "Every Phosphor app the repository has.",
+     tuple(s.id for s in phosphor.STEPS)),
 )
+# Steps that left the catalogue, and the Phosphor app that does the job now (D-100). A
+# saved profile or a command line that still names one gets the app instead, and is told.
+RETIRED = {"vlc": "phosphor-watch", "drive-tools": "phosphor-disk",
+           "phosphor": "phosphor-local-ai"}
 PRESET_BY_KEY = {p[0]: p for p in PRESETS}
 
 

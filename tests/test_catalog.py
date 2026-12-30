@@ -56,7 +56,7 @@ def test_terms_go_with_nonfree_and_encumbered():
     assert nonfree == {"nvidia-driver", "nvidia-elrepo", "unrar", "claude-desktop", "chrome",
                        "vscode", "claude-code", "steam", "nvidia-flatpak", "android-tools"}
     encumbered = {s.id for s in STEPS if s.encumbered}
-    assert encumbered == {"intel-video", "codecs", "dvd", "vlc", "jellyfin"}
+    assert encumbered == {"intel-video", "codecs", "dvd", "jellyfin"}
     for s in STEPS:
         if s.needs_terms:
             assert s.terms_url.startswith("https://"), s.id
@@ -69,7 +69,7 @@ def test_addons_edition_is_terms_steps_plus_what_they_need():
     assert ids == ["update", "epel", "rpmfusion-free", "rpmfusion-nonfree", "rpmfusion-tainted",
                    "elrepo", "flathub", "build-tools", "nvidia-driver", "nvidia-elrepo",
                    "intel-video", "codecs", "dvd",
-                   "vlc", "unrar", "appimage-support", "claude-desktop", "chrome", "vscode",
+                   "unrar", "appimage-support", "claude-desktop", "chrome", "vscode",
                    "android-tools", "claude-code", "steam", "nvidia-flatpak", "jellyfin"]
     for sid in ids:  # closed under "requires", every alternative included
         assert {a for r in BY_ID[sid].requires for a in r.split("|")} <= set(ids)
@@ -269,14 +269,58 @@ def test_petra_fetch_and_the_catalog_name_the_same_apps():
 
 
 def test_the_phosphor_apps_come_from_the_phosphor_repository():
-    """D-90: an app of the suite is offered when `dnf install` finds it there. Phosphor
-    itself has no RPM yet and is the one exception."""
-    suite = [s for s in STEPS if s.group == "phosphor" and s.id not in ("phosphor-repo", "phosphor")]
-    assert len(suite) >= 10
+    """D-90: every app of the suite is one `dnf install` from the Phosphor repository."""
+    suite = [s for s in STEPS if s.group == "phosphor" and s.id != "phosphor-repo"]
+    assert len(suite) >= 24
     for s in suite:
         assert s.id.startswith("phosphor-") and s.requires == ("phosphor-repo",)
+        assert s.title.startswith("Phosphor ") and s.when is not None
         name = "lin2win" if s.id == "phosphor-lin2win" else s.id
         assert [c.run for c in s.commands] == [f"sudo dnf install -y {name}"]
+
+
+def test_a_phosphor_app_is_offered_on_the_pages_it_belongs_with():
+    groups = {g[0] for g in catalog.GROUPS}
+    for s in STEPS:
+        assert set(s.shown_in) <= groups and s.group not in s.shown_in, s.id
+        assert len(set(s.shown_in)) == len(s.shown_in), s.id
+        if s.shown_in:
+            assert s.group == "phosphor", f"{s.id}: only the suite is shown on other pages"
+    for s in STEPS:
+        if s.group == "phosphor":
+            assert s.shown_in, f"{s.id} is on no page but the suite's own"
+    # every page but the suite's own offers something from it
+    assert {g for s in STEPS for g in s.shown_in} == groups - {"phosphor", "browsers"}
+
+
+def test_nothing_is_offered_that_a_phosphor_app_does(info):
+    """D-100. The steps that left are named in RETIRED, and no command installs them."""
+    ids = {s.id for s in STEPS}
+    assert not set(catalog.RETIRED) & ids and set(catalog.RETIRED.values()) <= ids
+    runs = "\n".join(c.run for s in STEPS for c in s.commands)
+    for gone in ("vlc", "gnome-disk-utility", "libreoffice", "AppImage.part"):
+        assert gone not in runs, gone
+    for key, _title, _about, wanted in catalog.PRESETS:
+        assert set(wanted) <= ids, key
+
+
+def test_an_app_is_offered_only_where_dnf_could_install_it(info):
+    """D-101. Before the repository is set up nobody can ask it: released apps are
+    offered, unreleased ones are not. Once it answers, its list decides."""
+    from petra_setup.engine import NA, READY, Planner
+    def code(sid):
+        return Planner(info, "full", checker=lambda _t: False).state(BY_ID[sid]).code
+    assert info.phosphor_listed is None
+    assert code("phosphor-watch") == READY and code("phosphor-share") == NA
+    info.phosphor_listed = frozenset({"phosphor-share", "lin2win"})
+    assert code("phosphor-share") == READY and code("phosphor-lin2win") == READY
+    assert code("phosphor-watch") == NA
+    info.phosphor_listed = frozenset({"phosphor-lin2win"})      # after its rename
+    assert code("phosphor-lin2win") == READY
+    # one that is installed is done, whatever the list says
+    done = Planner(info, "full", checker=lambda t: "phosphor-watch" in t)
+    info.demo = False
+    assert done.state(BY_ID["phosphor-watch"]).code == "done"
 
 
 def test_release_packages_name_the_recorded_key():
@@ -284,3 +328,23 @@ def test_release_packages_name_the_recorded_key():
     for which, (package, url) in RELEASE_RPMS.items():
         runs = " ".join(c.run for s in STEPS for c in s.commands if package + " " in c.run)
         assert url in runs and KEYS[which][1][0] in runs and KEYS[which][0] in runs
+
+
+def test_the_repository_list_is_read_from_dnfs_copy(tmp_path, monkeypatch):
+    import gzip
+
+    from petra_setup import system
+    monkeypatch.setattr(system, "_run", lambda cmd, **_k: "phosphor-repo-2-1.noarch\n")
+    assert system.phosphor_listed(str(tmp_path)) is None                # no list yet
+    folder = tmp_path / "phosphor-ff22a5722913ccf9" / "repodata"
+    folder.mkdir(parents=True)
+    xml = ('<metadata><package type="rpm"><name>phosphor-watch</name><arch>x86_64</arch>'
+           '</package><package type="rpm"><name>lin2win</name></package></metadata>')
+    with gzip.open(folder / "abc-primary.xml.gz", "wt") as f:
+        f.write(xml)
+    assert system.phosphor_listed(str(tmp_path)) == {"phosphor-watch", "lin2win"}
+    (folder / "abc-primary.xml.gz").write_bytes(b"not gzip at all")     # a broken download
+    assert system.phosphor_listed(str(tmp_path)) is None
+    monkeypatch.setattr(system, "_run", lambda cmd, **_k: "")           # repository removed
+    assert system.phosphor_listed(str(tmp_path)) is None
+

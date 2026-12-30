@@ -66,15 +66,21 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 
 ### Your password, never seen
 - **For**: running admin commands without running the whole program as root.
-- **Does**: runs as you; only commands that need it use `sudo`, which shows Petra
-  Setup's own password box. sudo asks once, then follows its usual timeout.
+- **Does**: runs as you; only commands that need it use `sudo`, which shows Phosphor Petra
+  Installer's own password box. sudo asks once, then follows its usual timeout.
 - **Why this way**: Flatpaks, GNOME settings and user services go wrong as root, and a
   program that never holds the password cannot leak it (D-04).
 
+### Search
+- **For**: "I want to edit video" when you do not know which page that is on.
+- **Does**: type in the box above the pages; every step and app whose name, description or
+  notes hold all the words is listed, with its tick and a way to its card.
+- **Why this way**: a newcomer knows the job, not the group it was filed under (D-102).
+
 ### Starting points (presets)
-- **For**: "I just want a normal computer" / "I want to game" without reading 78 steps.
-- **Does**: Recommended, Everyday desktop, Gaming, Privacy, Developer, Home media server,
-  Creator and Everything Phosphor each tick the steps that apply to *this* computer and are not done yet. They
+- **For**: "I just want a normal computer" / "I want to game" without reading every step.
+- **Does**: Recommended, New to Linux, Everyday desktop, Gaming, Privacy, Developer, Home
+  media server, Creator and Everything Phosphor each tick the steps that apply to *this* computer and are not done yet. They
   add to what is ticked; nothing runs until Run.
 - **Why this way**: a preset is a suggestion, not a shortcut past a decision, and no
   preset can ever contain a step that erases data (D-14, D-15).
@@ -83,7 +89,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 - **For**: knowing when something is not free software, or may be restricted where you
   live.
 - **Does**: steps marked NON-FREE (NVIDIA, Steam, Chrome, VS Code, Claude, unrar) and
-  PATENTS (codecs, DVD, VLC's plugins, Intel's video driver) show the terms and need a
+  PATENTS (codecs, DVD, Intel's video driver) show the terms and need a
   yes before they run. The yes is never saved.
 - **Why this way**: "proprietary" and "may be restricted by patents or law" are
   different statements and get different words (D-13). Accepting for someone is not a
@@ -92,7 +98,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 ### Signing keys checked against a record
 - **For**: making sure software really comes from who it says.
 - **Does**: before trusting any repository, its key is compared with a fingerprint
-  recorded in Petra Setup; a download holding even one extra, unknown key is refused.
+  recorded in Phosphor Petra Installer; a download holding even one extra, unknown key is refused.
   Repository files are written by the program, with signature checking on.
 - **Why this way**: a key fetched over the internet is only as good as the server it
   came from. A recorded fingerprint, compared with a second source, closes that gap
@@ -100,7 +106,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 
 ### Two editions
 - **For**: people and organisations who want the free and not-free parts kept apart.
-- **Does**: *Petra Setup* has everything; *Petra Setup: Add-ons* has only the non-free
+- **Does**: *Phosphor Petra Installer* has everything; *Add-ons* has only the non-free
   and patent-encumbered steps and what they need.
 - **Why this way**: one source, one line different, so they cannot drift (D-12).
   [EDITIONS.md](EDITIONS.md)
@@ -153,7 +159,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 ## Software sources
 
 ### EPEL and CRB
-- **For**: the thousands of packages Rocky and RHEL leave out (Tweaks, tray icons, 7-Zip, VLC).
+- **For**: the thousands of packages Rocky and RHEL leave out (Tweaks, tray icons, 7-Zip).
 - **Does**: installs EPEL's release package, checks its key, turns on CRB. On Rocky the
   package comes from Rocky's own repository; RHEL has none, so there it comes from EPEL, with
   its key and signature checked before it is installed (D-87).
@@ -166,7 +172,7 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
   Nonfree (and on RHEL, free too) is fetched from RPM Fusion, its key checked, its signature verified, then
   installed.
 - **Why this way**: RPM Fusion is where Fedora and Enterprise Linux users have always
-  got these. Its own instructions say `--nogpgcheck`; Petra Setup verifies instead
+  got these. Its own instructions say `--nogpgcheck`; Phosphor Petra Installer verifies instead
   (D-20, D-21). Only free is recommended; the rest is there when a step needs it.
 
 ### ELRepo
@@ -193,12 +199,6 @@ Contents: [The program](#the-program) · [Start here](#start-here) ·
 
 Full guide: [STORAGE.md](STORAGE.md). The rule behind every step: the drive the system
 runs from is never offered for erasing (D-26, D-27).
-
-### See your drives clearly
-- **For**: knowing which drive is which before doing anything.
-- **Does**: GNOME Disks, drive health (`smartctl`), and a `drives` command listing every
-  disk by model and serial.
-- **Why this way**: drive letters move between boots; models and serials do not (D-28).
 
 ### Mount a drive that has files on it
 - **For**: a second drive (including a Windows one) that shows up every time.
@@ -333,11 +333,6 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 - **Why this way**: the law differs by country (the DMCA in the US); the step says so
   and leaves the decision to you (D-51).
 
-### VLC
-- **For**: the player that opens almost anything.
-- **Does**: VLC from EPEL plus RPM Fusion's plugins.
-- **Why this way**: packages share the system's codecs and update with it (D-52).
-
 ---
 
 ## Desktop comfort
@@ -409,13 +404,26 @@ Full guide: [RESTORE-POINTS.md](RESTORE-POINTS.md).
 
 - **For**: Cate-Tech's own apps, found by searching "phosphor" in GNOME Software.
 - **Does**: adds the signed Phosphor repository, its key checked against the one recorded here,
-  then installs what you tick with dnf: Doc-Docs (word processor), Files, Terminal, Convert,
-  Date, Calculator, Mic, React, Network, Lin2Win.
-- **Why this way**: one repository means they update with the system. The rule is that an app is
-  offered here once `dnf install` finds it there, and not before (D-90). Phosphor itself has no
-  RPM yet and stays an AppImage for now.
-- **LibreOffice is gone** from the list; Doc-Docs takes its place (D-59). Doc-Docs is a word
-  processor: there is no Phosphor spreadsheet or presentation program yet, and its step says so.
+  then installs what you tick with dnf: Doctor, Rewind, Disk, Doc-Docs, Read, Scan, Notes,
+  Date, Calculator, Files, Terminal, Local AI, Watch, Convert, Film, Photo, Mic, React,
+  Network, Host and Lin2Win. Drivers, Share and Burn are listed as not released yet.
+- **Where**: each app is listed once on this page and offered again, with the same tick, at
+  the top of every page it belongs with: Watch, Convert, Film, Photo, Mic and React under
+  Codecs and media, Disk and Files under Storage, Rewind under Undo and restore, and so on.
+- **Why this way**: one repository means they update with the system. Where the suite has an
+  app for a job, that app is what is offered for it, and the other program is no longer in
+  the list (D-100): Watch where VLC was, Disk where GNOME Disks and the `drives` command
+  were, Doc-Docs where LibreOffice was (D-59). Nothing already installed is removed.
+- **Only what dnf can install** (D-90, D-101): the program reads the copy of the repository's
+  list that dnf keeps on this computer. An app the list does not have says "not available
+  yet" and cannot be ticked; it becomes available by itself once the list has it, with no
+  new version of this program. Before the repository is added, released apps are offered and
+  unreleased ones are not.
+- **Still true**: Doc-Docs is a word processor. There is no Phosphor spreadsheet or
+  presentation program yet, and its step says so.
+- **Not replaced** (D-103): restore points stay, because Phosphor Rewind undoes updates and
+  backs up files but does not bring back a system that no longer starts. The NVIDIA steps
+  stay until Phosphor Drivers is released.
 
 ---
 

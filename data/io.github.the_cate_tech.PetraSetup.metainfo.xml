@@ -60,6 +60,17 @@
     <binary>petra-setup</binary>
   </provides>
   <releases>
+    <release version="0.5.0" date="2026-12-30">
+      <description>
+        <p>The whole Phosphor suite, where you would look for it.</p>
+        <ul>
+          <li>Every Phosphor app can be installed from here, on the page it belongs with</li>
+          <li>Phosphor Watch and Phosphor Disk take the place of VLC and GNOME Disks</li>
+          <li>Search: type what you are after, such as video, backup or PDF</li>
+          <li>A New to Linux starting point, and the starting points come first</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-24">
       <description>
         <p>A new icon in the Phosphor style: a black cog with PETRA across it in green.</p>

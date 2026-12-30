@@ -51,18 +51,23 @@ Phosphor), add or remove anything, press Run.
 |---|---|
 | Start here | name the computer, update, keep three kernels |
 | Software sources | EPEL and CRB, RPM Fusion free / nonfree / tainted, ELRepo, Flathub, Snap |
-| Storage | see drives, mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume, take room from `/home` for `/` |
-| Restore points | daily copies of the system on another drive, like Timeshift; one before every run; a whole system back, even onto a new drive |
+| Storage | mount a drive, stop mounting one, format, combine drives into a pool, take a pool apart, grow the system volume, take room from `/home` for `/` |
+| Undo and restore | Phosphor Rewind for undoing one update and backing up your files; restore points for a whole system: daily copies on another drive, one before every run, a whole system back, even onto a new drive |
 | Graphics | NVIDIA driver from NVIDIA, or ELRepo's signed one for Secure Boot; hardware video decoding on NVIDIA and Intel; ROCm for AI on AMD |
-| Codecs and media | every common audio and video format, DVDs, VLC |
+| Codecs and media | every common audio and video format, DVDs; the player and editors are Phosphor's |
 | Desktop comfort | tray icons, GNOME Tweaks with minimise/maximise, archives (7z, RAR), AppImages and Gear Lever, never suspend |
 | Apps | Flatseal, Proton VPN / Pass / Mail / Bridge, Lumo, the Claude app, and one step that updates the apps dnf cannot |
-| Phosphor suite | Cate-Tech's signed repository, and from it Doc-Docs, Files, Terminal, Convert, Date, Calculator, Mic, React, Network and Lin2Win; Phosphor itself |
+| Phosphor suite | Cate-Tech's signed repository, and from it Doctor, Rewind, Disk, Doc-Docs, Read, Scan, Notes, Date, Calculator, Files, Terminal, Local AI, Watch, Convert, Film, Photo, Mic, React, Network, Host and Lin2Win. Drivers, Share and Burn appear by themselves once they are released |
 | Browsers | LibreWolf, Brave, Google Chrome |
 | Developer tools | git identity, VS Code, Docker Engine, Distrobox, Android's adb and fastboot, Claude Code |
 | Network | Tailscale, a fixed address on your home network |
 | Gaming | Steam, the NVIDIA libraries for Flatpak, controllers, Xbox pads over Bluetooth and by cable, ProtonPlus, MangoHud and gamescope, Heroic |
 | Media server | Jellyfin (an RPM with its own user) with a read-only library, started at boot, open to your home network only |
+
+Where the Phosphor suite has an app for a job, that app is what is offered for it: Watch where
+VLC was, Disk where GNOME Disks was, Doc-Docs where LibreOffice was. Each Phosphor app is listed
+once, under Phosphor suite, and offered again on the page of every group it belongs with. The
+search box finds a step or an app by what it does.
 
 Every step lists, before you run it:
 

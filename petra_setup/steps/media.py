@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dennis Godowsky
-"""Codecs and media: play every common format, DVDs you own, and VLC."""
+"""Codecs and media: play every common format, and DVDs you own. The player is Phosphor
+Watch, which this page shows from the Phosphor suite."""
 
 from ..stepkit import ENCUMBERED_TERMS, FULL_FFMPEG, Cmd, Step
 
@@ -43,23 +44,9 @@ STEPS = (
                       "Install libdvdcss and the DVD reading libraries."),),
         requires=("rpmfusion-tainted",),
         notes=("In the United States, the DMCA's anti-circumvention rule may make using "
-               "libdvdcss unlawful even for a disc you own. It is your decision; Petra "
-               "Setup does not make it for you.",
-               "VLC plays DVDs once this is in place."),
+               "libdvdcss unlawful even for a disc you own. It is your decision; this "
+               "program does not make it for you.",
+               "It is a library: a player that plays DVDs uses it once it is in place."),
         undo=("sudo dnf remove libdvdcss",),
-    ),
-    Step(
-        id="vlc", group="media", title="VLC media player",
-        summary="The player that opens almost anything, with RPM Fusion's extra plugins.",
-        why="VLC from EPEL plays the free formats; the 'freeworld' plugins from RPM Fusion "
-            "add the patented ones. Both come from dnf and update with the system.",
-        license="GPL-2.0-or-later and LGPL-2.1-or-later; plugins patent-encumbered",
-        encumbered=True, terms_url=ENCUMBERED_TERMS,
-        check="rpm -q vlc vlc-plugins-freeworld >/dev/null 2>&1",
-        commands=(Cmd("sudo dnf install -y vlc vlc-plugins-freeworld",
-                      "Install VLC and its freeworld plugins."),),
-        requires=("epel", "rpmfusion-free"),
-        source_url="https://www.videolan.org/vlc/",
-        undo=("sudo dnf remove vlc vlc-plugins-freeworld",),
     ),
 )

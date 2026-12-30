@@ -120,31 +120,6 @@ def _grow_values(values: dict, info: SysInfo) -> dict:
 
 STEPS = (
     Step(
-        id="drive-tools", group="storage", title="See your drives clearly",
-        summary="GNOME Disks, drive health, and a `drives` command that maps every disk.",
-        why="GNOME Files never shows device names, and a storage pool can make a disk "
-            "seem to vanish. Disks shows each drive, its partitions and where they are "
-            "mounted; `drives` prints the same map in a terminal, with serial numbers; "
-            "smartctl reads a drive's own health report.",
-        license="GPL-2.0-or-later (GNOME Disks, smartmontools)",
-        check="rpm -q gnome-disk-utility smartmontools >/dev/null 2>&1 && "
-              "grep -qs 'alias drives=' ~/.bashrc",
-        commands=(
-            Cmd("sudo dnf install -y gnome-disk-utility smartmontools",
-                "Install GNOME Disks and the drive-health tools."),
-            Cmd("grep -qs 'alias drives=' ~/.bashrc || printf '%s\\n' "
-                "\"alias drives='lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS'\" "
-                ">> ~/.bashrc",
-                "Add the `drives` command to your shell. Open a new terminal to use it."),
-        ),
-        notes=("Disks can format and delete. Before anything destructive, identify the "
-               "drive by model and serial number, never by its sdX letter.",
-               "`sudo smartctl -H /dev/sdX` says whether a drive thinks it is failing."),
-        undo=("sudo dnf remove gnome-disk-utility smartmontools",
-              "sed -i '/alias drives=/d' ~/.bashrc"),
-        recommended=True,
-    ),
-    Step(
         id="mount-drive", group="storage", title="Mount a drive that has files on it",
         summary="Mount an existing filesystem at every boot, by UUID, and show it in Files.",
         why="Names like /dev/sdc are handed out afresh at every boot and really do move. A "

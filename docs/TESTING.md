@@ -1,12 +1,12 @@
 # What was tested, and what was not
 
-Petra Setup runs commands as root, and some of its steps erase drives. You should know
+Phosphor Petra Installer runs commands as root, and some of its steps erase drives. You should know
 exactly how much of it has been proven, so here it is without rounding up. Status as of
-0.4.1, 2026-12-24. 0.4.1 changes only the icon and the packaging of 0.4.0.
+0.5.0, 2026-12-30.
 
 ## 1. Automated, on every change
 
-`python3 -m pytest`: **227 tests**, all passing.
+`python3 -m pytest`: **244 tests**, all passing (3 more are skipped when run as root).
 
 - **The catalog's rules**: unique ids; groups in order; prerequisites before the steps
   that need them; an explanation, licence and a note on every command; terms exactly on
@@ -41,6 +41,42 @@ exactly how much of it has been proven, so here it is without rounding up. Statu
   command, redraws progress lines, stops at a failure and logs it.
 - **The shell session**: output, exit codes, strict mode, Stop, helper staging, and that
   its private folder is removed.
+
+## What 0.5.0 was tested on (2026-12-30)
+
+0.5.0 changes which steps are offered and how the window shows them. The steps it did not touch
+were not run again; their record is in the sections below.
+
+**A Rocky Linux 10.3 container with systemd, as an ordinary account, against the real Phosphor
+repository:**
+
+| What | Result |
+|---|---|
+| The Phosphor repository step | passed; key checked, list fetched |
+| Reading the repository's list | The first version asked dnf, which wanted the key accepted again for the account and gave no list. Rewritten to read dnf's own copy; correct after that |
+| Every app the repository listed that day (20: Doctor, Rewind, Doc-Docs, Read, Scan, Notes, Date, Calculator, Files, Terminal, Local AI, Watch, Convert, Film, Photo, Mic, React, Network, Host, Lin2Win), in one run | all installed; each step's own check passes; `petra-setup verify` finds all of them in place |
+| Phosphor Disk | signed that day but not yet on the repository's public site: shown as not available yet and skipped with the reason, as it should be. **Its install was not tested** |
+| Drivers, Share, Burn | shown as not available yet; cannot be ticked or run |
+| An old step name on the command line (`vlc`, `drive-tools`) | replaced by the Phosphor app, with a line saying so |
+| The exported script of every starting point | parses (`bash -n`), and shellcheck finds nothing |
+
+**The RPM**: built on a clean Rocky Linux 10, held to the Phosphor store's standards with
+nothing to fix, and installed as an upgrade over the published 0.4.1 (`rpm -V` clean, the
+window's code loads).
+
+**The window**, on Ubuntu without a desktop (Qt's offscreen mode), in demo mode: every page
+looked at as a picture; ticks shared between an app's card and its lines on other pages;
+search; no page wider than the window. These are also automated tests.
+
+**Not tested for 0.5.0:**
+- Whether the installed apps start. Only that they install was checked; each app has its own
+  testing record.
+- The window in a real GNOME session, with a mouse.
+- Phosphor Disk's install, and anything about Drivers, Share and Burn, which are not released.
+- The NVIDIA ELRepo step with EPEL added: the requirement is in place and tested as a rule,
+  the install was not run on a card.
+- An upgrade from 0.4.1 on a computer that used VLC or GNOME Disks steps: by design nothing is
+  removed, and the old entries in the finished-steps record are ignored.
 
 ## 2. What 0.4.0 was tested on (2026-12-22 and 23)
 

@@ -28,7 +28,6 @@ pins the list, so it never changes by accident.
 | **Video decoding on Intel** | patents |
 | **Every common audio and video format** | patents |
 | **Play DVDs you own** | patents, and DVD copy-protection law |
-| **VLC media player** (with its freeworld plugins) | patents |
 | **RAR archives, every version** | non-free |
 | AppImage support | opted in: the Claude app's helper and AppImages generally |
 | **Claude** (desktop app) | non-free |

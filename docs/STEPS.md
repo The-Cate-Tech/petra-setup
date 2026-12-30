@@ -2,15 +2,19 @@
 
 This file is generated: `petra-setup docs > docs/STEPS.md`. Edit the step modules in `petra_setup/steps/`, not this file.
 
-Phosphor Petra Installer 0.4.1. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
+Phosphor Petra Installer 0.5.0. Steps run in the order shown. A step marked **non-free** fetches software that is not free software; one marked **patents** is free software implementing formats patented in some countries. Both ask you to accept terms first, and together they make up the Add-ons edition (with what those steps need). A step marked **ERASES DATA** or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and is never ticked for you, saved in a profile or part of a preset.
 
-Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with Petra Setup in `petra_setup/helpers/NAME`; read it there.
+Commands that say `"$PETRA_HELPERS"/NAME` run a script shipped with this program in `petra_setup/helpers/NAME`; read it there.
+
+A Phosphor app is listed once, under Phosphor suite, and offered again on the page of every group it belongs with. An app marked **not released yet** is offered by the program only once the Phosphor repository lists it.
 
 Every step is written for Rocky Linux 10 and RHEL 10 with GNOME, and nothing else.
 
 ## Start here
 
 A name, updates, and room for kernels.
+
+From the Phosphor suite, offered on this page too: Phosphor Doctor, Phosphor Rewind.
 
 ### Name this computer
 
@@ -77,11 +81,13 @@ What this changes for later:
 
 Every repository beyond Rocky's own. Each is optional and says what it brings.
 
+From the Phosphor suite, offered on this page too: The Phosphor repository.
+
 ### EPEL and CRB
 
 `epel` · EPEL and CRB packages are free software, each under its own licence · in Add-ons
 
-EPEL (Extra Packages for Enterprise Linux) is maintained by volunteers and carries thousands of packages Rocky and RHEL leave out: GNOME Tweaks, tray icons, 7-Zip, VLC, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own repository of build dependencies, which many EPEL packages need.
+EPEL (Extra Packages for Enterprise Linux) is maintained by volunteers and carries thousands of packages Rocky and RHEL leave out: GNOME Tweaks, tray icons, 7-Zip, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own repository of build dependencies, which many EPEL packages need.
 
 ```bash
 # The plugin that provides `dnf config-manager`.
@@ -369,36 +375,9 @@ sudo rm -f /snap
 
 ## Storage
 
-See, mount, format and combine drives. The system drive is never offered for erasing.
+See, mount, format and combine drives. The system drive is never offered for erasing. Drive health and cleanup are Phosphor Disk's.
 
-### See your drives clearly
-
-`drive-tools` · GPL-2.0-or-later (GNOME Disks, smartmontools)
-
-GNOME Files never shows device names, and a storage pool can make a disk seem to vanish. Disks shows each drive, its partitions and where they are mounted; `drives` prints the same map in a terminal, with serial numbers; smartctl reads a drive's own health report.
-
-```bash
-# Install GNOME Disks and the drive-health tools.
-sudo dnf install -y gnome-disk-utility smartmontools
-# Add the `drives` command to your shell. Open a new terminal to use it.
-grep -qs 'alias drives=' ~/.bashrc || printf '%s\n' "alias drives='lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS'" >> ~/.bashrc
-```
-
-Counts as done when this succeeds:
-
-```bash
-rpm -q gnome-disk-utility smartmontools >/dev/null 2>&1 && grep -qs 'alias drives=' ~/.bashrc
-```
-
-- Disks can format and delete. Before anything destructive, identify the drive by model and serial number, never by its sdX letter.
-- `sudo smartctl -H /dev/sdX` says whether a drive thinks it is failing.
-
-To undo:
-
-```bash
-sudo dnf remove gnome-disk-utility smartmontools
-sed -i '/alias drives=/d' ~/.bashrc
-```
+From the Phosphor suite, offered on this page too: Phosphor Disk, Phosphor Files, Phosphor Burn, Phosphor Lin2Win.
 
 ### Mount a drive that has files on it
 
@@ -618,9 +597,11 @@ What this changes for later:
 
 - After the live-USB half, /home is smaller for good. Keep the copy on the other drive until you have restarted and checked your files.
 
-## Restore points
+## Undo and restore
 
-A daily copy of the system on another drive, to go back to if something breaks.
+Two different nets. Phosphor Rewind undoes one update and backs up your files. Restore points bring back a whole system that no longer starts.
+
+From the Phosphor suite, offered on this page too: Phosphor Rewind.
 
 ### Restore points
 
@@ -687,6 +668,8 @@ sudo /usr/local/sbin/petra-restore-point create 'Taken by hand'
 ## Graphics
 
 Drivers for NVIDIA, compute on AMD, and hardware video decoding.
+
+From the Phosphor suite, offered on this page too: Phosphor Drivers.
 
 ### What drivers need to build
 
@@ -792,7 +775,7 @@ Terms: <https://www.nvidia.com/en-us/drivers/nvidia-license/>
 
 Cannot be installed alongside: NVIDIA driver.
 
-Needs first: ELRepo.
+Needs first: EPEL and CRB, ELRepo.
 
 ```bash
 # Install ELRepo's signed open kernel modules and NVIDIA's libraries. ELRepo's package
@@ -952,7 +935,9 @@ sudo dnf remove rocm-hip rocminfo rocm-smi
 
 ## Codecs and media
 
-Play every common format, DVDs you own, and VLC.
+Play every common format and DVDs you own, with Phosphor's player and editors.
+
+From the Phosphor suite, offered on this page too: Phosphor Watch, Phosphor Convert, Phosphor Film, Phosphor Photo, Phosphor Mic, Phosphor React, Phosphor Burn.
 
 ### Every common audio and video format
 
@@ -1013,8 +998,8 @@ Counts as done when this succeeds:
 rpm -q libdvdcss >/dev/null 2>&1
 ```
 
-- In the United States, the DMCA's anti-circumvention rule may make using libdvdcss unlawful even for a disc you own. It is your decision; Petra Setup does not make it for you.
-- VLC plays DVDs once this is in place.
+- In the United States, the DMCA's anti-circumvention rule may make using libdvdcss unlawful even for a disc you own. It is your decision; this program does not make it for you.
+- It is a library: a player that plays DVDs uses it once it is in place.
 
 To undo:
 
@@ -1022,36 +1007,11 @@ To undo:
 sudo dnf remove libdvdcss
 ```
 
-### VLC media player
-
-`vlc` · GPL-2.0-or-later and LGPL-2.1-or-later; plugins patent-encumbered · **patents** · in Add-ons
-
-VLC from EPEL plays the free formats; the 'freeworld' plugins from RPM Fusion add the patented ones. Both come from dnf and update with the system.
-
-Terms: <https://rpmfusion.org/FAQ#Free_repository>
-
-Needs first: EPEL and CRB, RPM Fusion free.
-
-```bash
-# Install VLC and its freeworld plugins.
-sudo dnf install -y vlc vlc-plugins-freeworld
-```
-
-Counts as done when this succeeds:
-
-```bash
-rpm -q vlc vlc-plugins-freeworld >/dev/null 2>&1
-```
-
-To undo:
-
-```bash
-sudo dnf remove vlc vlc-plugins-freeworld
-```
-
 ## Desktop comfort
 
 Tray icons, window buttons, archives and AppImages.
+
+From the Phosphor suite, offered on this page too: Phosphor Notes, Phosphor Date, Phosphor Calculator, Phosphor Files, Phosphor Terminal.
 
 ### Tray icons
 
@@ -1270,7 +1230,9 @@ gsettings reset org.gnome.settings-daemon.plugins.power power-button-action
 
 ## Apps
 
-Proton, Claude and Flatseal, each from its publisher.
+Documents, PDFs, notes and local AI from the Phosphor suite; Proton, Claude and Flatseal, each from its publisher.
+
+From the Phosphor suite, offered on this page too: Phosphor Doc-Docs, Phosphor Read, Phosphor Scan, Phosphor Notes, Phosphor Date, Phosphor Calculator, Phosphor Local AI.
 
 ### Flatseal
 
@@ -1493,13 +1455,15 @@ fi
 
 ## Phosphor suite
 
-Cate-Tech's own apps, from one signed repository that GNOME Software shows.
+Every Phosphor app in one place, from one signed repository that GNOME Software shows. Each is also on the page it belongs with.
 
 ### The Phosphor repository
 
 `phosphor-repo` · GPL-3.0-or-later
 
 One signed repository holds every Phosphor app. With it, searching for 'phosphor' in GNOME Software shows them all, and they update with the system.
+
+Also offered under: Software sources.
 
 ```bash
 # The repository's release package: the key inside it must be the one recorded here, and
@@ -1544,11 +1508,131 @@ sudo dnf remove phosphor-repo
 The apps stay; they stop updating.
 ```
 
+### Phosphor Doctor
+
+`phosphor-doctor` · GPL-3.0-or-later
+
+When something stops working, Doctor looks, says what it found in plain words, and shows the fix before anything runs. You decide whether it does.
+
+Also offered under: Start here.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-doctor
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-doctor >/dev/null 2>&1
+```
+
+- It looks at more than this program's 'Check everything', which only re-checks the steps finished here.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-doctor
+```
+
+### Phosphor Rewind
+
+`phosphor-rewind` · GPL-3.0-or-later
+
+A list of every update with a way back from each, a copy of the system's settings from before and after every update, and encrypted backups of your own files to another drive or a NAS, with a monthly test that they can be restored.
+
+Also offered under: Undo and restore, Start here.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-rewind
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-rewind >/dev/null 2>&1
+```
+
+- It does not bring back a system that no longer starts. Restore points, on this page, do that. The two work side by side.
+- Accounts and passwords are never put back by an undo.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-rewind
+```
+
+### Phosphor Disk
+
+`phosphor-disk` · GPL-3.0-or-later
+
+It reads each drive's own health report and says what it means, draws a map of what fills a drive, and helps you clean up safely.
+
+Also offered under: Storage.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-disk
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-disk >/dev/null 2>&1
+```
+
+- It takes the place of GNOME Disks and the `drives` command that earlier versions offered here. Formatting and mounting are on this program's Storage page.
+- It is new (0.1) and has not been tried with many drives.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-disk
+```
+
+### Phosphor Drivers
+
+`phosphor-drivers` · GPL-3.0-or-later · **not released yet**
+
+It lists the parts of this computer, says which ones work and which are missing a driver, and guides the NVIDIA setup, Secure Boot included, with a safe way back to a working screen.
+
+Also offered under: Graphics.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-drivers
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-drivers >/dev/null 2>&1
+```
+
+- Until it is released, the NVIDIA steps on the Graphics page do that job.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-drivers
+```
+
 ### Phosphor Doc-Docs
 
 `phosphor-doc-doc` · GPL-3.0-or-later, with LibreOffice's engine (MPL-2.0)
 
 Letters, resumes, screenplays and Word files, in a program that works offline and has no account. LibreOffice's own engine works inside it, so files from other people open as they should.
+
+Also offered under: Apps.
 
 Needs first: The Phosphor repository.
 
@@ -1571,11 +1655,150 @@ To undo:
 sudo dnf remove phosphor-doc-doc
 ```
 
+### Phosphor Read
+
+`phosphor-read` · GPL-3.0-or-later
+
+A PDF from a doctor, a bank or a school usually has to be filled in and signed. Read does that on this computer, with no account.
+
+Also offered under: Apps.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-read
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-read >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-read
+```
+
+### Phosphor Scan
+
+`phosphor-scan` · GPL-3.0-or-later
+
+It scans to a PDF whose text can be searched and copied, and sets up printers that need no driver, which most recent ones are.
+
+Also offered under: Apps.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-scan
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-scan >/dev/null 2>&1
+```
+
+- It is new (0.1) and has not been tried with many scanners or printers.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-scan
+```
+
+### Phosphor Notes
+
+`phosphor-notes` · GPL-3.0-or-later
+
+Each note is an ordinary text file in a folder of yours, so nothing is trapped in the app. A note can have a PIN.
+
+Also offered under: Apps, Desktop comfort.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-notes
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-notes >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-notes
+```
+
+### Phosphor Date
+
+`phosphor-date` · GPL-3.0-or-later
+
+No account and no server. Type a date and the results narrow with every digit.
+
+Also offered under: Apps, Desktop comfort.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-date
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-date >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-date
+```
+
+### Phosphor Calculator
+
+`phosphor-calculator` · GPL-3.0-or-later
+
+0.1 + 0.2 is 0.3, every sum goes on a tape, and 'Solve with steps' writes out how it got there, checking every line.
+
+Also offered under: Apps, Desktop comfort.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-calculator
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-calculator >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-calculator
+```
+
 ### Phosphor Files
 
 `phosphor-fi` · GPL-3.0-or-later
 
 GNOME Files hides internal drives mounted under /mnt. Phosphor Files lists every drive the moment it is mounted, marks the one you start from, and finds 'Photos' when you type 'fotos'.
+
+Also offered under: Desktop comfort, Storage.
 
 Needs first: The Phosphor repository.
 
@@ -1604,6 +1827,8 @@ sudo dnf remove phosphor-fi
 
 A fork of Ptyxis, the terminal Enterprise Linux 10 ships, kept as a short list of changes: it can ask before pasting something with several lines, hide passwords and keys on screen, and show what the graphics card is doing.
 
+Also offered under: Desktop comfort, Developer tools.
+
 Needs first: The Phosphor repository.
 
 ```bash
@@ -1625,11 +1850,72 @@ To undo:
 sudo dnf remove phosphor-terminal
 ```
 
+### Phosphor Local AI
+
+`phosphor-local-ai` · GPL-3.0-or-later
+
+It runs language models on your own hardware, with a voice if you want one. Nothing you type or say is sent anywhere.
+
+Also offered under: Apps, Developer tools.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-local-ai
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-local-ai >/dev/null 2>&1
+```
+
+- A graphics card with plenty of memory makes it far faster.
+- It is about 200 MB, and the models you pick are several GB each.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-local-ai
+```
+
+### Phosphor Watch
+
+`phosphor-watch` · GPL-3.0-or-later
+
+A simple player for the video and music files you have. It takes VLC's place in this list.
+
+Also offered under: Codecs and media.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-watch
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-watch >/dev/null 2>&1
+```
+
+- H.264, HEVC and AAC files also need 'Every common audio and video format', on the Codecs and media page.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-watch
+```
+
 ### Phosphor Convert
 
 `phosphor-convert` · GPL-3.0-or-later
 
 It asks what you are trying to do (smaller for email, plays on any phone, make it a PDF) rather than which format you need, and does it on this computer.
+
+Also offered under: Codecs and media.
 
 Needs first: The Phosphor repository.
 
@@ -1644,7 +1930,7 @@ Counts as done when this succeeds:
 rpm -q phosphor-convert >/dev/null 2>&1
 ```
 
-- MP4 needs the full FFmpeg: run 'Play every common format' too.
+- MP4 needs the full FFmpeg: run 'Every common audio and video format' too.
 
 To undo:
 
@@ -1652,61 +1938,72 @@ To undo:
 sudo dnf remove phosphor-convert
 ```
 
-### Phosphor Date
+### Phosphor Film
 
-`phosphor-date` · GPL-3.0-or-later
+`phosphor-film` · GPL-3.0-or-later
 
-No account and no server. Type a date and the results narrow with every digit.
+A video editor for people starting out: cut, arrange and export what a camera or a phone recorded, using the graphics card where there is one.
 
-Needs first: The Phosphor repository.
-
-```bash
-# Install it from the Phosphor repository.
-sudo dnf install -y phosphor-date
-```
-
-Counts as done when this succeeds:
-
-```bash
-rpm -q phosphor-date >/dev/null 2>&1
-```
-
-To undo:
-
-```bash
-sudo dnf remove phosphor-date
-```
-
-### Phosphor Calculator
-
-`phosphor-calculator` · GPL-3.0-or-later
-
-0.1 + 0.2 is 0.3, every sum goes on a tape, and 'Solve with steps' writes out how it got there, checking every line.
+Also offered under: Codecs and media.
 
 Needs first: The Phosphor repository.
 
 ```bash
 # Install it from the Phosphor repository.
-sudo dnf install -y phosphor-calculator
+sudo dnf install -y phosphor-film
 ```
 
 Counts as done when this succeeds:
 
 ```bash
-rpm -q phosphor-calculator >/dev/null 2>&1
+rpm -q phosphor-film >/dev/null 2>&1
 ```
+
+- It is early (0.2).
+- Camera files are nearly always H.264 or HEVC: run 'Every common audio and video format' too.
 
 To undo:
 
 ```bash
-sudo dnf remove phosphor-calculator
+sudo dnf remove phosphor-film
+```
+
+### Phosphor Photo
+
+`phosphor-photo` · GPL-3.0-or-later
+
+Open a camera's RAW files or JPEGs, correct exposure and colour, and export the result.
+
+Also offered under: Codecs and media.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-photo
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-photo >/dev/null 2>&1
+```
+
+- It is early (0.2).
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-photo
 ```
 
 ### Phosphor Mic
 
 `phosphor-mic` · GPL-3.0-or-later
 
-It adds a 'Phosphor Mic' to PipeWire that any program can pick: OBS, Discord, a browser. One slider for each thing you can hear.
+It adds a 'Phosphor Mic' that any program can pick: a call in a browser, Discord, a recorder. One slider for each thing you can hear.
+
+Also offered under: Codecs and media, Gaming.
 
 Needs first: The Phosphor repository.
 
@@ -1733,6 +2030,8 @@ sudo dnf remove phosphor-mic
 
 A split-screen recorder with the setup already done: pick a camera, pick a window, press Record.
 
+Also offered under: Codecs and media, Gaming.
+
 Needs first: The Phosphor repository.
 
 ```bash
@@ -1754,11 +2053,40 @@ To undo:
 sudo dnf remove phosphor-react
 ```
 
+### Phosphor Burn
+
+`phosphor-burn` · GPL-3.0-or-later · **not released yet**
+
+For archives meant to last: a burner for Blu-ray and M-DISC with a window instead of a command line.
+
+Also offered under: Codecs and media, Storage.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-burn
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-burn >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-burn
+```
+
 ### Phosphor Network
 
 `phosphor-network` · GPL-3.0-or-later
 
 It shares a wired connection with your other devices and, if the VPN drops, cuts their internet instead of falling back to your real address.
+
+Also offered under: Network.
 
 Needs first: The Phosphor repository.
 
@@ -1781,11 +2109,70 @@ To undo:
 sudo dnf remove phosphor-network
 ```
 
+### Phosphor Share
+
+`phosphor-share` · GPL-3.0-or-later · **not released yet**
+
+It sends straight from one device to another over your home network or Tailscale, and works with LocalSend on phones.
+
+Also offered under: Network.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-share
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-share >/dev/null 2>&1
+```
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-share
+```
+
+### Phosphor Host
+
+`phosphor-host` · GPL-3.0-or-later
+
+An invite-only place for the people you choose, on a computer you own, instead of somebody else's platform.
+
+Also offered under: Media server, Network.
+
+Needs first: The Phosphor repository.
+
+```bash
+# Install it from the Phosphor repository.
+sudo dnf install -y phosphor-host
+```
+
+Counts as done when this succeeds:
+
+```bash
+rpm -q phosphor-host >/dev/null 2>&1
+```
+
+- It is a beta (0.1). Read its own notes before you invite anyone.
+- A computer that serves a site should stay on: see 'Never suspend' under Desktop comfort.
+
+To undo:
+
+```bash
+sudo dnf remove phosphor-host
+```
+
 ### Phosphor Lin2Win
 
 `phosphor-lin2win` · GPL-3.0-or-later
 
 A Windows ISO copied raw to a stick does not start a computer. Lin2Win does the manual method for you, checks every step, and reads the result back.
+
+Also offered under: Storage, Developer tools.
 
 Needs first: The Phosphor repository.
 
@@ -1806,52 +2193,6 @@ To undo:
 
 ```bash
 sudo dnf remove lin2win
-```
-
-### Phosphor
-
-`phosphor` · GPL-3.0-or-later
-
-Phosphor runs language models on this computer, with nothing sent anywhere. In the repository it is called Phosphor Local AI, and this installs it from there. As long as it is not there yet, this fetches the newest AppImage from GitHub instead, checks it against the release's published checksums, and puts it in ~/Applications.
-
-Needs first: The Phosphor repository, AppImage support.
-
-```bash
-# Install the RPM if the repository has it. If not, download the newest AppImage and its
-# checksums, and keep it only if they match.
-if [ -n "$(dnf -q --assumeno --disablerepo='*' --enablerepo=phosphor repoquery phosphor-local-ai </dev/null 2>/dev/null)" ]; then
-  sudo dnf install -y phosphor-local-ai
-else
-  mkdir -p ~/Applications && cd ~/Applications
-  curl -fL --progress-bar -o Phosphor-x86_64.AppImage.part https://github.com/The-Cate-Tech/phosphor/releases/latest/download/Phosphor-x86_64.AppImage
-  curl -fsSL -o Phosphor.SHA256SUMS https://github.com/The-Cate-Tech/phosphor/releases/latest/download/SHA256SUMS
-  want=$(awk '$2 ~ /^[*]?Phosphor-x86_64[.]AppImage$/ {print $1}' Phosphor.SHA256SUMS)
-  have=$(sha256sum Phosphor-x86_64.AppImage.part | cut -d' ' -f1)
-  rm -f Phosphor.SHA256SUMS
-  if [ -z "$want" ] || [ "$want" != "$have" ]; then
-    rm -f Phosphor-x86_64.AppImage.part
-    echo "The download does not match the release's checksum. Stopping."; exit 1
-  fi
-  chmod +x Phosphor-x86_64.AppImage.part
-  mv -f Phosphor-x86_64.AppImage.part Phosphor-x86_64.AppImage
-  echo "Checksum matches. Phosphor is in ~/Applications."
-fi
-```
-
-Counts as done when this succeeds:
-
-```bash
-test -x ~/Applications/Phosphor-x86_64.AppImage || rpm -q phosphor-local-ai >/dev/null 2>&1
-```
-
-- The AppImage offers to add itself to the app menu on its first start. Run this step again to update it, or to move to the RPM; then delete the AppImage and its menu entry, which would hide the RPM's.
-- The AppImage's checksum proves the download is the file GitHub published for the release. It is not a signature: it trusts GitHub and the Cate-Tech account.
-
-To undo:
-
-```bash
-sudo dnf remove phosphor-local-ai    # the RPM
-rm ~/Applications/Phosphor-x86_64.AppImage    # the AppImage
 ```
 
 ## Browsers
@@ -2038,6 +2379,8 @@ sudo rm /etc/yum.repos.d/google-chrome.repo
 ## Developer tools
 
 git, editors, containers and Claude Code.
+
+From the Phosphor suite, offered on this page too: Phosphor Terminal, Phosphor Local AI, Phosphor Lin2Win.
 
 ### Set your git name and address
 
@@ -2328,6 +2671,8 @@ sudo rm /etc/yum.repos.d/claude-code.repo
 
 Tailscale, and a fixed address on your home network.
 
+From the Phosphor suite, offered on this page too: Phosphor Network, Phosphor Share, Phosphor Host.
+
 ### Tailscale
 
 `tailscale` · BSD-3-Clause (the client). Tailscale's coordination service is hosted and not open source
@@ -2443,6 +2788,8 @@ sudo nmcli connection up "<connection>"
 ## Gaming
 
 Steam as a Flatpak, controllers, Proton builds, overlays.
+
+From the Phosphor suite, offered on this page too: Phosphor Mic, Phosphor React.
 
 ### Steam
 
@@ -2803,6 +3150,8 @@ flatpak uninstall --user com.heroicgameslauncher.hgl
 ## Media server
 
 Jellyfin serving one folder to your home network.
+
+From the Phosphor suite, offered on this page too: Phosphor Host.
 
 ### Jellyfin server
 

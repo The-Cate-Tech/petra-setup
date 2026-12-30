@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.5.0 — 2026-12-30
+
+The whole Phosphor suite, where you would look for it.
+
+**New**
+- **Every Phosphor app.** Doctor, Rewind, Disk, Read, Scan, Notes, Watch, Film, Photo, Host and
+  Local AI join the ones already here. Drivers, Share and Burn are listed as not released yet
+  and become available by themselves once the repository has them.
+- **Each app is offered on the page it belongs with**, with the same tick as on the Phosphor
+  suite page: the player and editors under Codecs and media, Disk and Files under Storage,
+  Rewind under Undo and restore, and so on.
+- **Search.** Type what you are after (video, backup, PDF) and tick it from the results.
+- **New to Linux**, a starting point with the apps that explain a problem, undo an update and
+  watch your drives. The starting points now come first on the opening page.
+- An app the repository does not list says so and cannot be ticked, instead of failing halfway
+  through a run.
+
+**Changed**
+- **Where the suite has an app for a job, that app is the one offered.** VLC makes way for
+  Phosphor Watch, and GNOME Disks and the `drives` command for Phosphor Disk. Phosphor Local AI
+  comes from the repository; the AppImage download is gone. Nothing you have installed is
+  removed. A saved profile that names one of the old steps gets the app instead.
+- Restore points stay: Phosphor Rewind undoes updates and backs up files, and restore points
+  bring back a system that no longer starts. The page is now called Undo and restore and says
+  which is which.
+- The NVIDIA steps stay until Phosphor Drivers is released.
+
+**Fixed**
+- The Secure Boot-ready NVIDIA driver (ELRepo) could fail to install: it needs EPEL as well,
+  and the step did not ask for it.
+- Several places in the program and its documents still said "Petra Setup".
+
+
 ## 0.4.1 — 2026-12-24
 
 - **A new icon** in the Phosphor suite's style: a black cog with PETRA across it in green.

@@ -41,7 +41,7 @@ STEPS = (
         summary="The community's extra packages for Enterprise Linux, and the build repository.",
         why="EPEL (Extra Packages for Enterprise Linux) is maintained by volunteers "
             "and carries thousands of packages Rocky and RHEL leave out: GNOME Tweaks, tray icons, "
-            "7-Zip, VLC, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own "
+            "7-Zip, DKMS, Snap and more. CRB (CodeReady Builder) is the system's own "
             "repository of build dependencies, which many EPEL packages need.",
         license="EPEL and CRB packages are free software, each under its own licence",
         check="rpm -q epel-release >/dev/null 2>&1 && "
@@ -64,8 +64,7 @@ STEPS = (
     ),
     Step(
         id="rpmfusion-free", group="sources", title="RPM Fusion free",
-        summary="Free software that Rocky and EPEL cannot ship: full FFmpeg, codecs, VLC "
-                "plugins.",
+        summary="Free software that Rocky and EPEL cannot ship: full FFmpeg and codecs.",
         why="Some free software implements formats covered by patents in some countries "
             "(H.264, HEVC, AAC and more), so Red Hat and Rocky leave it out. RPM "
             "Fusion carries it. Enabling the repository installs nothing by itself: the "

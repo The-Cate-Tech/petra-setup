@@ -762,6 +762,40 @@ pixels and below the word drops out and the hub glows. One script draws every si
 (`packaging/icons/make_icons.py`). The letters are Inter's shapes (OFL-1.1), as paths. It replaces
 the floppy disk of 0.3.1.
 
+## Version 0.5
+
+**D-100. Where the suite has an app for a job, that app is the one offered.** Dennis, 2026-12-30.
+VLC makes way for Phosphor Watch, GNOME Disks and the `drives` command for Phosphor Disk, and
+the AppImage of Phosphor for the Phosphor Local AI RPM, as LibreOffice did for Doc-Docs (D-59).
+Two programs for one job is a question a newcomer cannot answer. Nothing installed is removed:
+the step leaves the list, the program stays on the computer. A saved profile or a command line
+that names a step that left gets the app instead and is told (`catalog.RETIRED`).
+
+**D-101. An app is offered only where dnf could install it.** The program reads the copy of the
+Phosphor repository's list that dnf keeps under /var/cache/dnf, which any account may read. It
+does not ask dnf: as an ordinary account dnf would want the repository's key accepted a second
+time, and this program answers no key prompt for anyone. It does not fetch the list itself
+either: looking at the computer stays local. The cost is that the copy can be hours old, so the
+step says to run 'Update everything'. Apps written but not published are in the catalogue as
+`released=False`; they turn available the day the list has them, with no new version here.
+
+**D-102. A Phosphor app is listed once and shown where it belongs.** Its card is under Phosphor
+suite; every page it belongs with shows a line for it with the same tick (`Step.shown_in`).
+Search results are the same lines. One step, one tick, one place in the run order: a second
+card would have been a second step.
+
+**D-103. Not replaced: restore points, and for now the NVIDIA steps.** Dennis asked for
+everything the suite does, or will do, to leave the list. Two things stayed, and why:
+restore points copy the whole system to another drive and bring it back from a live USB;
+Phosphor Rewind undoes an update, puts a settings file back and backs up personal files, and
+says itself that it does not bring back a system that no longer starts. They are two nets, and
+the page says which is which. Phosphor Drivers is written and not released; taking the NVIDIA
+steps out before it is would leave an NVIDIA owner with nothing. They go when it is released
+and proven on real cards.
+
+**D-104. The ELRepo driver needs EPEL.** Its packages depend on EPEL's EGL libraries; the step
+asked for ELRepo alone and could fail. Found while building Phosphor Drivers.
+
 ## Open questions
 
 Things decided "not yet", each waiting on a choice or on testing this program could not

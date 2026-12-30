@@ -4,7 +4,6 @@ Seven steps under **Storage**, from harmless to serious:
 
 | Step | What it does | Can it lose data? |
 |---|---|---|
-| See your drives clearly | GNOME Disks, drive-health tools, a `drives` command | No |
 | Mount a drive that has files on it | Mounts an existing filesystem at every boot | No |
 | Stop mounting a drive | Unmounts it and removes its `/etc/fstab` line | No: the drive's files stay |
 | Format a drive | Erases a drive, makes one filesystem, mounts it | **Yes: erases the drive** |

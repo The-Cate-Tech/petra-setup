@@ -67,7 +67,6 @@ project's own page is the authority, and each step links to it.
 |---|---|---|---|
 | Every common audio and video format | FFmpeg (full), GStreamer bad-freeworld, ugly and libav plugins, LAME | GPL-2.0-or-later, LGPL-2.1-or-later | H.264, HEVC, AAC and other patented formats |
 | Play DVDs you own | libdvdcss, libdvdread, libdvdnav | GPL-2.0-or-later | circumvents CSS; the DMCA and similar laws |
-| VLC media player | VLC (EPEL), vlc-plugins-freeworld (RPM Fusion) | GPL-2.0-or-later, LGPL-2.1-or-later | patented formats |
 | Video decoding on Intel | Intel media driver | MIT, BSD-3-Clause | patented formats |
 | Jellyfin server | Jellyfin (GPL-2.0-only), with the full FFmpeg | GPL-2.0-only, GPL-2.0-or-later | its FFmpeg decodes patented formats |
 
@@ -103,7 +102,6 @@ accepts for you, and a saved profile never records acceptance.
 | ProtonPlus | ProtonPlus | GPL-3.0 |
 | MangoHud and gamescope | MangoHud (MIT), gamescope (BSD-2-Clause) | as shown |
 | Heroic Games Launcher | Heroic | GPL-3.0 |
-| See your drives clearly | GNOME Disks, smartmontools | GPL-2.0-or-later |
 | Mount a drive (NTFS) | ntfs-3g | GPL-2.0-or-later |
 | Format a drive (exFAT) | exfatprogs | GPL-2.0-or-later |
 

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__, edition
-from .catalog import BY_ID, GROUPS, PRESET_BY_KEY, Cmd, Param, Step, for_edition
+from .catalog import BY_ID, GROUPS, PRESET_BY_KEY, RETIRED, Cmd, Param, Step, for_edition
 from .stepkit import alternatives
 from .system import SysInfo
 
@@ -35,6 +35,14 @@ STATE_WORDS = {
     DONE: "done", RESTART: "restart needed", READY: "ready", INPUT: "needs a value",
     BLOCKED: "not yet", NA: "not for this computer",
 }
+
+
+def state_words(step: Step, state: "State") -> str:
+    """The word shown for a step's state. A Phosphor app that cannot be installed yet is
+    not "not for this computer": it is not out yet."""
+    if state.code == NA and step.group == "phosphor":
+        return "not available yet"
+    return STATE_WORDS[state.code]
 
 
 class ParamError(ValueError):
@@ -533,6 +541,12 @@ def save_profile(path: str, selected: list[str], values: dict[str, str]) -> None
     Path(path).write_text("\n".join(lines) + "\n")
 
 
+def current(ids: list[str]) -> list[str]:
+    """Step names as they are today: one that left the catalogue becomes the Phosphor app
+    that does its job now (catalog.RETIRED)."""
+    return list(dict.fromkeys(RETIRED.get(i, i) for i in ids))
+
+
 def load_profile(path: str) -> tuple[list[str], dict[str, str]]:
     import tomllib
     try:
@@ -546,7 +560,7 @@ def load_profile(path: str) -> tuple[list[str], dict[str, str]]:
     if risky:
         raise ParamError(f"{path} lists {', '.join(risky)}, which erase data or cannot be "
                          "undone. Profiles may not hold those steps; pick them by hand.")
-    return [str(s) for s in steps], {str(k): str(v) for k, v in values.items()}
+    return current([str(s) for s in steps]), {str(k): str(v) for k, v in values.items()}
 
 
 # ------------------------------------------------------------------------------- log

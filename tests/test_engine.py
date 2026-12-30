@@ -112,7 +112,7 @@ def test_addons_planner_cannot_reach_free_steps(info):
     with pytest.raises(ParamError):
         p.plan(["tailscale"])
     assert {s.id for s in p.needs_terms(p.steps)} == {
-        "nvidia-driver", "intel-video", "codecs", "dvd", "vlc", "unrar", "claude-desktop",
+        "nvidia-driver", "intel-video", "codecs", "dvd", "unrar", "claude-desktop",
         "chrome", "vscode", "claude-code", "steam", "nvidia-flatpak", "nvidia-elrepo",
         "android-tools", "jellyfin"}
 
@@ -367,12 +367,12 @@ def test_recommended_never_includes_danger(planner):
 
 def test_a_restore_point_comes_first_when_set_up(info):
     p = Planner(info, "full")
-    steps = p.plan(["vlc"])
+    steps = p.plan(["archives"])
     assert p.safety_first(steps) == steps                            # demo: never
     info.demo, info.restore_points = False, True
     p = Planner(info, "full", checker=lambda _t: False)
-    first = p.safety_first(p.plan(["vlc"]))
-    assert first[0].id == "restore-point-now" and first[1:] == p.plan(["vlc"])
+    first = p.safety_first(p.plan(["archives"]))
+    assert first[0].id == "restore-point-now" and first[1:] == p.plan(["archives"])
     only_user = p.plan(["no-suspend"])                               # no sudo in it
     assert p.safety_first(only_user) == only_user
 
@@ -640,3 +640,18 @@ def test_an_old_ten_second_drive_wait_is_pointed_out(monkeypatch):
         titles = [f.title for f in v._boot(SimpleNamespace(info=info))]
         assert "/mnt/nope is not mounted" in titles
         assert any("10 seconds" in x for x in titles) == found
+
+
+def test_a_step_that_left_becomes_the_app_that_does_its_job(tmp_path):
+    from petra_setup.engine import current, load_profile
+    assert current(["vlc", "epel", "phosphor-watch", "drive-tools", "phosphor"]) == [
+        "phosphor-watch", "epel", "phosphor-disk", "phosphor-local-ai"]
+    f = tmp_path / "old.toml"
+    f.write_text('steps = ["epel", "vlc", "drive-tools"]\n')
+    assert load_profile(str(f))[0] == ["epel", "phosphor-watch", "phosphor-disk"]
+
+
+def test_the_elrepo_driver_asks_for_epel_too():
+    """Its packages need EPEL's egl libraries; with only ELRepo the install could fail."""
+    from petra_setup.catalog import BY_ID
+    assert "epel" in BY_ID["nvidia-elrepo"].requires

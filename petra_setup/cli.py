@@ -15,9 +15,10 @@ import tempfile
 from pathlib import Path
 
 from . import CREDIT, __version__, edition, system, verify
-from .catalog import BY_ID, GROUPS, PRESETS, Step
+from .catalog import BY_ID, GROUPS, PRESETS, RETIRED, Step
 from .engine import (BLOCKED, DONE, INPUT, NA, READY, RESTART, SHELL, STATE_WORDS, Log,
-                     ParamError, Planner, _wrap, choices, load_profile, stage_helpers,
+                     ParamError, Planner, _wrap, choices, current, load_profile, stage_helpers,
+                     state_words,
                      validate)
 
 _TTY = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
@@ -89,8 +90,11 @@ def cmd_list(planner: Planner) -> int:
         print("\n" + c(title, "bold") + c("  " + about, "dim"))
         for s in steps:
             st = planner.state(s)
-            mark = c(STATE_WORDS[st.code].ljust(22), _STATE_COLOR[st.code])
-            print(f"  {s.id.ljust(18)} {mark} {s.title}{tags(s)}")
+            mark = c(state_words(s, st).ljust(22), _STATE_COLOR[st.code])
+            print(f"  {s.id.ljust(20)} {mark} {s.title}{tags(s)}")
+        shown = [s.id for s in planner.steps if key in s.shown_in]
+        if shown:
+            say("From the Phosphor suite: " + ", ".join(shown), 2, "dim")
     print()
     say("petra-setup show STEP explains one. petra-setup run STEP... runs them.", color="dim")
     return 0
@@ -99,7 +103,7 @@ def cmd_list(planner: Planner) -> int:
 def show_step(planner: Planner, step: Step, brief: bool = False) -> None:
     st = planner.state(step)
     print("\n" + c(step.title, "bold") + "  "
-          + c(STATE_WORDS[st.code], _STATE_COLOR[st.code]))
+          + c(state_words(step, st), _STATE_COLOR[st.code]))
     if st.reason:
         say(st.reason, 2, _STATE_COLOR[st.code])
     if step.destructive:
@@ -203,20 +207,33 @@ def cmd_docs(planner: Planner) -> int:
            "Add-ons edition (with what those steps need). A step marked **ERASES DATA** "
            "or **CANNOT BE UNDONE** asks you to type a word to confirm, every time, and "
            "is never ticked for you, saved in a profile or part of a preset.", "",
-           "Commands that say `\"$PETRA_HELPERS\"/NAME` run a script shipped with Petra "
-           "Setup in `petra_setup/helpers/NAME`; read it there.", "",
+           "Commands that say `\"$PETRA_HELPERS\"/NAME` run a script shipped with this "
+           "program in `petra_setup/helpers/NAME`; read it there.", "",
+           "A Phosphor app is listed once, under Phosphor suite, and offered again on the "
+           "page of every group it belongs with. An app marked **not released yet** is "
+           "offered by the program only once the Phosphor repository lists it.", "",
            "Every step is written for Rocky Linux 10 and RHEL 10 with GNOME, and nothing "
            "else.", ""]
+    titles = {k: t for k, t, _ in GROUPS}
     full = Planner(planner.info, "full", checker=lambda _t: False)
     prop = {s.id for s in Planner(planner.info, "addons", checker=lambda _t: False).steps}
     for key, title, about in GROUPS:
         out += [f"## {title}", "", about, ""]
+        shown = [x.title for x in full.steps if key in x.shown_in]
+        if shown:
+            out += ["From the Phosphor suite, offered on this page too: " + ", ".join(shown)
+                    + ".", ""]
         for s in (x for x in full.steps if x.group == key):
             out += [f"### {s.title}", "", f"`{s.id}` · {s.license}"
                     + (" · **non-free**" if s.nonfree else "")
                     + (" · **patents**" if s.encumbered else "")
                     + (f" · **{s.danger_words}**" if s.destructive else "")
-                    + (" · in Add-ons" if s.id in prop else ""), "", s.why, ""]
+                    + (" · in Add-ons" if s.id in prop else "")
+                    + (" · **not released yet**" if full.state(s).code == NA
+                       and s.group == "phosphor" else ""), "", s.why, ""]
+            if s.shown_in:
+                out += ["Also offered under: " + ", ".join(titles[g] for g in s.shown_in)
+                        + ".", ""]
             if s.unsupported:
                 out += [f"> **Not supported by its publisher.** {s.unsupported}", ""]
             if s.untested:
@@ -518,7 +535,7 @@ def cmd_guide(planner: Planner, runner: Runner) -> int:
                 print(f"  {len(open_steps):>2}.{star} {s.title}{tags(s)}"
                       + c(f"  {s.summary}", "dim"))
             else:
-                print(c(f"      {s.title}: {STATE_WORDS[st.code]}", _STATE_COLOR[st.code]))
+                print(c(f"      {s.title}: {state_words(s, st)}", _STATE_COLOR[st.code]))
         if not open_steps:
             continue
         answer = ask(c("  Which? numbers, 'a' for all, '*' for the starred, "
@@ -612,6 +629,11 @@ def main(args) -> int:
     if args.command == "app-menu":
         return cmd_app_menu(args.steps)
     planner = Planner(system.detect())
+    for old in [s for s in args.steps or [] if s in RETIRED]:
+        new = BY_ID[RETIRED[old]]
+        say(f"'{old}' is no longer offered: {new.title} does that job now. Using "
+            f"'{new.id}' instead.", color="amber")
+    args.steps = current(list(args.steps or []))
     try:
         if args.profile:
             steps, values = load_profile(args.profile)

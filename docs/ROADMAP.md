@@ -23,9 +23,13 @@ These are built and tested in containers or CI. Each moves to "tested" in
 
 ## Suite apps
 
-An app joins the "Phosphor suite" group when it is in the Phosphor repository (D-90). Waiting
-for that: Phosphor itself, Film, Photo, Read, Burn, Notes. Then the "newcomer" starting point:
-Doctor, Drivers, Rewind, Shield and Migrate, which are planned and not written yet.
+An app joins the list when it is in the Phosphor repository (D-90, D-101). Written and waiting
+for that: Drivers, Share and Burn, which the program already knows and shows as not released.
+Planned and not written: Shield, Migrate, Vault, Help, Shot and Show. Each gets a line in
+`petra_setup/steps/phosphor.py` when it is written.
+
+When Phosphor Drivers is released and proven on real cards, the NVIDIA steps here make way for
+it (D-103).
 
 Phosphor Read becomes the default PDF viewer here only after it has been
 tested, proven and published (Read's D-18, Dennis, 2026-12-19).
