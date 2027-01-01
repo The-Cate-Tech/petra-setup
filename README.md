@@ -193,3 +193,7 @@ Rocky Linux is a trademark of the Rocky Enterprise Software Foundation. Phosphor
 not made, endorsed or supported by it, or by Red Hat, Fedora, RPM Fusion, ELRepo,
 Anthropic, Google, Microsoft, Docker, Brave, NVIDIA, Valve, Proton, Tailscale, The
 Document Foundation or any other project named here. See [TRADEMARKS.md](TRADEMARKS.md).
+
+## AI assistance
+
+Written with AI assistance (Claude, by Anthropic). Dennis Godowsky decides what it does and answers for it. Details: [AI-POLICY.md](AI-POLICY.md).

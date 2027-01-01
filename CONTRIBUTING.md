@@ -86,3 +86,5 @@ right to submit them.
 6. `phosphor-packages add petra-setup` takes it from there, signs it and puts it in the Phosphor repository.
    A version is not released until `sudo dnf install phosphor-petra-installer` works on a clean
    Rocky Linux 10.
+
+AI-assisted work is welcome when it says so: see [AI-POLICY.md](AI-POLICY.md).
