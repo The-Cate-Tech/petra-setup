@@ -803,7 +803,7 @@ def demo() -> SysInfo:
         gpus=[Gpu("NVIDIA", "NVIDIA Corporation AD103 [GeForce RTX 4070 Ti SUPER]")],
         has_flatpak=True, root_total_gb=70, root_free_gb=61, home_free_gb=826,
         home_used_gb=11, iface="enp42s0", gateway="192.168.1.1",
-        lan_cidr="192.168.1.0/24", address="192.168.1.54/24",
+        lan_cidr="192.168.1.0/24", address="192.168.1.20/24",
         connection="Wired connection 1", drives=[nvme, hdd, ssd1, ssd2, usb, old],
         fstab=parse_fstab(
             "UUID=a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d / xfs defaults 0 0\n"

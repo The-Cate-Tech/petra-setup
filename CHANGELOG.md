@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The demo computer uses a made-up network address, and its picture was drawn again.
+- Removed a picture of the old Add-ons edition that no page used.
+
 ## 0.5.0 — 2026-12-30
 
 The whole Phosphor suite, where you would look for it.
